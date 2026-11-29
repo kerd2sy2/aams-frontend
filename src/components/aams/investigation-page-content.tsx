@@ -172,24 +172,40 @@ function ApprovalStatus({ inv }: { inv: InvestigationResponse }) {
   const isAdvance = inv.type === 'advance' || inv.type === 'internet_advance';
   if (!isAdvance) return null;
 
-  const status = inv.status || 'pending';
+  const status = (inv.status || 'pending').toLowerCase();
   const statusLabel =
-    status === 'approved' ? 'موافق عليه' : status === 'rejected' ? 'مرفوض' : 'قيد الانتظار';
+    status === 'disbursed'
+      ? 'تم الصرف'
+      : status === 'approved'
+        ? 'موافق عليه'
+        : status === 'rejected'
+          ? 'مرفوض'
+          : 'قيد الانتظار';
   const statusColor =
-    status === 'approved'
-      ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
-      : status === 'rejected'
-        ? 'bg-rose-100 text-rose-700 border-rose-300'
-        : 'bg-amber-100 text-amber-700 border-amber-300';
+    status === 'disbursed'
+      ? 'bg-sky-100 text-sky-700 border-sky-300'
+      : status === 'approved'
+        ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
+        : status === 'rejected'
+          ? 'bg-rose-100 text-rose-700 border-rose-300'
+          : 'bg-amber-100 text-amber-700 border-amber-300';
 
   const byName =
-    status === 'approved'
-      ? inv.approved_by_name
-      : status === 'rejected'
-        ? inv.rejected_by_name
-        : '';
+    status === 'disbursed'
+      ? (inv as any).disbursed_by_name || inv.approved_by_name
+      : status === 'approved'
+        ? inv.approved_by_name
+        : status === 'rejected'
+          ? inv.rejected_by_name
+          : '';
   const at =
-    status === 'approved' ? inv.approved_at : status === 'rejected' ? inv.rejected_at : null;
+    status === 'disbursed'
+      ? (inv as any).disbursed_at || inv.approved_at
+      : status === 'approved'
+        ? inv.approved_at
+        : status === 'rejected'
+          ? inv.rejected_at
+          : null;
 
   return (
     <div className='mt-2 flex flex-wrap items-center gap-2' onClick={(e) => e.stopPropagation()}>
@@ -1682,21 +1698,25 @@ export function InvestigationPageContent({
                         </h3>
                         <div className='rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-xs'>
                           {(() => {
-                            const status = t.status || 'pending';
+                            const status = (t.status || 'pending').toLowerCase();
                             const label =
-                              status === 'approved'
-                                ? 'موافق عليه'
-                                : status === 'rejected'
-                                  ? 'مرفوض'
-                                  : 'قيد الانتظار';
+                              status === 'disbursed'
+                                ? 'تم الصرف'
+                                : status === 'approved'
+                                  ? 'موافق عليه'
+                                  : status === 'rejected'
+                                    ? 'مرفوض'
+                                    : 'قيد الانتظار';
                             const byName =
-                              status === 'approved'
-                                ? t.approved_by_name
-                                : status === 'rejected'
-                                  ? t.rejected_by_name
-                                  : '';
+                              status === 'disbursed'
+                                ? (t as any).disbursed_by_name || t.approved_by_name
+                                : status === 'approved'
+                                  ? t.approved_by_name
+                                  : status === 'rejected'
+                                    ? t.rejected_by_name
+                                    : '';
                             const byUsername =
-                              status === 'approved'
+                              status === 'disbursed' || status === 'approved'
                                 ? t.approved_by_username
                                 : status === 'rejected'
                                   ? t.rejected_by_username
@@ -1707,11 +1727,13 @@ export function InvestigationPageContent({
                                   الحالة:{' '}
                                   <span
                                     className={
-                                      status === 'approved'
-                                        ? 'text-emerald-700 font-black'
-                                        : status === 'rejected'
-                                          ? 'text-rose-700 font-black'
-                                          : 'text-amber-700 font-black'
+                                      status === 'disbursed'
+                                        ? 'text-sky-700 font-black'
+                                        : status === 'approved'
+                                          ? 'text-emerald-700 font-black'
+                                          : status === 'rejected'
+                                            ? 'text-rose-700 font-black'
+                                            : 'text-amber-700 font-black'
                                     }
                                   >
                                     {label}

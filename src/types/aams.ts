@@ -57,6 +57,10 @@ export interface Employee {
   personal_image: string;
   national_id: string;
   iqama_expiration_date?: string | null;
+  license_expiration_date?: string | null;
+  nationality?: string;
+  date_of_birth?: string | null;
+  localized_names?: string;
   national_id_image: string;
   driving_license_image: string;
   passport_image?: string;
@@ -595,6 +599,7 @@ export interface SupportTicket {
   priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT' | string;
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED' | string;
   description: string;
+  attachments?: string;
   resolution?: string;
   branch_id?: string | null;
   branch?: Branch | null;

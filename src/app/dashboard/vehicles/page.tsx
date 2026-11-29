@@ -292,6 +292,20 @@ export default function VehiclesPage() {
       return;
     }
 
+    const parsedCurrentKm = parseFloat(currentKm) || 0;
+    const parsedLastOilKm = parseFloat(lastOilKm) || 0;
+    if (
+      !isOdometerBroken &&
+      parsedLastOilKm > 0 &&
+      parsedCurrentKm > 0 &&
+      parsedCurrentKm < parsedLastOilKm
+    ) {
+      toast.error(
+        `لا يمكن أن تكون قراءة العداد الحالي (${parsedCurrentKm.toLocaleString('en-US')} كم) أقل من قراءة آخر تغيير زيت (${parsedLastOilKm.toLocaleString('en-US')} كم) — تأكد من الرقم المدخل`
+      );
+      return;
+    }
+
     createMutation.mutate(
       {
         plate_number: plateNumber.trim(),
@@ -300,8 +314,8 @@ export default function VehiclesPage() {
         model_year: modelYear.trim(),
         key_number: keyNumber.trim(),
         branch_id: branchId || defaultBranchId,
-        current_km: parseFloat(currentKm) || 0,
-        last_oil_change_km: parseFloat(lastOilKm) || 0,
+        current_km: parsedCurrentKm,
+        last_oil_change_km: parsedLastOilKm,
         is_odometer_broken: isOdometerBroken,
         registration_image: registrationImage.trim(),
         notes: notes.trim()
@@ -330,6 +344,15 @@ export default function VehiclesPage() {
 
     const cleanPlate = plateNumber.trim();
     const cleanKey = keyNumber.trim();
+    const parsedCurrentKm = parseFloat(currentKm) || 0;
+    const parsedLastOilKm = parseFloat(lastOilKm) || 0;
+
+    if (!isOdometerBroken && parsedLastOilKm > 0 && parsedCurrentKm < parsedLastOilKm) {
+      toast.error(
+        `لا يمكن أن تكون قراءة العداد الحالي (${parsedCurrentKm.toLocaleString('en-US')} كم) أقل من قراءة آخر تغيير زيت (${parsedLastOilKm.toLocaleString('en-US')} كم) — تأكد من الرقم المدخل`
+      );
+      return;
+    }
 
     updateMutation.mutate(
       {
@@ -341,8 +364,8 @@ export default function VehiclesPage() {
           model_year: modelYear.trim(),
           key_number: cleanKey,
           branch_id: branchId || defaultBranchId,
-          current_km: parseFloat(currentKm) || 0,
-          last_oil_change_km: parseFloat(lastOilKm) || 0,
+          current_km: parsedCurrentKm,
+          last_oil_change_km: parsedLastOilKm,
           is_odometer_broken: isOdometerBroken,
           registration_image: registrationImage.trim(),
           status: vehicleStatus,

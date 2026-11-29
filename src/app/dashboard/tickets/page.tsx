@@ -565,6 +565,58 @@ export default function SupportTicketsPage() {
 
                 {editingTicket && (
                   <>
+                    {(() => {
+                      let parsedAttachments: { url: string; type: 'image' | 'video' }[] = [];
+                      if (editingTicket.attachments) {
+                        try {
+                          const arr = JSON.parse(editingTicket.attachments);
+                          if (Array.isArray(arr)) {
+                            parsedAttachments = arr.filter(
+                              (x: any) => x && typeof x.url === 'string'
+                            );
+                          }
+                        } catch {}
+                      }
+                      if (parsedAttachments.length === 0) return null;
+                      return (
+                        <div className='space-y-2'>
+                          <Label className='text-xs font-medium text-muted-foreground'>
+                            مرفقات الشكوى ({parsedAttachments.length})
+                          </Label>
+                          <div className='grid grid-cols-2 gap-2'>
+                            {parsedAttachments.map((att, idx) => (
+                              <div
+                                key={`${att.url}-${idx}`}
+                                className='rounded-lg border overflow-hidden bg-muted/30'
+                              >
+                                {att.type === 'video' ? (
+                                  <video
+                                    src={att.url}
+                                    controls
+                                    preload='metadata'
+                                    className='w-full h-36 object-cover bg-black'
+                                  />
+                                ) : (
+                                  <a
+                                    href={att.url}
+                                    target='_blank'
+                                    rel='noopener noreferrer'
+                                    className='block'
+                                  >
+                                    <img
+                                      src={att.url}
+                                      alt={`مرفق ${idx + 1}`}
+                                      className='w-full h-36 object-cover hover:opacity-90 transition-opacity'
+                                    />
+                                  </a>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     <div className='space-y-1.5'>
                       <Label className='text-xs font-medium text-muted-foreground'>
                         حالة التذكرة

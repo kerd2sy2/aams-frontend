@@ -71,6 +71,11 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   const [applicationType, setApplicationType] = useState('ninja');
   const [jobRole, setJobRole] = useState('DRIVER');
   const [iqamaExpirationDate, setIqamaExpirationDate] = useState('');
+  const [licenseExpirationDate, setLicenseExpirationDate] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [nationality, setNationality] = useState('');
+  const [localizedNames, setLocalizedNames] = useState('');
+  const [scanningDoc, setScanningDoc] = useState(false);
   const [selectedVehiclePlate, setSelectedVehiclePlate] = useState('');
   const [isManualVehicle, setIsManualVehicle] = useState(false);
   const [selectedIdentifier, setSelectedIdentifier] = useState<IdentifierPerformance | null>(null);
@@ -117,11 +122,68 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
     register,
     handleSubmit,
     setValue,
+    getValues,
     reset,
     formState: { errors }
   } = useForm<EmployeeFormValues>({
     resolver: zodResolver(employeeSchema)
   });
+
+  const handleScanDocument = async (url: string, docType: 'iqama' | 'license') => {
+    if (!url) return;
+    try {
+      setScanningDoc(true);
+      const toastId = toast.loading(
+        docType === 'iqama'
+          ? 'جارٍ قراءة بيانات الإقامة تلقائياً...'
+          : 'جارٍ قراءة بيانات الرخصة تلقائياً...'
+      );
+      const res = await employeeApi.scanDocument(url, docType);
+      toast.dismiss(toastId);
+      if (res?.success) {
+        const extracted: string[] = [];
+        if (res.name_ar && !getValues('name')?.trim()) {
+          setValue('name', res.name_ar, { shouldValidate: true });
+          extracted.push('الاسم');
+        }
+        if (res.national_id && !getValues('national_id')?.trim()) {
+          setValue('national_id', res.national_id, { shouldValidate: true });
+          extracted.push('رقم الهوية');
+        }
+        if (res.date_of_birth) {
+          setDateOfBirth(res.date_of_birth);
+          extracted.push('تاريخ الميلاد');
+        }
+        if (res.nationality) {
+          setNationality(res.nationality);
+          extracted.push('الجنسية');
+        }
+        if (docType === 'iqama' && res.iqama_expiration_date) {
+          setIqamaExpirationDate(res.iqama_expiration_date);
+          extracted.push('انتهاء الإقامة');
+        }
+        if (docType === 'license' && res.license_expiration_date) {
+          setLicenseExpirationDate(res.license_expiration_date);
+          extracted.push('انتهاء الرخصة');
+        }
+        if (res.name_en) {
+          try {
+            const cur = localizedNames ? JSON.parse(localizedNames) : {};
+            cur.en = res.name_en;
+            setLocalizedNames(JSON.stringify(cur));
+            extracted.push('الاسم الإنجليزي');
+          } catch {}
+        }
+        if (extracted.length > 0) {
+          toast.success(`تم استخراج تلقائياً: ${extracted.join('، ')}`);
+        }
+      }
+    } catch {
+      // Silent fallback if OCR unavailable
+    } finally {
+      setScanningDoc(false);
+    }
+  };
 
   useEffect(() => {
     if (employee) {
@@ -138,6 +200,12 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
       setIqamaExpirationDate(
         employee.iqama_expiration_date ? employee.iqama_expiration_date.slice(0, 10) : ''
       );
+      setLicenseExpirationDate(
+        employee.license_expiration_date ? employee.license_expiration_date.slice(0, 10) : ''
+      );
+      setDateOfBirth(employee.date_of_birth ? employee.date_of_birth.slice(0, 10) : '');
+      setNationality(employee.nationality || '');
+      setLocalizedNames(employee.localized_names || '');
       setPersonalImage(employee.personal_image || '');
       setNationalIdImage(employee.national_id_image || '');
       setDrivingLicenseImage(employee.driving_license_image || '');
@@ -176,6 +244,10 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         branch_id: branchId || undefined,
         clear_branch: !branchId,
         iqama_expiration_date: iqamaExpirationDate || undefined,
+        license_expiration_date: licenseExpirationDate || undefined,
+        date_of_birth: dateOfBirth || undefined,
+        nationality: nationality || undefined,
+        localized_names: localizedNames || undefined,
         personal_image: personalImage,
         national_id_image: nationalIdImage,
         driving_license_image: isDriver ? drivingLicenseImage : '',
@@ -345,6 +417,46 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div className='space-y-2'>
+                  <Label htmlFor='iqama_expiration_date'>تاريخ انتهاء الإقامة / الهوية</Label>
+                  <Input
+                    id='iqama_expiration_date'
+                    type='date'
+                    value={iqamaExpirationDate}
+                    onChange={(e) => setIqamaExpirationDate(e.target.value)}
+                  />
+                </div>
+
+                <div className='space-y-2'>
+                  <Label htmlFor='license_expiration_date'>تاريخ انتهاء الرخصة</Label>
+                  <Input
+                    id='license_expiration_date'
+                    type='date'
+                    value={licenseExpirationDate}
+                    onChange={(e) => setLicenseExpirationDate(e.target.value)}
+                  />
+                </div>
+
+                <div className='space-y-2'>
+                  <Label htmlFor='date_of_birth'>تاريخ الميلاد</Label>
+                  <Input
+                    id='date_of_birth'
+                    type='date'
+                    value={dateOfBirth}
+                    onChange={(e) => setDateOfBirth(e.target.value)}
+                  />
+                </div>
+
+                <div className='space-y-2'>
+                  <Label htmlFor='nationality'>البلد / الجنسية</Label>
+                  <Input
+                    id='nationality'
+                    placeholder='بنجلاديش / باكستان / مصري / سعودي'
+                    value={nationality}
+                    onChange={(e) => setNationality(e.target.value)}
+                  />
                 </div>
               </div>
 
@@ -665,9 +777,12 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                 <ImageUploader
                   label='صورة الهوية / الإقامة'
                   value={nationalIdImage}
-                  onChange={setNationalIdImage}
+                  onChange={(url) => {
+                    setNationalIdImage(url);
+                    if (url) handleScanDocument(url, 'iqama');
+                  }}
                   category='national_id'
-                  description='صورة الهوية'
+                  description={scanningDoc ? 'جارٍ استخراج البيانات...' : 'تستخرج البيانات تلقائياً'}
                 />
 
                 <ImageUploader
@@ -683,9 +798,14 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                     <ImageUploader
                       label='صورة رخصة القيادة'
                       value={drivingLicenseImage}
-                      onChange={setDrivingLicenseImage}
+                      onChange={(url) => {
+                        setDrivingLicenseImage(url);
+                        if (url) handleScanDocument(url, 'license');
+                      }}
                       category='license'
-                      description='صورة الرخصة'
+                      description={
+                        scanningDoc ? 'جارٍ استخراج البيانات...' : 'تستخرج البيانات تلقائياً'
+                      }
                     />
 
                     <ImageUploader

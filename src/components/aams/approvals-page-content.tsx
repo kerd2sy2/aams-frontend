@@ -12,13 +12,16 @@ import PageContainer from '@/components/layout/page-container';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { formatRiyadh } from '@/lib/aams/riyadh-time';
 
 const TYPE_LABEL: Record<string, string> = { advance: 'سلفة', internet_advance: 'سلفة انترنت' };
 
 function statusInfo(status?: string) {
-  const s = status || 'pending';
+  const s = (status || 'pending').toLowerCase();
+  if (s === 'disbursed')
+    return { label: 'تم الصرف', color: 'bg-sky-100 text-sky-700 border-sky-300' };
   if (s === 'approved')
     return { label: 'موافق عليه', color: 'bg-emerald-100 text-emerald-700 border-emerald-300' };
   if (s === 'rejected')
@@ -74,13 +77,58 @@ export function ApprovalsPageContent() {
     enabled: mounted && hasAccess
   });
 
+  const [editingAmountId, setEditingAmountId] = useState<string | null>(null);
+  const [editingAmountVal, setEditingAmountVal] = useState<string>('');
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [changingDecisionId, setChangingDecisionId] = useState<string | null>(null);
+  const [disbursementAt, setDisbursementAt] = useState<string>('');
+
+  const defaultDisbursementDateTime = () => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  };
+
+  const updateAmountMutation = useMutation({
+    mutationFn: ({
+      id,
+      employee_id,
+      amount
+    }: {
+      id: string;
+      employee_id: string;
+      amount: number;
+    }) => investigationApi.update(id, { employee_id, amount }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['investigations'] });
+      setEditingAmountId(null);
+      setEditingAmountVal('');
+      toast.success('تم تعديل مبلغ السلفة بنجاح');
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.error || 'فشل في تعديل المبلغ');
+    }
+  });
+
   const approvalMutation = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: 'approve' | 'reject' }) =>
-      action === 'approve' ? investigationApi.approve(id) : investigationApi.reject(id),
+    mutationFn: ({
+      id,
+      action,
+      disbursement_at
+    }: {
+      id: string;
+      action: 'approve' | 'reject';
+      disbursement_at?: string;
+    }) =>
+      action === 'approve'
+        ? investigationApi.approve(id, disbursement_at)
+        : investigationApi.reject(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['investigations'] });
       queryClient.invalidateQueries({ queryKey: ['pending-approvals-count'] });
-      toast.success('تم تحديث حالة الطلب');
+      setApprovingId(null);
+      setDisbursementAt('');
+      toast.success('تم تحديث حالة الطلب وإرسال الإشعارات');
     },
     onError: (err: any) => {
       toast.error(err?.response?.data?.error || 'فشل في تحديث حالة الطلب');
@@ -91,10 +139,10 @@ export function ApprovalsPageContent() {
     const list = (investigations || []).filter(
       (inv) => inv.type === 'advance' || inv.type === 'internet_advance'
     );
-    const order: Record<string, number> = { pending: 0, approved: 1, rejected: 2 };
+    const order: Record<string, number> = { pending: 0, approved: 1, disbursed: 2, rejected: 3 };
     return list.slice().sort((a, b) => {
-      const oa = order[a.status || 'pending'] ?? 0;
-      const ob = order[b.status || 'pending'] ?? 0;
+      const oa = order[(a.status || 'pending').toLowerCase()] ?? 0;
+      const ob = order[(b.status || 'pending').toLowerCase()] ?? 0;
       if (oa !== ob) return oa - ob;
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
@@ -102,7 +150,13 @@ export function ApprovalsPageContent() {
 
   const filtered = useMemo(() => {
     if (filter === 'all') return approvals;
-    return approvals.filter((inv) => (inv.status || 'pending') === filter);
+    if (filter === 'approved') {
+      return approvals.filter((inv) => {
+        const st = (inv.status || 'pending').toLowerCase();
+        return st === 'approved' || st === 'disbursed';
+      });
+    }
+    return approvals.filter((inv) => (inv.status || 'pending').toLowerCase() === filter);
   }, [approvals, filter]);
 
   const pendingCount = approvals.filter((inv) => (inv.status || 'pending') === 'pending').length;
@@ -201,11 +255,13 @@ export function ApprovalsPageContent() {
             {filtered.map((inv) => {
               const s = statusInfo(inv.status);
               const who =
-                s.label === 'موافق عليه'
-                  ? inv.approved_by_name
-                  : s.label === 'مرفوض'
-                    ? inv.rejected_by_name
-                    : '';
+                s.label === 'تم الصرف'
+                  ? (inv as any).disbursed_by_name || inv.approved_by_name
+                  : s.label === 'موافق عليه'
+                    ? inv.approved_by_name
+                    : s.label === 'مرفوض'
+                      ? inv.rejected_by_name
+                      : '';
               const whoUsername =
                 s.label === 'موافق عليه'
                   ? inv.approved_by_username
@@ -264,25 +320,213 @@ export function ApprovalsPageContent() {
                       </div>
                     </div>
 
-                    <div className='mt-3 flex items-center gap-2'>
-                      <Button
-                        size='sm'
-                        variant='outline'
-                        disabled={approvalMutation.isPending}
-                        onClick={() => approvalMutation.mutate({ id: inv.id, action: 'approve' })}
-                        className='gap-1 text-emerald-600 hover:bg-emerald-50'
-                      >
-                        <Icons.circleCheck className='size-4' /> موافقة
-                      </Button>
-                      <Button
-                        size='sm'
-                        variant='outline'
-                        disabled={approvalMutation.isPending}
-                        onClick={() => approvalMutation.mutate({ id: inv.id, action: 'reject' })}
-                        className='gap-1 text-rose-600 hover:bg-rose-50'
-                      >
-                        <Icons.circleX className='size-4' /> رفض
-                      </Button>
+                    {Array.isArray(inv.images) && inv.images.length > 0 && (
+                      <div className='mt-3 flex flex-wrap gap-2'>
+                        {inv.images.map((imgUrl: string, idx: number) => (
+                          <a
+                            key={`${imgUrl}-${idx}`}
+                            href={imgUrl}
+                            target='_blank'
+                            rel='noopener noreferrer'
+                            className='block overflow-hidden rounded-lg border bg-muted/30 hover:opacity-90'
+                          >
+                            <img
+                              src={imgUrl}
+                              alt={`إثبات السلفة ${idx + 1}`}
+                              className='h-24 w-24 object-cover'
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className='mt-3 flex flex-wrap items-center gap-2'>
+                      {editingAmountId === inv.id ? (
+                        <div className='flex items-center gap-1.5'>
+                          <Input
+                            type='number'
+                            min={1}
+                            value={editingAmountVal}
+                            onChange={(e) => setEditingAmountVal(e.target.value)}
+                            className='h-8 w-28 text-xs font-mono'
+                            placeholder='المبلغ'
+                          />
+                          <Button
+                            size='sm'
+                            variant='default'
+                            disabled={updateAmountMutation.isPending}
+                            onClick={() => {
+                              const parsed = parseFloat(editingAmountVal);
+                              if (!parsed || parsed <= 0) {
+                                toast.error('أدخل مبلغاً صحيحاً');
+                                return;
+                              }
+                              updateAmountMutation.mutate({
+                                id: inv.id,
+                                employee_id: inv.employee_id,
+                                amount: parsed
+                              });
+                            }}
+                            className='h-8 text-xs'
+                          >
+                            حفظ المبلغ
+                          </Button>
+                          <Button
+                            size='sm'
+                            variant='ghost'
+                            onClick={() => {
+                              setEditingAmountId(null);
+                              setEditingAmountVal('');
+                            }}
+                            className='h-8 text-xs'
+                          >
+                            إلغاء
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          size='sm'
+                          variant='outline'
+                          onClick={() => {
+                            setEditingAmountId(inv.id);
+                            setEditingAmountVal(String(inv.amount ?? ''));
+                          }}
+                          className='gap-1 text-blue-600 hover:bg-blue-50'
+                        >
+                          <Icons.edit className='size-3.5' /> تعديل / زيادة المبلغ
+                        </Button>
+                      )}
+                      {approvingId === inv.id ? (
+                        <div className='flex flex-wrap items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 p-2 dark:border-emerald-900 dark:bg-emerald-950/30'>
+                          <span className='text-xs font-semibold text-emerald-700 dark:text-emerald-300'>
+                            تاريخ ووقت الصرف:
+                          </span>
+                          <Input
+                            type='datetime-local'
+                            value={disbursementAt}
+                            onChange={(e) => setDisbursementAt(e.target.value)}
+                            className='h-8 w-48 text-xs font-mono'
+                          />
+                          <Button
+                            size='sm'
+                            variant='default'
+                            disabled={approvalMutation.isPending}
+                            onClick={() => {
+                              setChangingDecisionId(null);
+                              approvalMutation.mutate({
+                                id: inv.id,
+                                action: 'approve',
+                                disbursement_at: disbursementAt
+                              });
+                            }}
+                            className='h-8 bg-emerald-600 text-xs text-white hover:bg-emerald-700'
+                          >
+                            تأكيد الموافقة وإرسال الإشعار
+                          </Button>
+                          <Button
+                            size='sm'
+                            variant='ghost'
+                            onClick={() => {
+                              setApprovingId(null);
+                              setChangingDecisionId(null);
+                            }}
+                            className='h-8 text-xs'
+                          >
+                            إلغاء
+                          </Button>
+                        </div>
+                      ) : (
+                        (() => {
+                          const st = (inv.status || 'pending').toLowerCase();
+                          const isApprovedOrDisbursed = st === 'approved' || st === 'disbursed';
+                          const isRejected = st === 'rejected';
+                          const isDecided = isApprovedOrDisbursed || isRejected;
+
+                          if (!isDecided) {
+                            return (
+                              <>
+                                <Button
+                                  size='sm'
+                                  variant='outline'
+                                  disabled={approvalMutation.isPending}
+                                  onClick={() => {
+                                    setApprovingId(inv.id);
+                                    setDisbursementAt(defaultDisbursementDateTime());
+                                  }}
+                                  className='gap-1 text-emerald-600 hover:bg-emerald-50'
+                                >
+                                  <Icons.circleCheck className='size-4' /> موافقة
+                                </Button>
+                                <Button
+                                  size='sm'
+                                  variant='outline'
+                                  disabled={approvalMutation.isPending}
+                                  onClick={() =>
+                                    approvalMutation.mutate({ id: inv.id, action: 'reject' })
+                                  }
+                                  className='gap-1 text-rose-600 hover:bg-rose-50'
+                                >
+                                  <Icons.circleX className='size-4' /> رفض
+                                </Button>
+                              </>
+                            );
+                          }
+
+                          if (changingDecisionId === inv.id) {
+                            return (
+                              <div className='flex flex-wrap items-center gap-1.5'>
+                                {isApprovedOrDisbursed ? (
+                                  <Button
+                                    size='sm'
+                                    variant='outline'
+                                    disabled={approvalMutation.isPending}
+                                    onClick={() => {
+                                      setChangingDecisionId(null);
+                                      approvalMutation.mutate({ id: inv.id, action: 'reject' });
+                                    }}
+                                    className='gap-1 text-rose-600 hover:bg-rose-50'
+                                  >
+                                    <Icons.circleX className='size-4' /> تغيير إلى رفض
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    size='sm'
+                                    variant='outline'
+                                    disabled={approvalMutation.isPending}
+                                    onClick={() => {
+                                      setApprovingId(inv.id);
+                                      setDisbursementAt(defaultDisbursementDateTime());
+                                    }}
+                                    className='gap-1 text-emerald-600 hover:bg-emerald-50'
+                                  >
+                                    <Icons.circleCheck className='size-4' /> تغيير إلى موافقة
+                                  </Button>
+                                )}
+                                <Button
+                                  size='sm'
+                                  variant='ghost'
+                                  onClick={() => setChangingDecisionId(null)}
+                                  className='h-8 text-xs'
+                                >
+                                  إلغاء
+                                </Button>
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <Button
+                              size='sm'
+                              variant='outline'
+                              disabled={approvalMutation.isPending}
+                              onClick={() => setChangingDecisionId(inv.id)}
+                              className='gap-1 text-amber-600 hover:bg-amber-50'
+                            >
+                              <Icons.edit className='size-3.5' /> تعديل القرار
+                            </Button>
+                          );
+                        })()
+                      )}
                     </div>
                   </CardContent>
                 </Card>

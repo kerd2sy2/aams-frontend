@@ -58,6 +58,7 @@ const ar: Record<string, string> = {
   Investigations: 'محاضر الموظفين',
   'All Investigations': 'جميع المحاضر',
   Approvals: 'الموافقات',
+  'Advance Disbursement': 'صرف السلف',
   Investigation: 'تحقيق',
   'Supervisor Report': 'تقرير مشرف',
   Advance: 'سلفة',

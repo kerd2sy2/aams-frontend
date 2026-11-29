@@ -111,8 +111,61 @@ export default function IdentifiersPage() {
           .catch(() => [])
       ]);
 
-      setIdentifiers(Array.isArray(identsRes) ? identsRes : []);
-      setEmployees(Array.isArray(empsRes) ? empsRes : []);
+      const rawIdents = Array.isArray(identsRes) ? identsRes : [];
+      const rawEmps = Array.isArray(empsRes) ? empsRes : [];
+
+      // Build reverse lookup from employees (assigned_apps JSON + legacy application_id)
+      const empByIdentCode = new Map<string, Employee>();
+      for (const emp of rawEmps) {
+        const legacyId = String((emp as any).application_id || '')
+          .trim()
+          .toLowerCase();
+        if (legacyId) empByIdentCode.set(legacyId, emp);
+
+        const rawAssigned = String((emp as any).assigned_apps || '').trim();
+        if (rawAssigned.startsWith('{')) {
+          try {
+            const parsed = JSON.parse(rawAssigned);
+            if (parsed && typeof parsed === 'object') {
+              Object.values(parsed).forEach((val) => {
+                const clean = String(val || '')
+                  .trim()
+                  .toLowerCase();
+                if (clean) empByIdentCode.set(clean, emp);
+              });
+            }
+          } catch {
+            // ignore malformed JSON
+          }
+        }
+      }
+
+      const hydratedIdents = rawIdents.map((ident) => {
+        if (ident.employee_id) return ident;
+        const codeKey = String(ident.code || ident.ninja_id || '')
+          .trim()
+          .toLowerCase();
+        const nameKey = String(ident.name || '')
+          .trim()
+          .toLowerCase();
+        const matchedEmp =
+          (codeKey ? empByIdentCode.get(codeKey) : undefined) ||
+          (nameKey ? empByIdentCode.get(nameKey) : undefined);
+        if (!matchedEmp) return ident;
+        return {
+          ...ident,
+          employee_id: matchedEmp.id,
+          employee: {
+            id: matchedEmp.id,
+            name: matchedEmp.name,
+            phone: matchedEmp.phone,
+            key_number: matchedEmp.key_number
+          }
+        };
+      });
+
+      setIdentifiers(hydratedIdents);
+      setEmployees(rawEmps);
     } catch (err: any) {
       toast.error('فشل في جلب بيانات المعرفات والمناديب');
     } finally {
@@ -610,6 +663,11 @@ export default function IdentifiersPage() {
                           ) : (
                             <div className='flex items-center justify-between group gap-2'>
                               <div className='flex items-center gap-1.5'>
+                                {(item as any).account_status === 'PRIMARY' && !isBlocked && (
+                                  <Badge className='bg-emerald-600/15 text-emerald-600 border-emerald-600/30 text-[10px] px-1.5 py-0'>
+                                    رئيسية
+                                  </Badge>
+                                )}
                                 {isBlocked && (
                                   <Badge variant='destructive' className='text-[10px] px-1 py-0'>
                                     محظور

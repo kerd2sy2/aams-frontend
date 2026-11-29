@@ -132,6 +132,22 @@ export const employeeApi = {
     const res = await apiClient.delete(`/employees/${id}`);
     return res.data;
   },
+  scanDocument: async (imageUrl: string, docType: 'iqama' | 'license' | 'auto' = 'auto') => {
+    const res = await apiClient.post<{
+      success: boolean;
+      doc_type: string;
+      name_ar: string;
+      name_en: string;
+      national_id: string;
+      date_of_birth: string;
+      iqama_expiration_date: string;
+      license_expiration_date: string;
+      nationality: string;
+      engine: string;
+      elapsed_ms: number;
+    }>('/employees/scan-document', { image_url: imageUrl, doc_type: docType });
+    return res.data;
+  },
   getPrintCard: async (id: string) => {
     const res = await apiClient.get<{
       employee: Employee;
@@ -647,12 +663,19 @@ export const investigationApi = {
     const res = await apiClient.get<InvestigationResponse[]>('/investigations');
     return res.data;
   },
-  approve: async (id: string) => {
-    const res = await apiClient.post<InvestigationResponse>(`/investigations/${id}/approve`);
+  approve: async (id: string, disbursementAt?: string) => {
+    const res = await apiClient.post<InvestigationResponse>(
+      `/investigations/${id}/approve`,
+      disbursementAt ? { disbursement_at: disbursementAt } : {}
+    );
     return res.data;
   },
   reject: async (id: string) => {
     const res = await apiClient.post<InvestigationResponse>(`/investigations/${id}/reject`);
+    return res.data;
+  },
+  disburse: async (id: string) => {
+    const res = await apiClient.post<InvestigationResponse>(`/investigations/${id}/disburse`);
     return res.data;
   },
   pendingCount: async () => {

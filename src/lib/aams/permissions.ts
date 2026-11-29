@@ -6,6 +6,33 @@ import { getAdminUser } from './auth';
  */
 export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
+    group: 'apps',
+    label: 'بوابات الدخول والتطبيقات',
+    description: 'التحكم في البوابات المتاحة للمستخدم في تطبيق الموبايل (3 بوابات) ولوحة التحكم',
+    permissions: [
+      {
+        key: 'apps.manadeeb',
+        label: 'بوابة المندوب',
+        description: 'السماح بالدخول إلى بوابة المندوب في تطبيق الموبايل'
+      },
+      {
+        key: 'apps.eshraf',
+        label: 'بوابة الإشراف',
+        description: 'السماح بالدخول إلى بوابة الإشراف الميداني في تطبيق الموبايل'
+      },
+      {
+        key: 'apps.edara',
+        label: 'بوابة الإدارة',
+        description: 'السماح بالدخول إلى بوابة الإدارة والتارجت في تطبيق الموبايل'
+      },
+      {
+        key: 'apps.dashboard',
+        label: 'لوحة التحكم (Dashboard)',
+        description: 'السماح بالدخول إلى لوحة التحكم الإدارية عبر المتصفح'
+      }
+    ]
+  },
+  {
     group: 'employees',
     label: 'إدارة المناديب',
     description: 'التحكم في بيانات المناديب، الإضافة والتعديل والطباعة',
@@ -57,13 +84,13 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   },
   {
     group: 'custody',
-    label: 'العهدة والمصروفات',
-    description: 'إدارة العهدة المالية وتغذية الأرصدة والمصروفات',
+    label: 'العهدة والمصروفات (ميزة داخل الإشراف)',
+    description: 'تُظهر زر العُهدة داخل بوابة الإشراف فقط لمن يملك إحدى هذه الصلاحيات',
     permissions: [
       {
         key: 'custody.view',
-        label: 'عرض العهدة',
-        description: 'عرض رصيد العهدة وسجلات المصروفات اليومية'
+        label: 'عرض وفتح العهدة',
+        description: 'إظهار زر العهدة في الإشراف وعرض رصيد العهدة وسجلات المصروفات اليومية'
       },
       {
         key: 'custody.add',

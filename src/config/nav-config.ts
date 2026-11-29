@@ -94,6 +94,11 @@ export const navGroups: NavGroup[] = [
             permission: 'investigations.approve'
           },
           {
+            title: 'Advance Disbursement',
+            url: '/dashboard/advances-disbursement',
+            permissions: ['investigations.create', 'investigations.approve']
+          },
+          {
             title: 'Supervisor Report',
             url: '/dashboard/investigation/supervisor_report',
             permission: 'investigations.create'

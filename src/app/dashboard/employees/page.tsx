@@ -58,7 +58,14 @@ interface BranchGroup {
   employees: Employee[];
 }
 
-type DepartmentFilter = 'ALL' | 'DRIVER' | 'SUPERVISOR' | 'CLEANER' | 'ACCOUNTANT' | 'OWNER';
+type DepartmentFilter =
+  | 'ALL'
+  | 'DRIVER'
+  | 'SUPERVISOR'
+  | 'MECHANIC'
+  | 'CLEANER'
+  | 'ACCOUNTANT'
+  | 'OWNER';
 
 const formatAppName = (appType?: string, appId?: string) => {
   let name = '';
@@ -215,6 +222,7 @@ export default function EmployeesPage() {
       ALL: allEmployees.length,
       DRIVER: 0,
       SUPERVISOR: 0,
+      MECHANIC: 0,
       CLEANER: 0,
       ACCOUNTANT: 0,
       OWNER: 0
@@ -222,6 +230,7 @@ export default function EmployeesPage() {
     allEmployees.forEach((emp) => {
       const r = (emp.job_role || 'DRIVER').toUpperCase();
       if (r === 'SUPERVISOR') counts.SUPERVISOR++;
+      else if (r === 'MECHANIC') counts.MECHANIC++;
       else if (r === 'CLEANER' || r === 'WORKER') counts.CLEANER++;
       else if (r === 'ACCOUNTANT') counts.ACCOUNTANT++;
       else if (r === 'OWNER' || r === 'MANAGEMENT') counts.OWNER++;
@@ -277,13 +286,22 @@ export default function EmployeesPage() {
       if (selectedDept === 'ALL') return true;
       const r = (emp.job_role || 'DRIVER').toUpperCase();
       if (selectedDept === 'SUPERVISOR') return r === 'SUPERVISOR';
+      if (selectedDept === 'MECHANIC') return r === 'MECHANIC';
       if (selectedDept === 'CLEANER') return r === 'CLEANER' || r === 'WORKER';
       if (selectedDept === 'ACCOUNTANT') return r === 'ACCOUNTANT';
       if (selectedDept === 'OWNER') return r === 'OWNER' || r === 'MANAGEMENT';
       if (selectedDept === 'DRIVER')
         return (
           r === 'DRIVER' ||
-          !['SUPERVISOR', 'CLEANER', 'WORKER', 'ACCOUNTANT', 'OWNER', 'MANAGEMENT'].includes(r)
+          ![
+            'SUPERVISOR',
+            'MECHANIC',
+            'CLEANER',
+            'WORKER',
+            'ACCOUNTANT',
+            'OWNER',
+            'MANAGEMENT'
+          ].includes(r)
         );
       return true;
     });
@@ -395,8 +413,15 @@ export default function EmployeesPage() {
               color: 'text-amber-500'
             },
             {
+              id: 'MECHANIC',
+              label: 'ميكانيكي',
+              icon: Briefcase,
+              count: deptCounts.MECHANIC,
+              color: 'text-orange-500'
+            },
+            {
               id: 'CLEANER',
-              label: 'عمال النظافة',
+              label: 'كلينر',
               icon: Users,
               count: deptCounts.CLEANER,
               color: 'text-slate-500'
@@ -873,13 +898,16 @@ export default function EmployeesPage() {
                 >
                   <option value='DRIVER'>مندوب توصيل</option>
                   <option value='SUPERVISOR'>مشرف وردية / ميداني</option>
+                  <option value='MECHANIC'>ميكانيكي</option>
+                  <option value='CLEANER'>كلينر (عامل نظافة)</option>
                   <option value='ACCOUNTANT'>حسابات / إدارة مالية</option>
                   <option value='OWNER'>مالك المؤسسة</option>
-                  <option value='CLEANER'>عامل نظافة</option>
                 </select>
               </div>
 
-              {modalJobRole !== 'DRIVER' && modalJobRole !== 'CLEANER' ? (
+              {modalJobRole !== 'DRIVER' &&
+              modalJobRole !== 'CLEANER' &&
+              modalJobRole !== 'MECHANIC' ? (
                 <div className='space-y-2 p-3.5 rounded-xl border border-primary/20 bg-primary/5'>
                   <Label
                     htmlFor='modal_system_role'
@@ -999,10 +1027,17 @@ function DepartmentBadge({ role }: { role?: string }) {
       </Badge>
     );
   }
+  if (r === 'MECHANIC') {
+    return (
+      <Badge className='font-bold text-[11px] bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-300 dark:border-orange-800 gap-1'>
+        ميكانيكي
+      </Badge>
+    );
+  }
   if (r === 'CLEANER' || r === 'WORKER') {
     return (
       <Badge className='font-bold text-[11px] bg-slate-500/15 text-slate-700 dark:text-slate-400 border-slate-300 dark:border-slate-800 gap-1'>
-        عامل نظافة
+        كلينر
       </Badge>
     );
   }

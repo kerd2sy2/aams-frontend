@@ -135,31 +135,39 @@ function getUserAppBadges(admin: Admin) {
 
   const apps = [
     {
-      key: 'apps.ohda',
-      label: 'العهدة',
-      allowed: isAll || perms.includes('apps.ohda') || perms.includes('app.ohda'),
+      key: 'apps.manadeeb',
+      label: 'بوابة المندوب',
+      allowed: isAll || perms.includes('apps.manadeeb') || perms.includes('app.manadeeb'),
       color:
-        'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900'
+        'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900'
     },
     {
       key: 'apps.eshraf',
-      label: 'الإشراف',
+      label: 'بوابة الإشراف',
       allowed: isAll || perms.includes('apps.eshraf') || perms.includes('app.eshraf'),
       color: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-900'
     },
     {
       key: 'apps.edara',
-      label: 'الإدارة',
+      label: 'بوابة الإدارة',
       allowed: isAll || perms.includes('apps.edara') || perms.includes('app.edara'),
       color:
         'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-900'
     },
     {
-      key: 'apps.manadeeb',
-      label: 'المناديب',
-      allowed: isAll || perms.includes('apps.manadeeb') || perms.includes('app.manadeeb'),
+      key: 'custody.view',
+      label: 'صلاحية العهدة',
+      allowed:
+        isAll ||
+        perms.includes('apps.ohda') ||
+        perms.includes('app.ohda') ||
+        perms.includes('custody') ||
+        perms.includes('custody.view') ||
+        perms.includes('custody.add') ||
+        perms.includes('custody.expense') ||
+        perms.includes('custody.manage'),
       color:
-        'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900'
+        'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900'
     },
     {
       key: 'apps.dashboard',
@@ -189,27 +197,22 @@ const SYSTEM_PERMISSION_GROUPS = [
     ]
   },
   {
-    category: 'صلاحيات الدخول للتطبيقات (App Access)',
+    category: 'بوابات الدخول للتطبيقات (3 بوابات موبايل + الداشبورد)',
     permissions: [
       {
-        key: 'apps.ohda',
-        label: 'تطبيق العهدة (Ohda)',
-        description: 'السماح بتسجيل الدخول إلى تطبيق العهدة وإدارة المصروفات اليومية'
+        key: 'apps.manadeeb',
+        label: 'بوابة المندوب',
+        description: 'السماح بتسجيل الدخول إلى بوابة المندوب وتوصيل الطلبات'
       },
       {
         key: 'apps.eshraf',
-        label: 'تطبيق الإشراف (Eshraf)',
-        description: 'السماح بتسجيل الدخول إلى تطبيق المشرفين الميدانيين ومتابعة الورديات'
+        label: 'بوابة الإشراف',
+        description: 'السماح بتسجيل الدخول إلى بوابة الإشراف الميداني ومتابعة الورديات'
       },
       {
         key: 'apps.edara',
-        label: 'تطبيق الإدارة (Edara)',
-        description: 'السماح بتسجيل الدخول إلى تطبيق الإدارة والعمليات'
-      },
-      {
-        key: 'apps.manadeeb',
-        label: 'تطبيق المناديب (Manadeeb)',
-        description: 'السماح بتسجيل الدخول إلى تطبيق المناديب وتوصيل الطلبات'
+        label: 'بوابة الإدارة',
+        description: 'السماح بتسجيل الدخول إلى بوابة الإدارة والتارجت والعمليات'
       },
       {
         key: 'apps.dashboard',

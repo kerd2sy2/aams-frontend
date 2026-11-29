@@ -12,6 +12,7 @@ import { Trophy, Crown, ArrowUpRight, User, Package } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { useLocale } from '@/components/layout/locale-provider';
+import { getTodayRiyadh } from '@/lib/aams/riyadh-time';
 
 type TimeRange = 'today' | 'week' | 'month' | 'all';
 
@@ -29,33 +30,34 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
   const { t, locale, dir } = useLocale();
   const [range, setRange] = useState<TimeRange>('month');
 
-  // Compute date filter parameters
+  // Compute date filter parameters (Riyadh timezone, high limit so full month is never truncated)
   const queryParams = useMemo(() => {
-    const now = new Date();
-    const todayStr = now.toISOString().slice(0, 10);
+    const todayStr = getTodayRiyadh();
+    const [yearStr, monthStr, dayStr] = todayStr.split('-');
+    const year = Number(yearStr);
+    const month = Number(monthStr);
+    const dayNum = Number(dayStr);
 
     if (range === 'today') {
-      return { start_date: todayStr, end_date: todayStr, limit: 1000 };
+      return { start_date: todayStr, end_date: todayStr, limit: 2000 };
     }
 
     if (range === 'week') {
-      const d = new Date(now);
+      const d = new Date(year, month - 1, dayNum);
       const day = d.getDay(); // 0 is Sunday, 6 is Saturday
       const diffToSaturday = (day + 1) % 7;
       d.setDate(d.getDate() - diffToSaturday);
-      const startStr = d.toISOString().slice(0, 10);
-      return { start_date: startStr, end_date: todayStr, limit: 1000 };
+      const startStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return { start_date: startStr, end_date: todayStr, limit: 5000 };
     }
 
     if (range === 'month') {
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, '0');
-      const startStr = `${year}-${month}-01`;
-      return { start_date: startStr, end_date: todayStr, limit: 1000 };
+      const startStr = `${yearStr}-${monthStr}-01`;
+      return { start_date: startStr, end_date: todayStr, limit: 5000 };
     }
 
     // 'all'
-    return { limit: 1000 };
+    return { limit: 10000 };
   }, [range]);
 
   const { data, isLoading } = useQuery({
@@ -329,7 +331,9 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
           href='/dashboard/employee-orders'
           className='text-xs font-bold text-primary hover:underline flex items-center gap-1 w-full justify-center'
         >
-          <span>{locale === 'ar' ? 'عرض إجمالي طلبات جميع الموظفين' : 'View All Employee Orders'}</span>
+          <span>
+            {locale === 'ar' ? 'عرض إجمالي طلبات جميع الموظفين' : 'View All Employee Orders'}
+          </span>
           <ArrowUpRight className='size-3.5' />
         </Link>
       </div>

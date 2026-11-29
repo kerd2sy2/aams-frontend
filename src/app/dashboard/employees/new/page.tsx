@@ -66,6 +66,11 @@ export default function NewEmployeePage() {
   const [shift, setShift] = useState('morning');
   const [jobRole, setJobRole] = useState('DRIVER');
   const [iqamaExpirationDate, setIqamaExpirationDate] = useState('');
+  const [licenseExpirationDate, setLicenseExpirationDate] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [nationality, setNationality] = useState('');
+  const [localizedNames, setLocalizedNames] = useState('');
+  const [scanningDoc, setScanningDoc] = useState(false);
   const [selectedVehiclePlate, setSelectedVehiclePlate] = useState('');
   const [isManualVehicle, setIsManualVehicle] = useState(false);
   const [selectedIdentifier, setSelectedIdentifier] = useState<IdentifierPerformance | null>(null);
@@ -119,10 +124,67 @@ export default function NewEmployeePage() {
     register,
     handleSubmit,
     setValue,
+    getValues,
     formState: { errors }
   } = useForm<EmployeeFormValues>({
     resolver: zodResolver(employeeSchema)
   });
+
+  const handleScanDocument = async (url: string, docType: 'iqama' | 'license') => {
+    if (!url) return;
+    try {
+      setScanningDoc(true);
+      const toastId = toast.loading(
+        docType === 'iqama'
+          ? 'جارٍ قراءة بيانات الإقامة تلقائياً...'
+          : 'جارٍ قراءة بيانات الرخصة تلقائياً...'
+      );
+      const res = await employeeApi.scanDocument(url, docType);
+      toast.dismiss(toastId);
+      if (res?.success) {
+        const extracted: string[] = [];
+        if (res.name_ar && !getValues('name')?.trim()) {
+          setValue('name', res.name_ar, { shouldValidate: true });
+          extracted.push('الاسم');
+        }
+        if (res.national_id && !getValues('national_id')?.trim()) {
+          setValue('national_id', res.national_id, { shouldValidate: true });
+          extracted.push('رقم الهوية');
+        }
+        if (res.date_of_birth) {
+          setDateOfBirth(res.date_of_birth);
+          extracted.push('تاريخ الميلاد');
+        }
+        if (res.nationality) {
+          setNationality(res.nationality);
+          extracted.push('الجنسية');
+        }
+        if (docType === 'iqama' && res.iqama_expiration_date) {
+          setIqamaExpirationDate(res.iqama_expiration_date);
+          extracted.push('انتهاء الإقامة');
+        }
+        if (docType === 'license' && res.license_expiration_date) {
+          setLicenseExpirationDate(res.license_expiration_date);
+          extracted.push('انتهاء الرخصة');
+        }
+        if (res.name_en) {
+          try {
+            const cur = localizedNames ? JSON.parse(localizedNames) : {};
+            cur.en = res.name_en;
+            setLocalizedNames(JSON.stringify(cur));
+            extracted.push('الاسم الإنجليزي');
+          } catch {}
+        }
+        if (extracted.length > 0) {
+          toast.success(`تم استخراج تلقائياً: ${extracted.join('، ')}`);
+        }
+      }
+    } catch {
+      // Silent fallback if OCR unavailable
+    } finally {
+      setScanningDoc(false);
+    }
+  };
 
   const onSubmit = async (values: EmployeeFormValues) => {
     try {
@@ -132,6 +194,10 @@ export default function NewEmployeePage() {
         ...values,
         job_role: jobRole,
         iqama_expiration_date: iqamaExpirationDate || undefined,
+        license_expiration_date: licenseExpirationDate || undefined,
+        date_of_birth: dateOfBirth || undefined,
+        nationality: nationality || undefined,
+        localized_names: localizedNames || undefined,
         employee_number: employeeNumber,
         phone: employeeNumber,
         personal_image: personalImage,
@@ -231,7 +297,7 @@ export default function NewEmployeePage() {
                 </div>
               </div>
 
-              <div className='grid grid-cols-1 md:grid-cols-2 gap-4 pt-2'>
+              <div className='grid grid-cols-1 md:grid-cols-3 gap-4 pt-2'>
                 <div className='space-y-2'>
                   <Label htmlFor='iqama_expiration_date'>تاريخ انتهاء الإقامة / الهوية</Label>
                   <Input
@@ -242,6 +308,38 @@ export default function NewEmployeePage() {
                   />
                 </div>
 
+                <div className='space-y-2'>
+                  <Label htmlFor='license_expiration_date'>تاريخ انتهاء الرخصة</Label>
+                  <Input
+                    id='license_expiration_date'
+                    type='date'
+                    value={licenseExpirationDate}
+                    onChange={(e) => setLicenseExpirationDate(e.target.value)}
+                  />
+                </div>
+
+                <div className='space-y-2'>
+                  <Label htmlFor='date_of_birth'>تاريخ الميلاد</Label>
+                  <Input
+                    id='date_of_birth'
+                    type='date'
+                    value={dateOfBirth}
+                    onChange={(e) => setDateOfBirth(e.target.value)}
+                  />
+                </div>
+
+                <div className='space-y-2'>
+                  <Label htmlFor='nationality'>البلد / الجنسية</Label>
+                  <Input
+                    id='nationality'
+                    placeholder='بنجلاديش / باكستان / مصري / سعودي'
+                    value={nationality}
+                    onChange={(e) => setNationality(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className='grid grid-cols-1 md:grid-cols-2 gap-4 pt-2'>
                 <div className='space-y-2'>
                   <Label htmlFor='job_role'>
                     الوظيفة <span className='text-destructive'>*</span>
@@ -271,7 +369,8 @@ export default function NewEmployeePage() {
                   >
                     <option value='DRIVER'>مندوب توصيل (سائق)</option>
                     <option value='SUPERVISOR'>مشرف وردية / ميداني</option>
-                    <option value='CLEANER'>عامل نظافة</option>
+                    <option value='MECHANIC'>ميكانيكي</option>
+                    <option value='CLEANER'>كلينر (عامل نظافة)</option>
                     <option value='ACCOUNTANT'>حسابات / إدارة مالية</option>
                     <option value='OWNER'>مالك المؤسسة</option>
                   </select>
@@ -279,7 +378,7 @@ export default function NewEmployeePage() {
               </div>
 
               {/* ربط الصلاحيات الإدارية للأقسام */}
-              {jobRole !== 'DRIVER' && jobRole !== 'CLEANER' && (
+              {jobRole !== 'DRIVER' && jobRole !== 'CLEANER' && jobRole !== 'MECHANIC' && (
                 <div className='p-4 rounded-xl border border-primary/30 bg-primary/5 space-y-3'>
                   <div className='flex items-center gap-2'>
                     <ShieldCheck className='size-5 text-primary' />
@@ -628,9 +727,12 @@ export default function NewEmployeePage() {
                 <ImageUploader
                   label='صورة الهوية / الإقامة'
                   value={nationalIdImage}
-                  onChange={setNationalIdImage}
+                  onChange={(url) => {
+                    setNationalIdImage(url);
+                    if (url) handleScanDocument(url, 'iqama');
+                  }}
                   category='national_id'
-                  description='صورة الهوية'
+                  description={scanningDoc ? 'جارٍ استخراج البيانات...' : 'تستخرج البيانات تلقائياً'}
                 />
 
                 <ImageUploader
@@ -646,9 +748,14 @@ export default function NewEmployeePage() {
                     <ImageUploader
                       label='صورة رخصة القيادة'
                       value={drivingLicenseImage}
-                      onChange={setDrivingLicenseImage}
+                      onChange={(url) => {
+                        setDrivingLicenseImage(url);
+                        if (url) handleScanDocument(url, 'license');
+                      }}
                       category='license'
-                      description='صورة الرخصة'
+                      description={
+                        scanningDoc ? 'جارٍ استخراج البيانات...' : 'تستخرج البيانات تلقائياً'
+                      }
                     />
 
                     <ImageUploader
