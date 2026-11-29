@@ -162,9 +162,13 @@ export function ImageUploader({
 
     try {
       setLoading(true);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
       const proxyRes = await fetch('/api/upload-from-url', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
         body: JSON.stringify({ url: normalizedUrl })
       });
       if (!proxyRes.ok) return normalizedUrl;
