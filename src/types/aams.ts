@@ -1,15 +1,37 @@
 // AAMS domain types — shared across features.
 
+export type PermissionScope = 'app' | 'dashboard' | 'both';
+
+export type PermissionLevel =
+  | 'super'
+  | 'guard'
+  | 'scope'
+  | 'view'
+  | 'create'
+  | 'manage'
+  | 'approve'
+  | 'export'
+  | 'delete';
+
+export type PermissionSection = 'core' | 'operations' | 'hr_finance' | 'system';
+
 export interface PermissionItem {
   key: string;
   label: string;
   description: string;
+  scope?: PermissionScope;
+  level?: PermissionLevel;
+  note?: string;
 }
 
 export interface PermissionGroup {
   group: string;
   label: string;
+  shortLabel?: string;
   description?: string;
+  scope?: PermissionScope;
+  section?: PermissionSection;
+  badge?: string;
   permissions: PermissionItem[];
 }
 

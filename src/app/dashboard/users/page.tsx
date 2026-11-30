@@ -54,14 +54,13 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Checkbox } from '@/components/ui/checkbox';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Icons } from '@/components/icons';
 import { getAdminUser } from '@/lib/aams/auth';
 import { hasPermission, isExecutiveAdmin } from '@/lib/aams/permissions';
 import { adminApi, roleApi, branchApi, employeeApi } from '@/lib/aams/services';
 import type { Admin, Role, Branch, Employee } from '@/types/aams';
 import { EmployeeSearchSelect } from '@/components/aams/employee-search-select';
+import { IndividualPermissionsDialog } from '@/components/aams/individual-permissions-dialog';
 import {
   Users,
   UserCheck,
@@ -83,8 +82,6 @@ import {
   Shield,
   UserPlus,
   Link2,
-  CheckSquare,
-  Square,
   Sparkles,
   Info
 } from 'lucide-react';
@@ -136,27 +133,27 @@ function getUserAppBadges(admin: Admin) {
   const apps = [
     {
       key: 'apps.manadeeb',
-      label: 'بوابة المندوب',
+      label: 'جارد المندوب',
       allowed: isAll || perms.includes('apps.manadeeb') || perms.includes('app.manadeeb'),
       color:
         'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900'
     },
     {
       key: 'apps.eshraf',
-      label: 'بوابة الإشراف',
+      label: 'جارد الإشراف',
       allowed: isAll || perms.includes('apps.eshraf') || perms.includes('app.eshraf'),
       color: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-900'
     },
     {
       key: 'apps.edara',
-      label: 'بوابة الإدارة',
+      label: 'جارد الإدارة',
       allowed: isAll || perms.includes('apps.edara') || perms.includes('app.edara'),
       color:
         'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-900'
     },
     {
       key: 'custody.view',
-      label: 'صلاحية العهدة',
+      label: 'ميزة العهدة',
       allowed:
         isAll ||
         perms.includes('apps.ohda') ||
@@ -171,7 +168,7 @@ function getUserAppBadges(admin: Admin) {
     },
     {
       key: 'apps.dashboard',
-      label: 'الداشبورد',
+      label: 'لوحة التحكم',
       allowed:
         isAll ||
         perms.includes('apps.dashboard') ||
@@ -184,256 +181,6 @@ function getUserAppBadges(admin: Admin) {
 
   return apps.filter((a) => a.allowed);
 }
-
-const SYSTEM_PERMISSION_GROUPS = [
-  {
-    category: 'المشرف العام والتحكم الكامل',
-    permissions: [
-      {
-        key: '*',
-        label: 'مشرف عام (كامل الصلاحيات)',
-        description: 'الوصول لجميع موديولات وشاشات وعمليات وتطبيقات النظام'
-      }
-    ]
-  },
-  {
-    category: 'بوابات الدخول للتطبيقات (3 بوابات موبايل + الداشبورد)',
-    permissions: [
-      {
-        key: 'apps.manadeeb',
-        label: 'بوابة المندوب',
-        description: 'السماح بتسجيل الدخول إلى بوابة المندوب وتوصيل الطلبات'
-      },
-      {
-        key: 'apps.eshraf',
-        label: 'بوابة الإشراف',
-        description: 'السماح بتسجيل الدخول إلى بوابة الإشراف الميداني ومتابعة الورديات'
-      },
-      {
-        key: 'apps.edara',
-        label: 'بوابة الإدارة',
-        description: 'السماح بتسجيل الدخول إلى بوابة الإدارة والتارجت والعمليات'
-      },
-      {
-        key: 'apps.dashboard',
-        label: 'لوحة التحكم (Dashboard)',
-        description: 'السماح بالدخول إلى لوحة التحكم الرئيسية عبر المتصفح'
-      }
-    ]
-  },
-  {
-    category: 'الموظفون والمناديب',
-    permissions: [
-      { key: 'employees.view', label: 'عرض الموظفين', description: 'استعراض قائمة وسجلات الموظفين' },
-      { key: 'employees.create', label: 'إضافة موظف', description: 'إنشاء ملف موظف جديد' },
-      { key: 'employees.edit', label: 'تعديل موظف', description: 'تعديل وتحديث بيانات الموظفين' },
-      {
-        key: 'employees.delete',
-        label: 'حذف موظف',
-        description: 'حذف سجل موظف أو مندوب من النظام'
-      },
-      {
-        key: 'employees.cards',
-        label: 'بطاقات العمل',
-        description: 'عرض وطباعة بطاقات العمل الرقمية والباركود'
-      }
-    ]
-  },
-  {
-    category: 'التشغيل وحركات العمل',
-    permissions: [
-      { key: 'work.view', label: 'عرض حركات العمل', description: 'متابعة الشفتات والورديات' },
-      { key: 'work.start', label: 'بدء وردية', description: 'تسجيل بدء عمل للمندوبين' },
-      { key: 'work.end', label: 'إنهاء وردية', description: 'تسجيل إغلاق وردية للمندوبين' }
-    ]
-  },
-  {
-    category: 'المركبات والأسطول',
-    permissions: [
-      {
-        key: 'vehicles.view',
-        label: 'عرض المركبات',
-        description: 'استعراض أسطول الدراجات والسيارات'
-      },
-      {
-        key: 'vehicles.manage',
-        label: 'إدارة المركبات',
-        description: 'إضافة وتعديل وحذف المركبات'
-      },
-      { key: 'vehicles.oil', label: 'متابعة الزيوت', description: 'تسجيل وتتبع غيارات الزيت' },
-      { key: 'fuel.view', label: 'عرض الوقود', description: 'استعراض حركات تعبئة الوقود' },
-      { key: 'fuel.manage', label: 'إدارة الوقود', description: 'تسجيل واستهلاك وقود المركبات' }
-    ]
-  },
-  {
-    category: 'الصيانة والورشة',
-    permissions: [
-      { key: 'maintenance.view', label: 'عرض الصيانة', description: 'استعراض سجلات وأوامر الصيانة' },
-      {
-        key: 'maintenance.manage',
-        label: 'إدارة الصيانة',
-        description: 'فتح وإغلاق وتعديل أوامر الصيانة'
-      }
-    ]
-  },
-  {
-    category: 'العهد والأصول',
-    permissions: [
-      {
-        key: 'custody',
-        label: 'الوصول العام للعهد',
-        description: 'صلاحية الدخول لموديول وتطبيق العهدة'
-      },
-      {
-        key: 'custody.view',
-        label: 'عرض العهد والمصروفات',
-        description: 'استعراض سجلات العهدة اليومية وتفاصيل الفواتير'
-      },
-      {
-        key: 'custody.add',
-        label: 'تسليم وإضافة عهدة (تغذية الرصيد)',
-        description: 'السماح بإضافة وتغذية مبلغ العهدة لليوم'
-      },
-      {
-        key: 'custody.expense',
-        label: 'صرف وتسجيل مصروفات (الصرف)',
-        description: 'السماح بتسجيل الفواتير والمصروفات اليومية'
-      },
-      {
-        key: 'custody.manage',
-        label: 'إدارة وتعديل العهد والمصروفات',
-        description: 'تعديل بيانات المصروفات وإدارتها بالكامل'
-      },
-      {
-        key: 'custody.delete',
-        label: 'حذف العهد والمصروفات',
-        description: 'حذف وإلغاء مبالغ العهدة وفواتير المصروفات'
-      }
-    ]
-  },
-  {
-    category: 'المستودع والمخزون',
-    permissions: [
-      { key: 'inventory.view', label: 'عرض المستودع', description: 'استعراض الأصناف والكميات' },
-      {
-        key: 'inventory.manage',
-        label: 'إدارة المخزون والأصناف',
-        description: 'إضافة وتعديل أصناف وتوريد كميات جديدة'
-      },
-      { key: 'inventory.dispense', label: 'صرف قطع غيار', description: 'صرف الأصناف وتحديث الأرصدة' }
-    ]
-  },
-  {
-    category: 'الموارد البشرية والشؤون القانونية',
-    permissions: [
-      { key: 'attendance.view', label: 'عرض الحضور', description: 'متابعة سجلات الحضور والانصراف' },
-      {
-        key: 'investigations.view',
-        label: 'عرض التحقيقات',
-        description: 'استعراض التحقيقات الإدارية والطلبات'
-      },
-      {
-        key: 'investigations.create',
-        label: 'فتح تحقيق',
-        description: 'إنشاء جلسة تحقيق أو طلب لموظف'
-      },
-      {
-        key: 'investigations.approve',
-        label: 'اعتماد الموافقات والتحقيقات',
-        description: 'البت والموافقة على طلبات السلف ومحاضر التحقيق'
-      },
-      { key: 'leaves.view', label: 'عرض الإجازات', description: 'استعراض طلبات الإجازات' },
-      { key: 'leaves.manage', label: 'إدارة الإجازات', description: 'الموافقة على الإجازات أو رفضها' }
-    ]
-  },
-  {
-    category: 'البلاغات والشكاوى',
-    permissions: [
-      { key: 'tickets.view', label: 'عرض البلاغات', description: 'استعراض التذاكر المفتوحة' },
-      { key: 'tickets.manage', label: 'معالجة البلاغات', description: 'تحديث حالة وإغلاق التذاكر' }
-    ]
-  },
-  {
-    category: 'المالية والحسابات',
-    permissions: [
-      { key: 'bank_accounts.view', label: 'عرض الحسابات', description: 'استعراض الحسابات البنكية' },
-      {
-        key: 'bank_accounts.manage',
-        label: 'إدارة الحسابات',
-        description: 'تعديل وإضافة الحسابات البنكية'
-      },
-      { key: 'violations.view', label: 'عرض المخالفات', description: 'استعراض المخالفات المرورية' },
-      { key: 'violations.manage', label: 'إدارة المخالفات', description: 'تسجيل وتسوية المخالفات' }
-    ]
-  },
-  {
-    category: 'التقارير والمستندات',
-    permissions: [
-      {
-        key: 'reports.view',
-        label: 'عرض التقارير',
-        description: 'استعراض التقارير الإحصائية والمالية'
-      },
-      {
-        key: 'reports.export',
-        label: 'تصدير التقارير',
-        description: 'تصدير التقارير إلى Excel/PDF'
-      },
-      { key: 'documents.view', label: 'عرض المستندات', description: 'استعراض الوثائق الرسمية' },
-      { key: 'documents.manage', label: 'إدارة المستندات', description: 'رفع وتحديث المستندات' }
-    ]
-  },
-  {
-    category: 'منصات الشركاء والتوصيل',
-    permissions: [
-      {
-        key: 'partners.view',
-        label: 'عرض الشركاء',
-        description: 'الاطلاع على منصات وتطبيقات التوصيل الشريكة'
-      },
-      {
-        key: 'partners.manage',
-        label: 'إدارة الشركاء',
-        description: 'إضافة وتعديل وحذف منصات التوصيل'
-      }
-    ]
-  },
-  {
-    category: 'الإدارة والنظام (لوحة التحكم)',
-    permissions: [
-      {
-        key: 'users.manage',
-        label: 'إدارة المستخدمين',
-        description: 'إضافة وتعديل وحذف وصلاحيات مستخدمي النظام'
-      },
-      {
-        key: 'roles.manage',
-        label: 'إدارة الأدوار والصلاحيات',
-        description: 'إنشاء وتعديل وتوزيع الأدوار والصلاحيات'
-      },
-      {
-        key: 'settings.manage',
-        label: 'إعدادات النظام العامة',
-        description: 'تعديل الإعدادات العامة والشعار وخيارات المنظومة'
-      },
-      {
-        key: 'archive.view',
-        label: 'الأرشيف وسلة المهملات',
-        description: 'استعراض واستعادة العناصر المحذوفة والمؤرشفة'
-      },
-      {
-        key: 'audit_logs.view',
-        label: 'سجل العمليات والنشاط',
-        description: 'متابعة سجل نشاط وعمليات المشرفين والمستخدمين'
-      },
-      {
-        key: 'error_logs.view',
-        label: 'سجل أخطاء النظام',
-        description: 'الاطلاع على الأخطاء الفنية والتقنية للنظام'
-      }
-    ]
-  }
-];
 
 export default function UsersPage() {
   const queryClient = useQueryClient();
@@ -700,50 +447,6 @@ export default function UsersPage() {
       perms = perms.filter((p) => p !== '*');
     }
     setSelectedPerms(perms);
-  };
-
-  const togglePerm = (key: string) => {
-    setSelectedPerms((prev) => {
-      const arr = Array.isArray(prev) ? prev : [];
-      if (key === '*') {
-        return arr.includes('*') ? [] : ['*'];
-      }
-      if (arr.includes(key)) {
-        // Removing permission: Always remove '*' so wildcard doesn't override the revocation
-        return arr.filter((k) => k !== key && k !== '*');
-      } else {
-        // Adding permission: ensure '*' is removed so selections remain granular
-        return [...arr.filter((k) => k !== '*'), key];
-      }
-    });
-  };
-
-  const toggleCategory = (catKeys: string[]) => {
-    const validCatKeys = catKeys.filter((k) => k !== '*');
-    const safeSelected = Array.isArray(selectedPerms) ? selectedPerms : [];
-    const allSelected = validCatKeys.every((k) => safeSelected.includes(k));
-    if (allSelected) {
-      setSelectedPerms((prev) =>
-        Array.isArray(prev) ? prev.filter((k) => !validCatKeys.includes(k) && k !== '*') : []
-      );
-    } else {
-      setSelectedPerms((prev) => {
-        const arr = Array.isArray(prev) ? prev : [];
-        return Array.from(new Set([...arr.filter((k) => k !== '*'), ...validCatKeys]));
-      });
-    }
-  };
-
-  const selectAllSystemPerms = () => {
-    // Select all granular permissions except wildcard '*'
-    const allKeys = SYSTEM_PERMISSION_GROUPS.flatMap((g) => g.permissions.map((p) => p.key)).filter(
-      (k) => k !== '*'
-    );
-    setSelectedPerms(Array.from(new Set(allKeys)));
-  };
-
-  const clearAllPerms = () => {
-    setSelectedPerms([]);
   };
 
   const deleteMutation = useMutation({
@@ -1836,168 +1539,15 @@ export default function UsersPage() {
         </Dialog>
 
         {/* Manage Individual Permissions Dialog */}
-        <Dialog
+        <IndividualPermissionsDialog
+          user={permModalUser}
           open={permModalUser !== null}
           onOpenChange={(open) => !open && setPermModalUser(null)}
-        >
-          <DialogContent className='sm:max-w-2xl max-h-[85vh] flex flex-col p-0' dir='rtl'>
-            <DialogHeader className='p-6 pb-4 border-b text-right'>
-              <div className='flex items-center justify-between'>
-                <DialogTitle className='flex items-center gap-2 text-primary'>
-                  <Shield className='size-5' />
-                  <span>تخصيص الصلاحيات الفردية</span>
-                </DialogTitle>
-                <Badge variant='outline' className='font-mono font-bold text-xs'>
-                  {selectedPerms.length} صلاحية محددة
-                </Badge>
-              </div>
-              <DialogDescription className='text-xs mt-1'>
-                تحديد الصلاحيات الخاصة بالمستخدم «<strong>{permModalUser?.name}</strong>» (
-                {permModalUser?.role}). الصلاحيات المحددة هنا تلغي وتتفوق على الصلاحيات الافتراضية
-                للدور.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className='px-6 py-2.5 bg-muted/40 border-b flex flex-wrap items-center justify-between gap-2 text-xs'>
-              <div className='flex items-center gap-2'>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={selectAllSystemPerms}
-                  className='h-7 text-xs gap-1'
-                >
-                  <CheckSquare className='size-3.5 text-primary' />
-                  <span>تحديد كافة الصلاحيات</span>
-                </Button>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={clearAllPerms}
-                  className='h-7 text-xs gap-1 text-destructive hover:bg-destructive/10'
-                >
-                  <Square className='size-3.5' />
-                  <span>تفريغ الكل (حجب الموديولات)</span>
-                </Button>
-              </div>
-              {permModalUser?.role_obj?.permissions && (
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='sm'
-                  onClick={() => {
-                    if (permModalUser?.role_obj?.permissions) {
-                      setSelectedPerms([...permModalUser.role_obj.permissions]);
-                    }
-                  }}
-                  className='h-7 text-xs text-muted-foreground hover:text-foreground'
-                >
-                  <span>استعادة صلاحيات الدور ({permModalUser?.role})</span>
-                </Button>
-              )}
-            </div>
-
-            <ScrollArea className='flex-1 p-6 overflow-y-auto min-h-0'>
-              <div className='space-y-5'>
-                {SYSTEM_PERMISSION_GROUPS.map((group) => {
-                  const groupKeys = group.permissions.map((p) => p.key);
-                  const safeSelected = Array.isArray(selectedPerms) ? selectedPerms : [];
-                  const isAllSelected = groupKeys.every((k) => safeSelected.includes(k));
-
-                  return (
-                    <div
-                      key={group.category}
-                      className='border rounded-xl p-4 bg-card/60 shadow-2xs space-y-3'
-                    >
-                      <div className='flex items-center justify-between pb-2 border-b'>
-                        <span className='font-bold text-sm text-foreground'>{group.category}</span>
-                        <Button
-                          type='button'
-                          variant='ghost'
-                          size='sm'
-                          onClick={() => toggleCategory(groupKeys)}
-                          className='h-6 text-xs text-primary gap-1 hover:bg-primary/10 px-2'
-                        >
-                          {isAllSelected ? 'إلغاء تحديد القسم' : 'تحديد كل القسم'}
-                        </Button>
-                      </div>
-
-                      <div className='grid grid-cols-1 sm:grid-cols-2 gap-2.5'>
-                        {group.permissions.map((perm) => {
-                          const checked = safeSelected.includes(perm.key);
-
-                          return (
-                            <label
-                              key={perm.key}
-                              className={cn(
-                                'flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer transition-colors text-right',
-                                checked
-                                  ? 'bg-primary/5 border-primary/40 dark:bg-primary/10'
-                                  : 'border-border/60 hover:bg-muted/30'
-                              )}
-                            >
-                              <Checkbox
-                                checked={checked}
-                                onCheckedChange={() => togglePerm(perm.key)}
-                                className='mt-0.5'
-                              />
-                              <div className='space-y-0.5 leading-tight'>
-                                <p className='text-xs font-semibold text-foreground flex items-center gap-1.5'>
-                                  <span>{perm.label}</span>
-                                  {perm.key === '*' && (
-                                    <Badge className='text-[10px] h-4 bg-purple-500 text-white'>
-                                      شامل
-                                    </Badge>
-                                  )}
-                                </p>
-                                <p className='text-[11px] text-muted-foreground line-clamp-1'>
-                                  {perm.description}
-                                </p>
-                              </div>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </ScrollArea>
-
-            <DialogFooter className='p-4 border-t bg-muted/20 flex items-center justify-between sm:justify-between'>
-              <p className='text-xs text-muted-foreground font-mono'>
-                الصلاحيات المحددة: {selectedPerms.length}
-              </p>
-              <div className='flex items-center gap-2'>
-                <Button
-                  type='button'
-                  variant='outline'
-                  onClick={() => setPermModalUser(null)}
-                  disabled={savePermsMutation.isPending}
-                >
-                  إلغاء
-                </Button>
-                <Button
-                  type='button'
-                  onClick={() => {
-                    if (permModalUser) {
-                      savePermsMutation.mutate({
-                        id: permModalUser.id,
-                        permissions: selectedPerms
-                      });
-                    }
-                  }}
-                  disabled={savePermsMutation.isPending}
-                  className='gap-2 font-bold shadow-sm'
-                >
-                  {savePermsMutation.isPending && <Icons.spinner className='size-4 animate-spin' />}
-                  حفظ الصلاحيات
-                </Button>
-              </div>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+          selectedPerms={selectedPerms}
+          onSelectedPermsChange={setSelectedPerms}
+          onSave={(id, permissions) => savePermsMutation.mutate({ id, permissions })}
+          isSaving={savePermsMutation.isPending}
+        />
       </div>
     </PageContainer>
   );
