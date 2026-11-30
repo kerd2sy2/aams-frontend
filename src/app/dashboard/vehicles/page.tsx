@@ -325,8 +325,7 @@ export default function VehiclesPage() {
           if (assignedEmployeeId) {
             try {
               await employeeApi.update(assignedEmployeeId, {
-                motorcycle_number: plateNumber.trim(),
-                key_number: keyNumber.trim()
+                motorcycle_number: plateNumber.trim()
               });
               queryClient.invalidateQueries({ queryKey: ['all-employees-cache'] });
             } catch (err) {
@@ -381,8 +380,7 @@ export default function VehiclesPage() {
                 await employeeApi.update(prevAssigned.id, { motorcycle_number: '' });
               }
               await employeeApi.update(assignedEmployeeId, {
-                motorcycle_number: cleanPlate,
-                key_number: cleanKey
+                motorcycle_number: cleanPlate
               });
               queryClient.invalidateQueries({ queryKey: ['all-employees-cache'] });
             } else if (!assignedEmployeeId && prevAssigned) {
@@ -393,13 +391,9 @@ export default function VehiclesPage() {
               prevAssigned &&
               assignedEmployeeId === prevAssigned.id
             ) {
-              if (
-                prevAssigned.key_number !== cleanKey ||
-                prevAssigned.motorcycle_number !== cleanPlate
-              ) {
+              if (prevAssigned.motorcycle_number !== cleanPlate) {
                 await employeeApi.update(assignedEmployeeId, {
-                  motorcycle_number: cleanPlate,
-                  key_number: cleanKey
+                  motorcycle_number: cleanPlate
                 });
                 queryClient.invalidateQueries({ queryKey: ['all-employees-cache'] });
               }
