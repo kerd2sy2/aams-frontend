@@ -114,74 +114,6 @@ function getAvatarColor(name: string): string {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
-function getUserAppBadges(admin: Admin) {
-  let perms: string[] = [];
-  const rawPerms = (admin as any)?.permissions;
-  if (Array.isArray(rawPerms)) {
-    perms = rawPerms;
-  } else if (typeof rawPerms === 'string' && rawPerms.trim() !== '') {
-    try {
-      const parsed = JSON.parse(rawPerms);
-      if (Array.isArray(parsed)) perms = parsed;
-    } catch {}
-  }
-  if (!Array.isArray(perms)) perms = [];
-
-  const role = admin?.role || '';
-  const isAll = role === 'SUPER_ADMIN' || role === 'OWNER' || perms.includes('*');
-
-  const apps = [
-    {
-      key: 'apps.manadeeb',
-      label: 'جارد المندوب',
-      allowed: isAll || perms.includes('apps.manadeeb') || perms.includes('app.manadeeb'),
-      color:
-        'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900'
-    },
-    {
-      key: 'apps.eshraf',
-      label: 'جارد الإشراف',
-      allowed: isAll || perms.includes('apps.eshraf') || perms.includes('app.eshraf'),
-      color: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-900'
-    },
-    {
-      key: 'apps.edara',
-      label: 'جارد الإدارة',
-      allowed: isAll || perms.includes('apps.edara') || perms.includes('app.edara'),
-      color:
-        'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-900'
-    },
-    {
-      key: 'custody.view',
-      label: 'ميزة العهدة',
-      allowed:
-        isAll ||
-        perms.includes('apps.ohda') ||
-        perms.includes('app.ohda') ||
-        perms.includes('custody') ||
-        perms.includes('custody.view') ||
-        perms.includes('custody.add') ||
-        perms.includes('custody.expense') ||
-        perms.includes('custody.manage'),
-      color:
-        'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900'
-    },
-    {
-      key: 'apps.dashboard',
-      label: 'لوحة التحكم',
-      allowed:
-        isAll ||
-        perms.includes('apps.dashboard') ||
-        perms.includes('app.dashboard') ||
-        ['SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'ACCOUNTANT', 'HR', 'OWNER'].includes(role),
-      color:
-        'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800'
-    }
-  ];
-
-  return apps.filter((a) => a.allowed);
-}
-
 export default function UsersPage() {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -950,22 +882,6 @@ export default function UsersPage() {
                                 <Edit className='size-3 opacity-60' />
                               </Button>
                             )}
-                          </div>
-
-                          {/* Allowed Apps Badges */}
-                          <div className='flex items-center gap-1 flex-wrap'>
-                            {getUserAppBadges(admin).map((app) => (
-                              <span
-                                key={app.key}
-                                className={cn(
-                                  'text-[10px] font-bold px-1.5 py-0.5 rounded border leading-none',
-                                  app.color
-                                )}
-                                title={`مصرح بدخول ${app.label}`}
-                              >
-                                {app.label}
-                              </span>
-                            ))}
                           </div>
                         </div>
                       </TableCell>

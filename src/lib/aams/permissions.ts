@@ -8,7 +8,7 @@ export const SUPER_ADMIN_PERMISSION_GROUP: PermissionGroup = {
   group: 'super_admin',
   label: 'المشرف العام والتحكم الشامل',
   shortLabel: 'التحكم الشامل',
-  description: 'منح صلاحية شاملة تتجاوز كافة الجاردات والموديولات والفروع في النظام بالكامل',
+  description: 'منح صلاحية شاملة تتجاوز كافة الموديولات والشاشات والفروع في النظام بالكامل',
   scope: 'both',
   section: 'core',
   badge: 'شامل',
@@ -17,7 +17,7 @@ export const SUPER_ADMIN_PERMISSION_GROUP: PermissionGroup = {
       key: '*',
       label: 'مشرف عام (كامل الصلاحيات)',
       description:
-        'يفتح جميع الجاردات داخل التطبيق الموحد، وجميع شاشات وعمليات لوحة التحكم، مع وصول كامل لجميع الفروع دون أي قيود.',
+        'يفتح جميع الموديولات والشاشات والعمليات في النظام بالكامل مع وصول كامل لجميع الفروع دون أي قيود.',
       scope: 'both',
       level: 'super',
       note: 'تفعيل هذا الخيار يمنح تحكماً مطلقاً ويلغي الحاجة لتحديد صلاحيات فرعية. استخدمه للإدارة العليا فقط.'
@@ -26,57 +26,9 @@ export const SUPER_ADMIN_PERMISSION_GROUP: PermissionGroup = {
 };
 
 /**
- * All available granular permissions catalog organized into functional modules & unified app guards.
+ * All available granular permissions catalog organized into functional modules.
  */
 export const PERMISSION_GROUPS: PermissionGroup[] = [
-  {
-    group: 'guards',
-    label: 'جاردات التطبيق الموحد والداشبورد',
-    shortLabel: 'جاردات التطبيق',
-    description:
-      'التحكم في الجاردات (البوابات) المفعّلة للمستخدم داخل تطبيق AAMS الموحد، بالإضافة إلى صلاحية الدخول للوحة التحكم عبر الويب',
-    scope: 'both',
-    section: 'core',
-    badge: 'جاردات',
-    permissions: [
-      {
-        key: 'apps.manadeeb',
-        label: 'جارد المندوب (داخل التطبيق الموحد)',
-        description:
-          'يفتح بوابة المندوب داخل التطبيق لمتابعة الشفت اليومي، الطلبات والتارجت الشخصي، طلبات السلف، الشكاوى، وبطاقة العمل.',
-        scope: 'app',
-        level: 'guard',
-        note: 'مخصص للمناديب والسائقين داخل التطبيق الموحد.'
-      },
-      {
-        key: 'apps.eshraf',
-        label: 'جارد الإشراف الميداني (داخل التطبيق الموحد)',
-        description:
-          'يفتح بوابة الإشراف داخل التطبيق لمتابعة المناديب والورديات، تسجيل بدء وإنهاء الدوام، وفحص المركبات وتقارير الميدان.',
-        scope: 'app',
-        level: 'guard',
-        note: 'ميزة العهدة تظهر بداخل جارد الإشراف تلقائياً لمن يملك إحدى صلاحيات العهدة.'
-      },
-      {
-        key: 'apps.edara',
-        label: 'جارد الإدارة والتارجت (داخل التطبيق الموحد)',
-        description:
-          'يفتح بوابة الإدارة داخل التطبيق لاستعراض لوحة التارجت، مؤشرات الأداء، تقارير الفروع، والمتابعة التنفيذية المباشرة.',
-        scope: 'app',
-        level: 'guard',
-        note: 'مخصص للمديرين وقيادات التشغيل لمتابعة الأداء من الجوال.'
-      },
-      {
-        key: 'apps.dashboard',
-        label: 'الدخول إلى لوحة التحكم (الويب)',
-        description:
-          'يسمح بتسجيل الدخول إلى لوحة التحكم الإدارية عبر المتصفح؛ وتظهر الشاشات بالداخل حسب الصلاحيات المفعّلة في باقي الموديولات.',
-        scope: 'dashboard',
-        level: 'guard',
-        note: 'بدون هذه الصلاحية لا يمكن فتح لوحة التحكم على المتصفح إلا للأدوار الإدارية المصرّح لها.'
-      }
-    ]
-  },
   {
     group: 'branches',
     label: 'نطاق الفروع والتوسع الجغرافي',
@@ -194,20 +146,17 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     group: 'custody',
     label: 'العهدة والمصروفات',
     shortLabel: 'العهدة',
-    description:
-      'إدارة رصيد العهدة اليومية وتسجيل المصروفات والفواتير (تظهر كميزة داخل جارد الإشراف وفي لوحة التحكم)',
+    description: 'إدارة رصيد العهدة اليومية وتسجيل المصروفات والفواتير ومتابعة التسويات',
     scope: 'both',
     section: 'operations',
-    badge: 'داخل الإشراف',
     permissions: [
       {
         key: 'custody.view',
         label: 'عرض العهدة وسجلات المصروفات',
         description:
-          'يُظهر زر العهدة داخل جارد الإشراف وشاشات العهدة في لوحة التحكم لاستعراض الرصيد الحالي وكشف المصروفات اليومية.',
+          'عرض شاشات العهدة والرصيد الحالي وكشف المصروفات اليومية والفواتير المسجلة.',
         scope: 'both',
-        level: 'view',
-        note: 'يتطلب تفعيل جارد الإشراف لظهور زر العهدة داخل تطبيق الموبايل.'
+        level: 'view'
       },
       {
         key: 'custody.add',

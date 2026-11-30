@@ -77,7 +77,7 @@ type StatusFilter = 'all' | 'enabled' | 'disabled';
 const ALL_GROUPS: PermissionGroup[] = [SUPER_ADMIN_PERMISSION_GROUP, ...PERMISSION_GROUPS];
 
 const SECTION_LABELS: Record<PermissionSection, string> = {
-  core: 'التحكم الشامل والجاردات',
+  core: 'التحكم الشامل والفروع',
   operations: 'التشغيل والميدان والعهدة',
   hr_finance: 'الموارد البشرية والمالية',
   system: 'الإدارة والنظام'
@@ -186,14 +186,14 @@ export function IndividualPermissionsDialog({
   onSave,
   isSaving
 }: IndividualPermissionsDialogProps) {
-  const [activeModuleId, setActiveModuleId] = useState<string>('guards');
+  const [activeModuleId, setActiveModuleId] = useState<string>('branches');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [initialPerms, setInitialPerms] = useState<string[]>([]);
 
   useEffect(() => {
     if (open && user) {
-      setActiveModuleId('guards');
+      setActiveModuleId('branches');
       setSearchTerm('');
       setStatusFilter('all');
       setInitialPerms(Array.isArray(selectedPerms) ? [...selectedPerms] : []);
@@ -285,9 +285,7 @@ export function IndividualPermissionsDialog({
   };
 
   const selectReadOnlyPreset = () => {
-    const existingGuards = safeSelected.filter((k) => k.startsWith('apps.'));
-    const next = Array.from(new Set([...existingGuards, 'apps.dashboard', ...allViewKeys]));
-    onSelectedPermsChange(next);
+    onSelectedPermsChange(Array.from(new Set(allViewKeys)));
   };
 
   const clearAll = () => {
@@ -496,7 +494,7 @@ export function IndividualPermissionsDialog({
               size='sm'
               onClick={selectReadOnlyPreset}
               className='h-7 text-[11px] gap-1 bg-background'
-              title='تفعيل كافة صلاحيات العرض فقط مع الإبقاء على الجاردات الحالية'
+              title='تفعيل كافة صلاحيات العرض فقط عبر جميع الموديولات'
             >
               <Eye className='size-3 text-emerald-600' />
               <span>قراءة فقط</span>
@@ -553,7 +551,7 @@ export function IndividualPermissionsDialog({
                         وضع المشرف العام الشامل (*) مفعّل لهذا الحساب
                       </p>
                       <p className='text-[11px] text-purple-800/80 dark:text-purple-300/80 leading-relaxed'>
-                        يمتلك هذا المستخدم صلاحية كاملة على جميع الجاردات والموديولات والفروع تلقائياً.
+                        يمتلك هذا المستخدم صلاحية كاملة على جميع الموديولات والشاشات والفروع تلقائياً.
                         للتحكم التفصيلي بصلاحيات محددة، قم بتبديل الوضع إلى التخصيص الدقيق.
                       </p>
                     </div>
@@ -818,7 +816,7 @@ export function IndividualPermissionsDialog({
             <div className='px-4 py-3 border-b bg-muted/40 flex items-center justify-between shrink-0'>
               <div className='flex items-center gap-2'>
                 <Layers className='size-4 text-primary' />
-                <span className='text-xs font-bold text-foreground'>الموديولات والجاردات</span>
+                <span className='text-xs font-bold text-foreground'>الموديولات والأقسام</span>
               </div>
               <Badge variant='outline' className='text-[10px] font-mono h-5 bg-background'>
                 {activeModulesCount} / {PERMISSION_GROUPS.length} نشط
