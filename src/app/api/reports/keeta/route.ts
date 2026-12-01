@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyAdminApiCaller } from '@/lib/aams/server-auth';
 import fs from 'fs';
 import path from 'path';
 
@@ -62,6 +63,9 @@ function saveDb(batches: KeetaReportBatch[]) {
 
 // GET: list batches, or get records filtered by date
 export async function GET(request: NextRequest) {
+  if (!(await verifyAdminApiCaller(request))) {
+    return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401 });
+  }
   const { searchParams } = request.nextUrl;
   const date = searchParams.get('date');
 
@@ -131,6 +135,9 @@ export async function GET(request: NextRequest) {
 
 // POST: Save new Keeta report batch
 export async function POST(request: NextRequest) {
+  if (!(await verifyAdminApiCaller(request))) {
+    return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401 });
+  }
   try {
     const body = await request.json();
     const { fileName, reportDate, records } = body;
@@ -193,6 +200,9 @@ export async function POST(request: NextRequest) {
 
 // DELETE: Delete a batch or delete records for a date
 export async function DELETE(request: NextRequest) {
+  if (!(await verifyAdminApiCaller(request))) {
+    return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401 });
+  }
   const { searchParams } = request.nextUrl;
   const batchId = searchParams.get('id');
   const date = searchParams.get('date');

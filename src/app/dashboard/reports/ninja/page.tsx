@@ -122,7 +122,10 @@ export default function NinjaDailyReportPage() {
         filterDate && filterDate !== 'ALL'
           ? `/api/reports/ninja?date=${encodeURIComponent(filterDate)}`
           : '/api/reports/ninja';
-      const res = await fetch(url);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      const res = await fetch(url, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined
+      });
       if (res.ok) {
         const data = await res.json();
         if (data.availableDates) {
@@ -235,9 +238,14 @@ export default function NinjaDailyReportPage() {
 
           // Save batch to Database API
           try {
+            const token =
+              typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
             await fetch('/api/reports/ninja', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {})
+              },
               body: JSON.stringify({
                 fileName: file.name,
                 reportDate: fileDate,

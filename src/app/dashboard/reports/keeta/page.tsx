@@ -107,7 +107,10 @@ export default function KeetaDailyReportPage() {
         filterDate && filterDate !== 'ALL'
           ? `/api/reports/keeta?date=${encodeURIComponent(filterDate)}`
           : '/api/reports/keeta';
-      const res = await fetch(url);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      const res = await fetch(url, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined
+      });
       if (res.ok) {
         const json = await res.json();
         if (json.availableDates) {
@@ -260,9 +263,14 @@ export default function KeetaDailyReportPage() {
 
           // 1. Save to database API
           try {
+            const token =
+              typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
             await fetch('/api/reports/keeta', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {})
+              },
               body: JSON.stringify({
                 fileName: file.name,
                 reportDate: fileDate,

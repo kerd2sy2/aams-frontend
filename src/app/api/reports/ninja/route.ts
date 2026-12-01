@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyAdminApiCaller } from '@/lib/aams/server-auth';
 import fs from 'fs';
 import path from 'path';
 
@@ -59,6 +60,9 @@ function saveDb(batches: NinjaReportBatch[]) {
 
 // GET: list batches, or get orders filtered by date
 export async function GET(request: NextRequest) {
+  if (!(await verifyAdminApiCaller(request))) {
+    return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401 });
+  }
   const { searchParams } = request.nextUrl;
   const date = searchParams.get('date'); // optional filter by YYYY-MM-DD
 
@@ -131,6 +135,9 @@ export async function GET(request: NextRequest) {
 
 // POST: Save a new parsed Ninja report batch
 export async function POST(request: NextRequest) {
+  if (!(await verifyAdminApiCaller(request))) {
+    return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401 });
+  }
   try {
     const body = await request.json();
     const { fileName, reportDate, orders } = body;
@@ -191,6 +198,9 @@ export async function POST(request: NextRequest) {
 
 // DELETE: Delete a batch or delete orders for a date
 export async function DELETE(request: NextRequest) {
+  if (!(await verifyAdminApiCaller(request))) {
+    return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401 });
+  }
   const { searchParams } = request.nextUrl;
   const batchId = searchParams.get('id');
   const date = searchParams.get('date');
