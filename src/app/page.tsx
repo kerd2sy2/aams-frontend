@@ -5,12 +5,11 @@ import { LandingHero } from '@/components/landing/landing-hero';
 import { LandingPartners } from '@/components/landing/landing-partners';
 import { LandingAbout } from '@/components/landing/landing-about';
 import { LandingFeatures } from '@/components/landing/landing-features';
-import {
-  LandingDownloadSection,
-  OFFICIAL_PLAY_STORE_URL
-} from '@/components/landing/landing-download-section';
+import { LandingDownloadSection } from '@/components/landing/landing-download-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
 import type { AppSettings } from '@/types/aams';
+
+const OFFICIAL_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.aams.manadeeb';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://aams.kerd2sy.com'),
@@ -49,8 +48,8 @@ export const metadata: Metadata = {
   }
 };
 
-function normalizeAppUrl(url?: string): string {
-  if (!url || url.includes('id=com.aams.app')) {
+function normalizeAppUrl(url?: unknown): string {
+  if (typeof url !== 'string' || !url.trim() || url.includes('id=com.aams.app')) {
     return OFFICIAL_PLAY_STORE_URL;
   }
   return url;
