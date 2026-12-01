@@ -97,6 +97,7 @@ export function sanitizeDocxHtml(rawHtml: string): string {
           continue;
         }
 
+        let hasValidHref = false;
         for (const attr of Array.from(el.attributes)) {
           const name = attr.name.toLowerCase();
           const val = attr.value.trim();
@@ -110,8 +111,7 @@ export function sanitizeDocxHtml(rawHtml: string): string {
             if (!SAFE_URL_RE.test(val)) {
               el.removeAttribute(attr.name);
             } else {
-              el.setAttribute('rel', 'noopener noreferrer');
-              el.setAttribute('target', '_blank');
+              hasValidHref = true;
             }
             continue;
           }
@@ -131,6 +131,10 @@ export function sanitizeDocxHtml(rawHtml: string): string {
           if (name !== 'alt' && name !== 'title' && name !== 'dir') {
             el.removeAttribute(attr.name);
           }
+        }
+        if (tag === 'a' && hasValidHref) {
+          el.setAttribute('rel', 'noopener noreferrer');
+          el.setAttribute('target', '_blank');
         }
 
         cleanNode(el);
