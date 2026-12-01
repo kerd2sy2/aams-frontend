@@ -1,146 +1,184 @@
 'use client';
 
 import React from 'react';
-import { motion } from 'motion/react';
-import { ShieldCheck, Fingerprint, Award, Layers, Smartphone, Check, Sparkles } from 'lucide-react';
+import { Car, Fingerprint, LayoutGrid, ShieldCheck, Target, Users, Wallet } from 'lucide-react';
+import { ScrollReveal, SpotlightCard } from './landing-motion';
 
 export function LandingFeatures() {
-  const features = [
-    {
-      icon: Smartphone,
-      title: 'تطبيق ميداني خفيف وسريع',
-      category: 'تجربة المندوب',
-      description:
-        'تصميم بسيط ومباشر يتيح للمندوب إنجاز كافة الإجراءات اليومية والوصول للمعلومات دون أي تعقيد تقني.',
-      highlights: [
-        'واجهة عربية واضحة وميسرة',
-        'سرعة عالية في التحميل والاستجابة',
-        'تنبيهات وإشعارات لحظية'
-      ]
-    },
-    {
-      icon: Layers,
-      title: 'تكامل مباشر مع المنصات الشريكة',
-      category: 'الربط والتشغيل',
-      description:
-        'مواءمة تشغيلية كاملة مع كبرى منصات التوصيل (كيتا ونينجا) لضمان تدفق المهام وانسيابية التوصيل.',
-      highlights: [
-        'تنسيق معتمد لإدارة الطلبات',
-        'مزامنة سريعة ودقيقة',
-        'توزيع مرن للعمليات في الميدان'
-      ]
-    },
-    {
-      icon: Fingerprint,
-      title: 'تسجيل دخول بالبصمة الحيوية',
-      category: 'الأمان والخصوصية',
-      description:
-        'إمكانية الوصول الآمن والسريع للتطبيق باستخدام البصمة دون الحاجة لكتابة كلمات المرور أو انتظار رسائل OTP.',
-      highlights: [
-        'دعم البصمة البيومترية Biometrics',
-        'ربط موثوق بالجهاز المعتمد',
-        'حماية تامة لبيانات الحساب'
-      ]
-    },
-    {
-      icon: Award,
-      title: 'مؤشرات الأداء والشفافية التحفيزية',
-      category: 'الإنتاجية والحوافز',
-      description:
-        'شاشة أداء واضحة تعرض للمندوب مؤشرات إنجازه اليومي، نسب الالتزام، والحوافز المستحقة بكل شفافية.',
-      highlights: [
-        'متابعة يومية للأداء الميداني',
-        'بيان واضح للإنتاجية والالتزام',
-        'شفافية كاملة في الحقوق'
-      ]
-    },
-    {
-      icon: ShieldCheck,
-      title: 'الشفافية والتوثيق المالي والإداري',
-      category: 'الرقابة وحفظ الحقوق',
-      description:
-        'سجل موثق وشامل لكافة المعاملات والمستحقات والبيانات الإدارية لحفظ حقوق المندوب وإدارة الأسطول.',
-      highlights: [
-        'بيان مفصل للحقوق والمستحقات',
-        'توثيق رسمي لكافة العمليات',
-        'إمكانية المراجعة مع المشرف'
-      ]
-    },
-    {
-      icon: Sparkles,
-      title: 'دعم ومساندة ميدانية فورية',
-      category: 'المساندة المباشرة',
-      description:
-        'قنوات تواصل مباشرة مع المشرفين الميدانيين وفرق الدعم لمعالجة أي استفسارات أو مواقف طارئة فوراً.',
-      highlights: [
-        'تواصل سريع مع الإشراف الميداني',
-        'حلول فورية لأي معوقات ميدانية',
-        'مساندة تشغيلية مستمرة'
-      ]
-    }
-  ];
-
   return (
-    <section id='features' className='py-16 sm:py-20 bg-white border-b border-slate-200'>
-      <div className='max-w-7xl mx-auto px-4 sm:px-6 lg:px-8'>
-        {/* Section Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.4 }}
-          className='text-center max-w-3xl mx-auto mb-12 sm:mb-14'
-        >
-          <span className='inline-block px-3 py-1 rounded-md bg-orange-100 text-orange-800 text-xs font-bold mb-3'>
-            مزايا المنظومة
+    <section
+      id='features'
+      className='relative py-20 sm:py-28 bg-slate-950 text-white overflow-hidden'
+    >
+      {/* Subtle Ambient Glow */}
+      <div aria-hidden='true' className='pointer-events-none absolute inset-0'>
+        <div className='absolute top-0 left-1/2 -translate-x-1/2 w-[780px] h-[340px] rounded-full bg-orange-600/12 blur-[130px]' />
+      </div>
+
+      <div className='relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8'>
+        {/* Section Heading */}
+        <ScrollReveal className='text-center max-w-3xl mx-auto mb-14'>
+          <span className='inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/12 text-orange-300 text-xs font-extrabold mb-4'>
+            <LayoutGrid className='w-3.5 h-3.5' />
+            <span>مزايا منظومة AAMS</span>
           </span>
-          <h2 className='text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-4'>
-            أدوات ميدانية ورقمية متطورة لتسهيل العمل اليومي
+
+          <h2 className='text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight mb-4'>
+            كل أدوات التشغيل في{' '}
+            <span className='bg-gradient-to-l from-orange-400 to-amber-300 bg-clip-text text-transparent'>
+              منصة واحدة متكاملة
+            </span>
           </h2>
-          <p className='text-base sm:text-lg text-slate-600 leading-relaxed'>
-            صُممت منظومة AAMS لتمنح الكوادر الميدانية تجربة عمل موثوقة ومريحة تلبي متطلبات التوصيل
-            السريع باحترافية كاملة.
+
+          <p className='text-base sm:text-lg text-slate-400 leading-relaxed'>
+            بنية تقنية حديثة صُممت خصيصاً لطبيعة شركات التوصيل والخدمات اللوجستية في المملكة.
           </p>
-        </motion.div>
+        </ScrollReveal>
 
-        {/* Features Grid */}
-        <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7'>
-          {features.map((feat, idx) => {
-            const Icon = feat.icon;
-            return (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, y: 15 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, delay: idx * 0.06 }}
-                className='bg-slate-50/70 hover:bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 text-right transition-all duration-200 hover:shadow-md hover:border-orange-200 flex flex-col justify-between'
-              >
+        {/* Asymmetric Bento Grid */}
+        <div className='grid grid-cols-1 md:grid-cols-6 gap-5'>
+          {/* Bento 1 (Large Featured — 4 cols): 3 Portals in One App */}
+          <ScrollReveal className='md:col-span-4' delay={0.04}>
+            <SpotlightCard
+              glowColor='rgba(249, 115, 22, 0.2)'
+              className='h-full rounded-3xl bg-gradient-to-br from-[#141826] via-[#11141f] to-[#1a1312] border border-white/10 hover:border-orange-500/40 p-7 sm:p-8 transition-colors text-right'
+            >
+              <div className='flex flex-col h-full justify-between gap-6'>
                 <div>
-                  <div className='flex items-center justify-between mb-4'>
-                    <span className='text-xs font-semibold text-slate-500 bg-white px-2.5 py-1 rounded-md border border-slate-200'>
-                      {feat.category}
-                    </span>
-                    <div className='w-11 h-11 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0'>
-                      <Icon className='w-5 h-5' />
-                    </div>
+                  <div className='inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-orange-500/15 border border-orange-500/30 text-orange-400 mb-5'>
+                    <Users className='w-6 h-6' />
                   </div>
-
-                  <h3 className='text-lg font-bold text-slate-900 mb-2'>{feat.title}</h3>
-                  <p className='text-sm text-slate-600 leading-relaxed mb-5'>{feat.description}</p>
+                  <h3 className='text-2xl sm:text-3xl font-black text-white mb-3'>
+                    3 بوابات مخصصة في تطبيق واحد
+                  </h3>
+                  <p className='text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl'>
+                    تجربة مصممة بدقة لكل دور وظيفي مع عزل كامل للصلاحيات والبيانات بين الفروع والفرق
+                    التشغيلية.
+                  </p>
                 </div>
 
-                <ul className='space-y-2 pt-4 border-t border-slate-200/80 text-xs text-slate-600 font-medium'>
-                  {feat.highlights.map((h, hIdx) => (
-                    <li key={hIdx} className='flex items-center gap-2'>
-                      <Check className='w-4 h-4 text-orange-600 shrink-0' />
-                      <span>{h}</span>
-                    </li>
-                  ))}
-                </ul>
-              </motion.div>
-            );
-          })}
+                <div className='grid grid-cols-1 sm:grid-cols-3 gap-3'>
+                  <div className='p-4 rounded-2xl bg-white/[0.04] border border-white/[0.08]'>
+                    <div className='text-xs font-extrabold text-orange-400 mb-1'>بوابة المندوب</div>
+                    <div className='text-xs text-slate-300 leading-relaxed'>
+                      الورديات، الطلبات، السلف، المركبة، وتقييم الأداء اليومي.
+                    </div>
+                  </div>
+                  <div className='p-4 rounded-2xl bg-white/[0.04] border border-white/[0.08]'>
+                    <div className='text-xs font-extrabold text-cyan-400 mb-1'>بوابة المشرف</div>
+                    <div className='text-xs text-slate-300 leading-relaxed'>
+                      مراجعة الطلبات، اعتماد الورديات، المعرفات، وإدارة العُهد.
+                    </div>
+                  </div>
+                  <div className='p-4 rounded-2xl bg-white/[0.04] border border-white/[0.08]'>
+                    <div className='text-xs font-extrabold text-emerald-400 mb-1'>بوابة الإدارة</div>
+                    <div className='text-xs text-slate-300 leading-relaxed'>
+                      التقارير المركزية، التارجت، المراقبة المالية، والاعتمادات.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </SpotlightCard>
+          </ScrollReveal>
+
+          {/* Bento 2 (2 cols): Fleet & Maintenance */}
+          <ScrollReveal className='md:col-span-2' delay={0.1}>
+            <SpotlightCard
+              glowColor='rgba(56, 189, 248, 0.18)'
+              className='h-full rounded-3xl bg-[#11141f] border border-white/10 hover:border-cyan-400/40 p-7 transition-colors text-right'
+            >
+              <div className='inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 mb-5'>
+                <Car className='w-6 h-6' />
+              </div>
+              <h3 className='text-xl font-black text-white mb-2.5'>إدارة الأسطول والصيانة</h3>
+              <p className='text-sm text-slate-400 leading-relaxed mb-5'>
+                متابعة دقيقة لحالة المركبات، قراءات العدادات، تنبيهات تغيير الزيت الدورية، وطلبات
+                الصيانة الميدانية.
+              </p>
+              <div className='flex flex-wrap gap-2'>
+                <span className='px-2.5 py-1 rounded-lg bg-white/[0.05] text-[11px] font-semibold text-slate-300'>
+                  تدقيق العداد
+                </span>
+                <span className='px-2.5 py-1 rounded-lg bg-white/[0.05] text-[11px] font-semibold text-slate-300'>
+                  تغيير الزيت
+                </span>
+                <span className='px-2.5 py-1 rounded-lg bg-white/[0.05] text-[11px] font-semibold text-slate-300'>
+                  سجلات الوقود
+                </span>
+              </div>
+            </SpotlightCard>
+          </ScrollReveal>
+
+          {/* Bento 3 (2 cols): Custody & Finance */}
+          <ScrollReveal className='md:col-span-2' delay={0.14}>
+            <SpotlightCard
+              glowColor='rgba(16, 185, 129, 0.18)'
+              className='h-full rounded-3xl bg-[#11141f] border border-white/10 hover:border-emerald-400/40 p-7 transition-colors text-right'
+            >
+              <div className='inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 mb-5'>
+                <Wallet className='w-6 h-6' />
+              </div>
+              <h3 className='text-xl font-black text-white mb-2.5'>العُهد والمصروفات والسلف</h3>
+              <p className='text-sm text-slate-400 leading-relaxed mb-5'>
+                نظام مالي دقيق لصرف العُهد وتسوية الفواتير اليومية وطلبات السلف مع تصدير تقارير فورية
+                معتمدة.
+              </p>
+              <div className='flex flex-wrap gap-2'>
+                <span className='px-2.5 py-1 rounded-lg bg-white/[0.05] text-[11px] font-semibold text-slate-300'>
+                  فواتير مصوّرة
+                </span>
+                <span className='px-2.5 py-1 rounded-lg bg-white/[0.05] text-[11px] font-semibold text-slate-300'>
+                  تصفية شهرية
+                </span>
+              </div>
+            </SpotlightCard>
+          </ScrollReveal>
+
+          {/* Bento 4 (2 cols): Targets & Performance */}
+          <ScrollReveal className='md:col-span-2' delay={0.18}>
+            <SpotlightCard
+              glowColor='rgba(251, 191, 36, 0.18)'
+              className='h-full rounded-3xl bg-[#11141f] border border-white/10 hover:border-amber-400/40 p-7 transition-colors text-right'
+            >
+              <div className='inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 mb-5'>
+                <Target className='w-6 h-6' />
+              </div>
+              <h3 className='text-xl font-black text-white mb-2.5'>التارجت ومؤشرات الأداء</h3>
+              <p className='text-sm text-slate-400 leading-relaxed mb-5'>
+                لوحات متابعة حية لنسب تحقيق التارجت اليومي والشهري لكل منصة ولكل مندوب بشفافية تامة.
+              </p>
+              <div className='flex flex-wrap gap-2'>
+                <span className='px-2.5 py-1 rounded-lg bg-white/[0.05] text-[11px] font-semibold text-slate-300'>
+                  تقارير يومية
+                </span>
+                <span className='px-2.5 py-1 rounded-lg bg-white/[0.05] text-[11px] font-semibold text-slate-300'>
+                  مقارنة المنصات
+                </span>
+              </div>
+            </SpotlightCard>
+          </ScrollReveal>
+
+          {/* Bento 5 (2 cols): Security & Biometrics */}
+          <ScrollReveal className='md:col-span-2' delay={0.22}>
+            <SpotlightCard
+              glowColor='rgba(249, 115, 22, 0.18)'
+              className='h-full rounded-3xl bg-[#11141f] border border-white/10 hover:border-orange-400/40 p-7 transition-colors text-right'
+            >
+              <div className='flex items-center gap-2.5 mb-5'>
+                <div className='inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-orange-500/15 border border-orange-500/30 text-orange-400'>
+                  <ShieldCheck className='w-6 h-6' />
+                </div>
+                <div className='inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 text-slate-300'>
+                  <Fingerprint className='w-5 h-5' />
+                </div>
+              </div>
+              <h3 className='text-xl font-black text-white mb-2.5'>حماية مؤسسية وبصمة حيوية</h3>
+              <p className='text-sm text-slate-400 leading-relaxed'>
+                دخول آمن عبر البصمة وتشفير كامل للجلسات، مع صلاحيات معزولة لكل فرع وسجل تدقيق شامل
+                لكل عملية.
+              </p>
+            </SpotlightCard>
+          </ScrollReveal>
         </div>
       </div>
     </section>

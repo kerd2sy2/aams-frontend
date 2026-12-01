@@ -12,7 +12,8 @@ interface QrCardProps {
   size?: number;
 }
 
-export const DEFAULT_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.aams.app';
+export const DEFAULT_PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=com.aams.manadeeb';
 
 export function QrCard({
   appUrl = DEFAULT_PLAY_STORE_URL,
@@ -118,7 +119,7 @@ export function QrCard({
 
       {/* Copy link bar */}
       <div className='mt-3 flex items-center justify-between text-xs text-slate-500 pt-3 border-t border-slate-100'>
-        <span className='font-mono text-[11px] text-slate-400'>com.aams.app</span>
+        <span className='font-mono text-[11px] text-slate-400'>com.aams.manadeeb</span>
         <button
           type='button'
           onClick={handleCopy}

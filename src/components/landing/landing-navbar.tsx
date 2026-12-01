@@ -1,153 +1,119 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ShieldCheck, QrCode, Menu, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ShieldCheck, QrCode, Menu, X, ArrowUpLeft } from 'lucide-react';
+import { ScrollProgressBar } from './landing-motion';
 
 interface LandingNavbarProps {
   logoUrl?: string;
   siteName?: string;
 }
 
+const NAV_LINKS = [
+  { href: '#partners', label: 'شركاء النجاح' },
+  { href: '#about', label: 'رحلة التشغيل' },
+  { href: '#features', label: 'مزايا المنظومة' },
+  { href: '#download', label: 'تحميل التطبيق' }
+];
+
 export function LandingNavbar({
   logoUrl = '/logo.png',
   siteName = 'AAMS Logistics'
 }: LandingNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [visible, setVisible] = useState(true);
+  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    let lastY = window.scrollY;
-    let ticking = false;
-
-    const updateScroll = () => {
-      const currentY = window.scrollY;
-      const diff = currentY - lastY;
-
-      // When near the top, always keep header visible
-      if (currentY <= 60) {
-        setVisible(true);
-      }
-      // Scrolling DOWN with noticeable delta
-      else if (diff > 10 && currentY > 100) {
-        setVisible(false);
-      }
-      // Scrolling UP with noticeable delta
-      else if (diff < -8) {
-        setVisible(true);
-      }
-
-      lastY = currentY;
-      ticking = false;
-    };
-
     const onScroll = () => {
-      if (!ticking) {
-        window.requestAnimationFrame(updateScroll);
-        ticking = true;
-      }
+      setScrolled(window.scrollY > 32);
     };
-
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   return (
     <>
-      {/* Spacer to prevent content jump */}
-      <div className='h-[72px] w-full' />
+      <ScrollProgressBar />
 
       <header
-        className={`fixed top-0 left-0 right-0 z-50 h-[72px] bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs will-change-transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          visible ? 'translate-y-0' : '-translate-y-full'
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+          scrolled ? 'pt-3 px-3 sm:px-6' : 'pt-0 px-0'
         }`}
       >
-        <div className='max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8'>
+        <div
+          className={`mx-auto transition-all duration-300 ${
+            scrolled
+              ? 'max-w-6xl rounded-2xl bg-[#0b0d14]/88 backdrop-blur-xl border border-white/12 shadow-[0_14px_45px_-12px_rgba(0,0,0,0.55)] px-4 sm:px-6 h-[64px]'
+              : 'max-w-7xl rounded-none bg-transparent border-b border-white/[0.06] px-4 sm:px-6 lg:px-8 h-[76px]'
+          }`}
+        >
           <div className='flex items-center justify-between h-full'>
-            {/* Right Side (RTL): Clean Logo and Brand Lockup */}
-            <Link
-              href='/'
-              className='flex items-center gap-3 group cursor-pointer select-none transition-transform active:scale-98'
-            >
-              {/* Clean logo directly on navbar without background or border */}
-              <div className='relative w-11 h-11 flex items-center justify-center shrink-0'>
+            {/* Right Side (RTL): Logo + Brand */}
+            <Link href='/' className='flex items-center gap-3 group cursor-pointer select-none'>
+              <div className='relative w-10 h-10 flex items-center justify-center rounded-xl bg-white/[0.06] border border-white/10 p-1.5 shrink-0 group-hover:border-orange-500/50 transition-colors'>
                 <Image
                   src={logoUrl || '/logo.png'}
                   alt={siteName}
-                  width={44}
-                  height={44}
+                  width={36}
+                  height={36}
                   className='object-contain w-full h-full'
                   priority
                 />
               </div>
 
-              {/* Clean brand text: AAMS in all caps, Logistics capitalized, without any icons */}
               <div className='flex flex-col text-right justify-center'>
-                <span className='font-extrabold text-[16px] text-slate-900 tracking-tight leading-tight group-hover:text-orange-600 transition-colors'>
-                  AAMS Logistics
+                <span className='font-black text-[15px] sm:text-base text-white tracking-tight leading-tight group-hover:text-orange-400 transition-colors'>
+                  AAMS <span className='text-orange-500'>Logistics</span>
                 </span>
-                <span className='text-xs font-semibold text-slate-500 leading-tight mt-0.5'>
+                <span className='text-[11px] font-medium text-slate-400 leading-tight mt-0.5 hidden sm:block'>
                   منظومة العمليات والتشغيل الميداني
                 </span>
               </div>
             </Link>
 
-            {/* Middle: Clean Navigation Links */}
-            <nav className='hidden lg:flex items-center gap-7'>
-              <a
-                href='#about'
-                className='text-sm font-semibold text-slate-700 hover:text-orange-600 transition-colors'
-              >
-                عن الشركة
-              </a>
-              <a
-                href='#features'
-                className='text-sm font-semibold text-slate-700 hover:text-orange-600 transition-colors'
-              >
-                مزايا المنظومة
-              </a>
-              <a
-                href='#partners'
-                className='text-sm font-semibold text-slate-700 hover:text-orange-600 transition-colors'
-              >
-                شركاء النجاح
-              </a>
-              <a
-                href='#download'
-                className='text-sm font-semibold text-slate-700 hover:text-orange-600 transition-colors'
-              >
-                تحميل التطبيق
-              </a>
+            {/* Center: Navigation Links */}
+            <nav className='hidden lg:flex items-center gap-1 rounded-full bg-white/[0.04] border border-white/[0.07] p-1'>
+              {NAV_LINKS.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className='px-4 py-1.5 rounded-full text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors'
+                >
+                  {item.label}
+                </a>
+              ))}
             </nav>
 
-            {/* Left Side (RTL): Action Buttons */}
-            <div className='flex items-center gap-2 sm:gap-3'>
-              {/* QR Button */}
+            {/* Left Side (RTL): Actions */}
+            <div className='flex items-center gap-2 sm:gap-2.5'>
               <a
                 href='#download'
                 title='تحميل التطبيق'
-                className='flex items-center justify-center p-2.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-600 border border-orange-200/80 transition-colors active:scale-95'
                 aria-label='تحميل التطبيق'
+                className='flex items-center justify-center w-10 h-10 rounded-xl bg-white/[0.06] hover:bg-orange-500/20 text-orange-400 border border-white/10 hover:border-orange-500/40 transition-colors'
               >
-                <QrCode className='w-5 h-5 sm:w-6 sm:h-6' />
+                <QrCode className='w-5 h-5' />
               </a>
 
-              {/* Supervisor Portal Login */}
               <Link
                 href='/login'
-                className='hidden sm:inline-flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-all active:scale-95'
+                className='hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-l from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 shadow-[0_6px_20px_-6px_rgba(249,115,22,0.65)] transition-all active:scale-[0.98]'
               >
-                <ShieldCheck className='w-4 h-4 text-orange-600' />
+                <ShieldCheck className='w-4 h-4' />
                 <span>بوابة المشرفين</span>
+                <ArrowUpLeft className='w-3.5 h-3.5 opacity-80' />
               </Link>
 
-              {/* Mobile menu toggle */}
               <button
                 type='button'
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className='lg:hidden p-2 rounded-xl bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200'
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                className='lg:hidden flex items-center justify-center w-10 h-10 rounded-xl bg-white/[0.07] text-slate-200 hover:text-white border border-white/10 transition-colors'
                 aria-label='القائمة'
+                aria-expanded={mobileMenuOpen}
               >
                 {mobileMenuOpen ? <X className='w-5 h-5' /> : <Menu className='w-5 h-5' />}
               </button>
@@ -155,51 +121,42 @@ export function LandingNavbar({
           </div>
         </div>
 
-        {/* Mobile Dropdown Drawer */}
-        {mobileMenuOpen && (
-          <div className='lg:hidden bg-white/98 backdrop-blur-md border-b border-slate-200 px-6 py-5 shadow-lg'>
-            <nav className='flex flex-col gap-3 text-right mb-4'>
-              <a
-                href='#about'
-                onClick={() => setMobileMenuOpen(false)}
-                className='text-sm font-semibold text-slate-800 hover:text-orange-600 py-1.5'
-              >
-                عن الشركة
-              </a>
-              <a
-                href='#features'
-                onClick={() => setMobileMenuOpen(false)}
-                className='text-sm font-semibold text-slate-800 hover:text-orange-600 py-1.5'
-              >
-                مزايا المنظومة
-              </a>
-              <a
-                href='#partners'
-                onClick={() => setMobileMenuOpen(false)}
-                className='text-sm font-semibold text-slate-800 hover:text-orange-600 py-1.5'
-              >
-                شركاء النجاح
-              </a>
-              <a
-                href='#download'
-                onClick={() => setMobileMenuOpen(false)}
-                className='text-sm font-semibold text-slate-800 hover:text-orange-600 py-1.5'
-              >
-                تحميل التطبيق
-              </a>
-            </nav>
-            <div className='flex flex-col gap-2 pt-3 border-t border-slate-100'>
-              <Link
-                href='/login'
-                onClick={() => setMobileMenuOpen(false)}
-                className='flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-slate-800 bg-slate-100 border border-slate-200'
-              >
-                <ShieldCheck className='w-4 h-4 text-orange-600' />
-                <span>دخول بوابة المشرفين</span>
-              </Link>
-            </div>
-          </div>
-        )}
+        {/* Animated Mobile Dropdown */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.98 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className='lg:hidden mx-3 sm:mx-6 mt-2 rounded-2xl bg-[#0e111a]/95 backdrop-blur-xl border border-white/12 p-5 shadow-2xl'
+            >
+              <nav className='flex flex-col gap-1.5 text-right mb-4'>
+                {NAV_LINKS.map((item) => (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className='px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/[0.06] transition-colors'
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </nav>
+
+              <div className='pt-3 border-t border-white/10 flex flex-col gap-2'>
+                <Link
+                  href='/login'
+                  onClick={() => setMobileMenuOpen(false)}
+                  className='flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-l from-orange-500 to-orange-600'
+                >
+                  <ShieldCheck className='w-4 h-4' />
+                  <span>دخول بوابة المشرفين والإدارة</span>
+                </Link>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
     </>
   );

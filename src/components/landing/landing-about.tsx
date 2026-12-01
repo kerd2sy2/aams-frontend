@@ -1,130 +1,150 @@
 'use client';
 
-import React from 'react';
-import { motion } from 'motion/react';
-import { Target, Shield, TrendingUp, Zap, CheckCircle2, Award } from 'lucide-react';
+import React, { useRef } from 'react';
+import { motion, useReducedMotion, useScroll, useSpring } from 'motion/react';
+import { BarChart3, Camera, Layers, Route, Wallet } from 'lucide-react';
+import { ScrollReveal } from './landing-motion';
+
+const JOURNEY_STEPS = [
+  {
+    num: '01',
+    icon: Camera,
+    title: 'استلام المركبة وبداية الوردية',
+    badge: 'توثيق ذكي فوري',
+    description:
+      'يبدأ المندوب ورديته بضغطة واحدة مع قراءة ذكية للوحة المركبة والعداد، لتُحفظ الحالة التشغيلية لحظياً في السجل المركزي.'
+  },
+  {
+    num: '02',
+    icon: Route,
+    title: 'تشغيل سلس عبر نينجا وكيتا وهنجرستيشن',
+    badge: 'تغطية 3 منصات كبرى',
+    description:
+      'إدارة موحّدة لمعرفات المنصات الثلاث ومتابعة حية للطلبات المنجزة، مع إشعارات فورية ودعم ميداني مباشر عند الحاجة.'
+  },
+  {
+    num: '03',
+    icon: Wallet,
+    title: 'توثيق العُهد والوقود والصيانة',
+    badge: 'شفافية مالية 100%',
+    description:
+      'رفع فواتير الوقود والزيت والصيانة والمصروفات الميدانية من الهاتف مباشرة، لتُراجع وتُعتمد آلياً بدون أوراق مفقودة.'
+  },
+  {
+    num: '04',
+    icon: BarChart3,
+    title: 'تقارير الأداء واعتماد التارجت',
+    badge: 'لوحة تحكم لحظية',
+    description:
+      'مؤشرات إنجاز يومية وشهرية دقيقة للمناديب والمشرفين والإدارة العليا، تضمن العدالة الكاملة وسرعة اتخاذ القرار.'
+  }
+];
 
 export function LandingAbout() {
-  const pillars = [
-    {
-      icon: Target,
-      title: 'كفاءة تشغيلية في الميل الأخير',
-      description:
-        'إدارة متكاملة لحركة وتوزيع الأسطول الميداني لضمان سرعة الاستجابة ودقة التوصيل في كافة مناطق الخدمة.'
-    },
-    {
-      icon: Shield,
-      title: 'شراكات معتمدة وموثوقة',
-      description:
-        'تكامل تقني وعملياتي مباشر مع كبرى منصات التوصيل السريع بالمملكة لتنفيذ أعلى معايير الجودة والالتزام.'
-    },
-    {
-      icon: TrendingUp,
-      title: 'شفافية الأداء والإنتاجية',
-      description:
-        'منظومة واضحة تمكّن المندوب من متابعة مؤشرات أدائه اليومية والتحفيزية بكل دقة ووضوح وموثوقية.'
-    },
-    {
-      icon: Zap,
-      title: 'دعم ومساندة ميدانية مستمرة',
-      description:
-        'فريق إشراف ميداني متواجد على مدار الساعة لتذليل العقبات وتقديم الدعم الفوري لكافة كوادرنا التشغيلية.'
-    }
-  ];
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
+
+  const { scrollYProgress } = useScroll({
+    target: timelineRef,
+    offset: ['start 72%', 'end 65%']
+  });
+
+  const railScaleY = useSpring(scrollYProgress, {
+    stiffness: 160,
+    damping: 26,
+    restDelta: 0.001
+  });
 
   return (
-    <section id='about' className='py-16 sm:py-20 bg-slate-50 border-b border-slate-200'>
+    <section id='about' className='relative py-20 sm:py-28 bg-white overflow-hidden'>
       <div className='max-w-7xl mx-auto px-4 sm:px-6 lg:px-8'>
-        {/* Section Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.4 }}
-          className='text-center max-w-3xl mx-auto mb-12 sm:mb-14'
-        >
-          <span className='inline-block px-3 py-1 rounded-md bg-orange-100 text-orange-800 text-xs font-bold mb-3'>
-            عن شركة AAMS
-          </span>
-          <h2 className='text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-4'>
-            الشريك التشغيلي الموثوق لأساطيل التوصيل السريع
-          </h2>
-          <p className='text-base sm:text-lg text-slate-600 leading-relaxed'>
-            نعمل في <strong className='text-slate-900 font-bold'>AAMS Logistics</strong> على تقديم
-            حلول متكاملة لإدارة العمليات الميدانية، تجمع بين التكنولوجيا المتقدمة وتجربة المستخدم
-            السلسة لحفظ حقوق جميع الأطراف وتحقيق أعلى إنتاجية.
-          </p>
-        </motion.div>
+        <div className='grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-start'>
+          {/* Right Sticky Column (RTL): Story & Value Prop */}
+          <div className='lg:col-span-5 lg:sticky lg:top-28 text-right'>
+            <ScrollReveal>
+              <span className='inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-slate-800 text-xs font-extrabold mb-4'>
+                <Layers className='w-3.5 h-3.5 text-orange-600' />
+                <span>رحلة التشغيل اليومية في AAMS</span>
+              </span>
 
-        {/* Pillars Cards */}
-        <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6'>
-          {pillars.map((pillar, idx) => {
-            const Icon = pillar.icon;
-            return (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, y: 15 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, delay: idx * 0.08 }}
-                className='bg-white rounded-2xl border border-slate-200 p-6 text-right shadow-2xs hover:shadow-md hover:border-orange-200 transition-all'
-              >
-                <div className='w-11 h-11 rounded-xl bg-orange-50 border border-orange-100 text-orange-600 flex items-center justify-center mb-5'>
-                  <Icon className='w-5 h-5' />
-                </div>
-                <h3 className='text-lg font-bold text-slate-900 mb-2'>{pillar.title}</h3>
-                <p className='text-sm text-slate-600 leading-relaxed'>{pillar.description}</p>
-              </motion.div>
-            );
-          })}
-        </div>
+              <h2 className='text-3xl sm:text-4xl font-black text-slate-900 tracking-tight leading-[1.2] mb-5'>
+                من لحظة تشغيل المركبة حتى{' '}
+                <span className='text-orange-600'>إغلاق التقرير اليومي</span>
+              </h2>
 
-        {/* Enterprise Commitment Box */}
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
-          className='mt-12 rounded-2xl bg-white border border-slate-200 p-7 sm:p-10 text-right shadow-2xs'
-        >
-          <div className='grid grid-cols-1 lg:grid-cols-12 gap-8 items-center'>
-            <div className='lg:col-span-8'>
-              <h3 className='text-xl sm:text-2xl font-bold text-slate-900 mb-3'>
-                منظومة موحدة تربط الميدان بالإشراف المركزي
-              </h3>
-              <p className='text-sm sm:text-base text-slate-600 leading-relaxed mb-6'>
-                صُممت منصة AAMS لتوفر بيئة عمل رقمية متكاملة تضمن سهولة التواصل، سرعة التوجيه، ودقة
-                التنفيذ لكافة كوادر التوصيل المشتركة مع كبرى المنصات في المملكة.
+              <p className='text-base text-slate-600 leading-relaxed mb-8'>
+                صممنا منظومة AAMS لتنهي العشوائية في إدارة أساطيل التوصيل. كل خطوة في الميدان موثقة
+                رقمياً، وكل رقم يظهر فوراً أمام المشرف والإدارة بدقة متناهية.
               </p>
-              <div className='grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm text-slate-700 font-medium'>
-                <div className='flex items-center gap-2'>
-                  <CheckCircle2 className='w-4 h-4 text-emerald-600 shrink-0' />
-                  <span>دعم متعدد اللغات للمناديب</span>
-                </div>
-                <div className='flex items-center gap-2'>
-                  <CheckCircle2 className='w-4 h-4 text-emerald-600 shrink-0' />
-                  <span>تسجيل دخول سريع وآمن بالبصمة</span>
-                </div>
-                <div className='flex items-center gap-2'>
-                  <CheckCircle2 className='w-4 h-4 text-emerald-600 shrink-0' />
-                  <span>تقارير تشغيلية معتمدة ولحظية</span>
-                </div>
-              </div>
-            </div>
 
-            <div className='lg:col-span-4 flex justify-center lg:justify-end'>
-              <div className='w-full max-w-xs rounded-xl bg-slate-50 border border-slate-200 p-6 text-center'>
-                <div className='w-12 h-12 rounded-xl bg-orange-100 text-orange-600 mx-auto flex items-center justify-center mb-3'>
-                  <Award className='w-6 h-6' />
+              {/* Highlight Box */}
+              <div className='rounded-3xl bg-slate-950 text-white p-6 border border-slate-800 shadow-xl'>
+                <div className='flex items-center justify-between mb-4'>
+                  <span className='text-xs font-bold text-orange-400'>انضباط تشغيلي متكامل</span>
+                  <span className='px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-bold'>
+                    مزامنة فورية
+                  </span>
                 </div>
-                <div className='text-base font-bold text-slate-900'>اعتماد تشغيلي رسمي</div>
-                <p className='text-xs text-slate-500 leading-relaxed mt-1'>
-                  شريك معتمد ومسجل لتقديم خدمات الميل الأخير والتوصيل السريع بالمملكة
+                <p className='text-sm text-slate-300 leading-relaxed'>
+                  سواء كان المندوب في الميدان مع ضعف الشبكة أو المشرف يراجع عشرات الورديات، تعمل
+                  المنظومة بسلاسة وتزامن البيانات تلقائياً دون فقدان أي سجل.
                 </p>
               </div>
+            </ScrollReveal>
+          </div>
+
+          {/* Left Column (RTL): Scroll-Driven Progress Timeline */}
+          <div ref={timelineRef} className='lg:col-span-7 relative pr-8 sm:pr-12'>
+            {/* Background Vertical Track */}
+            <div
+              aria-hidden='true'
+              className='absolute top-3 bottom-3 right-3 sm:right-5 w-[3px] rounded-full bg-slate-200'
+            />
+
+            {/* Animated Orange Scroll Progress Rail */}
+            <motion.div
+              aria-hidden='true'
+              style={prefersReducedMotion ? { scaleY: 1 } : { scaleY: railScaleY }}
+              className='absolute top-3 bottom-3 right-3 sm:right-5 w-[3px] rounded-full origin-top bg-gradient-to-b from-orange-500 via-amber-500 to-orange-600 shadow-[0_0_14px_rgba(249,115,22,0.55)] will-change-transform'
+            />
+
+            <div className='space-y-6'>
+              {JOURNEY_STEPS.map((step, idx) => {
+                const Icon = step.icon;
+                return (
+                  <ScrollReveal key={step.num} delay={idx * 0.08} direction='up' distance={24}>
+                    <div className='relative group'>
+                      {/* Timeline Node Dot */}
+                      <div className='absolute -right-[31px] sm:-right-[39px] top-6 w-7 h-7 rounded-full bg-white border-[3px] border-orange-500 flex items-center justify-center shadow-sm group-hover:scale-110 transition-transform'>
+                        <span className='w-2 h-2 rounded-full bg-orange-500' />
+                      </div>
+
+                      {/* Step Card */}
+                      <div className='rounded-3xl bg-slate-50/80 hover:bg-white border border-slate-200/90 hover:border-orange-300/80 p-6 sm:p-7 shadow-2xs hover:shadow-[0_16px_40px_-16px_rgba(15,23,42,0.12)] transition-all duration-300 text-right'>
+                        <div className='flex flex-wrap items-center justify-between gap-3 mb-4'>
+                          <div className='flex items-center gap-3'>
+                            <div className='w-11 h-11 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-orange-600 flex items-center justify-center shrink-0'>
+                              <Icon className='w-5 h-5' />
+                            </div>
+                            <span className='text-xs font-extrabold text-orange-700 bg-orange-50 border border-orange-200/80 px-3 py-1 rounded-full'>
+                              {step.badge}
+                            </span>
+                          </div>
+                          <span className='text-2xl font-black text-slate-200 group-hover:text-orange-200 transition-colors font-mono'>
+                            {step.num}
+                          </span>
+                        </div>
+
+                        <h3 className='text-xl font-black text-slate-900 mb-2'>{step.title}</h3>
+                        <p className='text-sm text-slate-600 leading-relaxed'>{step.description}</p>
+                      </div>
+                    </div>
+                  </ScrollReveal>
+                );
+              })}
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   );

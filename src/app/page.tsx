@@ -2,10 +2,13 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { LandingNavbar } from '@/components/landing/landing-navbar';
 import { LandingHero } from '@/components/landing/landing-hero';
+import { LandingPartners } from '@/components/landing/landing-partners';
 import { LandingAbout } from '@/components/landing/landing-about';
 import { LandingFeatures } from '@/components/landing/landing-features';
-import { LandingPartners } from '@/components/landing/landing-partners';
-import { LandingDownloadSection } from '@/components/landing/landing-download-section';
+import {
+  LandingDownloadSection,
+  OFFICIAL_PLAY_STORE_URL
+} from '@/components/landing/landing-download-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
 import type { AppSettings } from '@/types/aams';
 
@@ -13,21 +16,25 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://aams.kerd2sy.com'),
   title: 'AAMS Logistics | شركة أسطول التوصيل للخدمات اللوجستية',
   description:
-    'شركة AAMS للخدمات اللوجستية - المنظومة التشغيلية المتكاملة لإدارة أساطيل التوصيل وتشغيل المناديب الميدانيين بالمملكة العربية السعودية.',
+    'شركة AAMS للخدمات اللوجستية - المنظومة التشغيلية المتكاملة لإدارة أساطيل التوصيل وتشغيل المناديب الميدانيين لمنصات نينجا وكيتا وهنجرستيشن بالمملكة العربية السعودية.',
   keywords: [
     'AAMS',
     'AAMS Logistics',
     'أسطول التوصيل',
     'تطبيق المناديب',
     'توصيل الطلبات',
-    'كيتا',
     'نينجا',
+    'كيتا',
+    'هنجرستيشن',
+    'Ninja',
+    'Keeta',
+    'HungerStation',
     'Google Play'
   ],
   openGraph: {
     title: 'AAMS Logistics | شركة أسطول التوصيل للخدمات اللوجستية',
     description:
-      'المنظومة التشغيلية المتكاملة لإدارة أساطيل التوصيل وتشغيل المناديب الميدانيين بالمملكة العربية السعودية.',
+      'المنظومة التشغيلية المتكاملة لإدارة أساطيل التوصيل وتشغيل المناديب الميدانيين لمنصات نينجا وكيتا وهنجرستيشن بالمملكة العربية السعودية.',
     url: 'https://aams.kerd2sy.com',
     siteName: 'AAMS Logistics',
     type: 'website',
@@ -42,11 +49,18 @@ export const metadata: Metadata = {
   }
 };
 
+function normalizeAppUrl(url?: string): string {
+  if (!url || url.includes('id=com.aams.app')) {
+    return OFFICIAL_PLAY_STORE_URL;
+  }
+  return url;
+}
+
 async function getPublicSettings(): Promise<AppSettings> {
   const fallback: AppSettings = {
     site_name: 'AAMS Logistics',
     logo_url: '/logo.png',
-    app_download_url: 'https://play.google.com/store/apps/details?id=com.aams.app'
+    app_download_url: OFFICIAL_PLAY_STORE_URL
   };
 
   try {
@@ -59,7 +73,7 @@ async function getPublicSettings(): Promise<AppSettings> {
     return {
       site_name: data.site_name || fallback.site_name,
       logo_url: data.logo_url || fallback.logo_url,
-      app_download_url: data.app_download_url || fallback.app_download_url
+      app_download_url: normalizeAppUrl(data.app_download_url)
     };
   } catch {
     return fallback;
@@ -69,37 +83,36 @@ async function getPublicSettings(): Promise<AppSettings> {
 export default async function LandingPage() {
   const settings = await getPublicSettings();
   const logoUrl = settings.logo_url || '/logo.png';
-  const appUrl =
-    settings.app_download_url || 'https://play.google.com/store/apps/details?id=com.aams.app';
+  const appUrl = normalizeAppUrl(settings.app_download_url);
 
   return (
     <div
       dir='rtl'
-      className='min-h-screen bg-white text-slate-800 selection:bg-orange-100 selection:text-orange-900 antialiased overflow-x-hidden font-sans'
+      className='min-h-screen bg-[#090a0f] text-slate-800 selection:bg-orange-500/20 selection:text-orange-600 antialiased overflow-x-clip font-sans'
     >
-      {/* 1. Navbar with Official Logo */}
+      {/* 1. Floating Glass Navbar + Scroll Progress Indicator */}
       <LandingNavbar logoUrl={logoUrl} siteName={settings.site_name} />
 
       {/* Main Content */}
       <main>
-        {/* 2. Hero with Company Overview */}
+        {/* 2. Dark Luxury Hero with Scroll Parallax Cockpit & 3-Platform Trust Strip */}
         <LandingHero />
 
-        {/* 3. About Company and Operational Pillars */}
-        <LandingAbout />
-
-        {/* 4. Features & Mobile App Workflows */}
-        <LandingFeatures />
-
-        {/* 5. Delivery Partners (Keeta, Ninja) */}
+        {/* 3. Delivery Partners Showcase (Ninja, Keeta, HungerStation) + Marquee */}
         <LandingPartners />
 
-        {/* 6. Download Section with QR Code */}
+        {/* 4. Scroll-Driven 4-Step Operational Journey Timeline */}
+        <LandingAbout />
+
+        {/* 5. Dark Asymmetric Bento Grid Features */}
+        <LandingFeatures />
+
+        {/* 6. Download Section with QR Code & Direct Google Play Link */}
         <LandingDownloadSection appUrl={appUrl} logoUrl={logoUrl} />
       </main>
 
-      {/* 7. Footer */}
-      <LandingFooter logoUrl={logoUrl} siteName={settings.site_name} />
+      {/* 7. Structured Dark Footer */}
+      <LandingFooter logoUrl={logoUrl} siteName={settings.site_name} appUrl={appUrl} />
     </div>
   );
 }
