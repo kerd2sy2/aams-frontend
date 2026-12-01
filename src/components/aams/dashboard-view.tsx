@@ -28,7 +28,6 @@ import { useLocale } from '@/components/layout/locale-provider';
 import type { DashboardResponse } from '@/types/aams';
 
 import { TopEmployeesCard } from '@/components/aams/top-employees-card';
-import Link from 'next/link';
 
 type StatConfig = {
   key: keyof DashboardResponse;
@@ -221,60 +220,6 @@ export function DashboardView() {
             <TopEmployeesCard className='h-full' />
           </div>
         </div>
-
-        {/* Latest Activities Log */}
-        <Card className='shadow-xs border-border/80'>
-          <CardHeader className='flex-row items-center justify-between pb-4 border-b border-border/40'>
-            <div>
-              <CardTitle className='flex items-center gap-2 text-lg font-bold'>
-                <span className='bg-emerald-500 size-2.5 rounded-full animate-pulse' />
-                {t('Live Activity Stream')}
-              </CardTitle>
-              <CardDescription className='text-xs mt-1'>
-                {t('Direct live operational updates')}
-              </CardDescription>
-            </div>
-            <Link
-              href='/dashboard/audit-logs'
-              className='text-xs text-primary font-bold hover:underline'
-            >
-              {t('View full log')} ←
-            </Link>
-          </CardHeader>
-          <CardContent className='p-0'>
-            {stats?.latest_activities?.length ? (
-              <div className='divide-y divide-border'>
-                {stats.latest_activities.slice(0, 6).map((act) => (
-                  <div
-                    key={act.id}
-                    className='flex items-center justify-between gap-3 px-6 py-3.5 hover:bg-muted/30 transition-colors'
-                  >
-                    <div className='min-w-0 space-y-0.5'>
-                      <p className='text-sm font-bold text-foreground'>{act.action}</p>
-                      <p className='text-muted-foreground text-xs truncate'>
-                        {act.admin_name}
-                        {act.details ? ` · ${act.details}` : ''}
-                      </p>
-                    </div>
-                    <span className='text-muted-foreground text-xs shrink-0 font-mono'>
-                      {new Date(act.created_at).toLocaleTimeString(
-                        locale === 'ar' ? 'ar-SA' : 'en-US',
-                        {
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        }
-                      )}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className='py-8 text-center text-muted-foreground text-xs'>
-                {t('No recent operations')}
-              </div>
-            )}
-          </CardContent>
-        </Card>
       </div>
     </PageContainer>
   );
