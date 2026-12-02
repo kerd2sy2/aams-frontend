@@ -9,6 +9,7 @@ import PageContainer from '@/components/layout/page-container';
 import { dashboardApi } from '@/lib/aams/services';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { useLocale } from '@/components/layout/locale-provider';
+import { getTodayRiyadh } from '@/lib/aams/riyadh-time';
 import type { DashboardResponse } from '@/types/aams';
 import { TopEmployeesCard } from '@/components/aams/top-employees-card';
 import {
@@ -35,6 +36,7 @@ export function DashboardView() {
   const isAr = locale === 'ar';
 
   const [palette, setPalette] = useState<CorbelPalette>('aams');
+  const [chartRange, setChartRange] = useState<'7d' | '14d' | 'month'>('14d');
   const [exported, setExported] = useState(false);
 
   useEffect(() => {
@@ -65,6 +67,7 @@ export function DashboardView() {
     cacheKey: 'dashboard_stats'
   });
 
+  const totalEmployees = Number(stats?.total_employees ?? 0);
   const todayEmployees = Number(stats?.today_employees ?? 0);
   const workingEmployees = Number(stats?.working_employees ?? 0);
   const finishedEmployees = Number(stats?.finished_employees ?? 0);
@@ -72,14 +75,25 @@ export function DashboardView() {
   const todayDistance = Number(stats?.today_distance ?? 0);
   const todayFuelCost = Number(stats?.today_fuel_cost ?? 0);
 
-  const ordersChartData = useMemo(
-    () =>
-      (stats?.orders_chart ?? []).map((item) => ({
-        label: String(item.date || '').replace(/^\d{4}-/, ''),
+  const ordersChartData = useMemo(() => {
+    const todayStr = getTodayRiyadh();
+    const raw = (stats?.orders_chart ?? []).filter((item) => {
+      const d = String(item.date || '');
+      if (!d) return false;
+      return d <= todayStr || Number(item.value || 0) > 0;
+    });
+    const sliced =
+      chartRange === '7d' ? raw.slice(-7) : chartRange === '14d' ? raw.slice(-14) : raw;
+    return sliced.map((item) => {
+      const d = String(item.date || '');
+      const dayOnly = d.split('-')[2] ? String(Number(d.split('-')[2])) : d;
+      return {
+        label: dayOnly,
+        fullLabel: d.replace(/^\d{4}-/, ''),
         value: Number(item.value || 0)
-      })),
-    [stats?.orders_chart]
-  );
+      };
+    });
+  }, [stats?.orders_chart, chartRange]);
 
   const fuelEqualiserValues = useMemo(() => {
     const raw = (stats?.fuel_cost_chart ?? []).slice(-8).map((d) => Number(d.value || 0));
@@ -93,15 +107,16 @@ export function DashboardView() {
     [ordersChartData]
   );
 
-  // Operational efficiency score (0-100) derived from active + finished coverage
+  // Real fleet attendance percentage: today_employees / total_employees
   const completionRatio = todayEmployees > 0 ? Math.min(1, finishedEmployees / todayEmployees) : 0;
-  const activeCoverageScore = useMemo(() => {
-    if (todayEmployees <= 0) return workingEmployees > 0 ? 100 : 0;
-    const engaged = Math.min(todayEmployees, workingEmployees + finishedEmployees);
-    return Math.round((engaged / todayEmployees) * 100);
-  }, [todayEmployees, workingEmployees, finishedEmployees]);
+  const fleetAttendanceScore = useMemo(() => {
+    if (totalEmployees > 0) {
+      return Math.min(100, Math.round((todayEmployees / totalEmployees) * 100));
+    }
+    return todayEmployees > 0 ? 100 : 0;
+  }, [totalEmployees, todayEmployees]);
 
-  const waitingOrOther = Math.max(0, todayEmployees - workingEmployees - finishedEmployees);
+  const absentOrNotStarted = Math.max(0, totalEmployees - todayEmployees);
 
   const handleExportCsv = () => {
     const rows: (string | number)[][] = [
@@ -300,13 +315,17 @@ export function DashboardView() {
                 <div className='mb-3 flex items-center justify-between'>
                   <h2 className='flex items-center gap-2 text-[15px] font-extrabold'>
                     <Sparkles size={16} aria-hidden='true' />
-                    <span>{isAr ? 'كفاءة التغطية الميدانية' : 'Field Coverage Score'}</span>
+                    <span>{isAr ? 'نسبة حضور الأسطول اليوم' : 'Fleet Attendance Today'}</span>
                   </h2>
                 </div>
 
                 <CorbelGauge
-                  score={activeCoverageScore}
-                  subtitle={isAr ? 'نسبة انخراط الأسطول اليوم' : 'Active & completed coverage'}
+                  score={fleetAttendanceScore}
+                  subtitle={
+                    isAr
+                      ? `حضر ${todayEmployees} من أصل ${totalEmployees || todayEmployees} مندوب`
+                      : `${todayEmployees} of ${totalEmployees || todayEmployees} delegates`
+                  }
                 />
 
                 <div className='mt-4 space-y-1'>
@@ -316,13 +335,13 @@ export function DashboardView() {
                         ? `${workingEmployees} مندوب في الميدان حالياً`
                         : `${workingEmployees} delegates active in field`
                       : isAr
-                        ? 'بانتظار بدء الورديات'
-                        : 'Waiting for shifts'}
+                        ? 'لا يوجد مناديب في وردية نشطة الآن'
+                        : 'No active shifts right now'}
                   </h3>
                   <p className='cb-muted text-xs leading-relaxed'>
                     {isAr
-                      ? `تم إنهاء ${finishedEmployees} وردية بنجاح من أصل ${todayEmployees} مندوب اليوم.`
-                      : `${finishedEmployees} shifts completed out of ${todayEmployees} today.`}
+                      ? `أنهى ${finishedEmployees} مندوب ورديته • ولم يبدأ ${absentOrNotStarted} من إجمالي الأسطول المسجل.`
+                      : `${finishedEmployees} finished • ${absentOrNotStarted} not started today.`}
                   </p>
                 </div>
 
@@ -357,14 +376,38 @@ export function DashboardView() {
                           : `Total displayed: ${totalChartOrders.toLocaleString('en-US')} orders`}
                     </p>
                   </div>
-                  <button
-                    type='button'
-                    onClick={() => router.push('/dashboard/reports')}
-                    className='cb-btn h-8 px-3 text-xs'
-                  >
-                    <span>{isAr ? 'التقارير الكاملة' : 'Full Reports'}</span>
-                    <ArrowUpLeft size={13} />
-                  </button>
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <div className='inline-flex items-center gap-0.5 rounded-full bg-[var(--cb-well)] p-1'>
+                      {(
+                        [
+                          { id: '7d', label: isAr ? '7 أيام' : '7D' },
+                          { id: '14d', label: isAr ? '14 يوماً' : '14D' },
+                          { id: 'month', label: isAr ? 'الشهر' : 'Month' }
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type='button'
+                          onClick={() => setChartRange(opt.id)}
+                          className={`rounded-full px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
+                            chartRange === opt.id
+                              ? 'bg-[var(--cb-pill)] text-[var(--cb-on-pill)]'
+                              : 'cb-muted hover:text-[var(--cb-text)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type='button'
+                      onClick={() => router.push('/dashboard/reports')}
+                      className='cb-btn h-8 px-3 text-xs'
+                    >
+                      <span>{isAr ? 'التقارير الكاملة' : 'Full Reports'}</span>
+                      <ArrowUpLeft size={13} />
+                    </button>
+                  </div>
                 </div>
 
                 <CorbelLensBarChart
@@ -384,18 +427,20 @@ export function DashboardView() {
                 className='cb-pane p-5 xl:col-span-5'
               >
                 <h2 className='mb-4 text-[15px] font-extrabold'>
-                  {isAr ? 'توزيع حالة المناديب اليوم' : 'Delegate Shift Breakdown'}
+                  {isAr ? 'توزيع الأسطول اليوم' : 'Fleet Status Today'}
                 </h2>
                 <CorbelDonut
-                  total={todayEmployees}
-                  totalLabel={isAr ? 'إجمالي مناديب اليوم' : "Total today's delegates"}
+                  total={totalEmployees || todayEmployees}
+                  totalLabel={
+                    isAr ? 'إجمالي المناديب المسجلين بالأسطول' : 'Total registered fleet delegates'
+                  }
                   parts={[
                     {
                       label: isAr ? 'يعمل الآن في الميدان' : 'Working Now',
                       value: workingEmployees
                     },
                     { label: isAr ? 'أنهى الوردية' : 'Finished Shift', value: finishedEmployees },
-                    { label: isAr ? 'أخرى / بانتظار التحديث' : 'Other', value: waitingOrOther }
+                    { label: isAr ? 'لم يبدأ اليوم' : 'Not Started', value: absentOrNotStarted }
                   ]}
                 />
               </motion.section>
@@ -406,7 +451,7 @@ export function DashboardView() {
                 transition={{ duration: 0.65, delay: 0.32 }}
                 className='xl:col-span-7'
               >
-                <TopEmployeesCard className='h-full rounded-[22px] border-0 bg-[var(--cb-glass)] shadow-[inset_0_0_0_1px_var(--cb-rim),var(--cb-shadow)] backdrop-blur-md' />
+                <TopEmployeesCard />
               </motion.div>
             </div>
           </div>

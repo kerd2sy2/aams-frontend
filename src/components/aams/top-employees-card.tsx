@@ -1,18 +1,16 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
+import { motion } from 'motion/react';
+import { ArrowUpLeft, Crown, Package, Trophy } from 'lucide-react';
 import { reportApi } from '@/lib/aams/services';
 import type { WorkSessionDetail } from '@/types/aams';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Trophy, Crown, ArrowUpRight, User, Package } from 'lucide-react';
-import Link from 'next/link';
-import { cn } from '@/lib/utils';
 import { useLocale } from '@/components/layout/locale-provider';
 import { getTodayRiyadh } from '@/lib/aams/riyadh-time';
+import { cn } from '@/lib/utils';
 
 type TimeRange = 'today' | 'week' | 'month' | 'all';
 
@@ -23,14 +21,19 @@ interface TopEmployee {
   total_orders: number;
   total_distance: number;
   sessions_count: number;
-  application_id?: string;
 }
 
+const RANK_STYLE = [
+  'bg-amber-400/20 text-amber-700 dark:text-amber-300 ring-1 ring-amber-400/40',
+  'bg-slate-400/20 text-slate-700 dark:text-slate-300 ring-1 ring-slate-400/40',
+  'bg-orange-400/20 text-orange-700 dark:text-orange-300 ring-1 ring-orange-400/40'
+];
+
 export function TopEmployeesCard({ className }: { className?: string } = {}) {
-  const { t, locale, dir } = useLocale();
+  const { locale, dir } = useLocale();
+  const isAr = locale === 'ar';
   const [range, setRange] = useState<TimeRange>('month');
 
-  // Compute date filter parameters (Riyadh timezone, high limit so full month is never truncated)
   const queryParams = useMemo(() => {
     const todayStr = getTodayRiyadh();
     const [yearStr, monthStr, dayStr] = todayStr.split('-');
@@ -38,25 +41,17 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
     const month = Number(monthStr);
     const dayNum = Number(dayStr);
 
-    if (range === 'today') {
-      return { start_date: todayStr, end_date: todayStr, limit: 2000 };
-    }
-
+    if (range === 'today') return { start_date: todayStr, end_date: todayStr, limit: 2000 };
     if (range === 'week') {
       const d = new Date(year, month - 1, dayNum);
-      const day = d.getDay(); // 0 is Sunday, 6 is Saturday
-      const diffToSaturday = (day + 1) % 7;
+      const diffToSaturday = (d.getDay() + 1) % 7;
       d.setDate(d.getDate() - diffToSaturday);
       const startStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       return { start_date: startStr, end_date: todayStr, limit: 5000 };
     }
-
     if (range === 'month') {
-      const startStr = `${yearStr}-${monthStr}-01`;
-      return { start_date: startStr, end_date: todayStr, limit: 5000 };
+      return { start_date: `${yearStr}-${monthStr}-01`, end_date: todayStr, limit: 5000 };
     }
-
-    // 'all'
     return { limit: 10000 };
   }, [range]);
 
@@ -67,278 +62,174 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
     refetchOnWindowFocus: false
   });
 
-  // Aggregate and sort employees by total_orders descending
   const topEmployees = useMemo(() => {
     if (!data?.data || !Array.isArray(data.data)) return [];
-
     const map = new Map<string, TopEmployee>();
-
     data.data.forEach((rep: WorkSessionDetail) => {
       const id = rep.employee_id;
       if (!id) return;
-
-      const name = rep.employee_name || (locale === 'ar' ? 'مندوب' : 'Delegate');
-      const image = rep.personal_image;
-      const orders = Number(rep.orders_count) || 0;
-      const distance = Number(rep.distance) || Number(rep.end_km) - Number(rep.start_km) || 0;
-      const appId = rep.application_id;
-
-      if (!map.has(id)) {
+      const existing = map.get(id);
+      const orders = Number(rep.orders_count || 0);
+      const dist = Number(rep.distance || 0);
+      if (existing) {
+        existing.total_orders += orders;
+        existing.total_distance += dist;
+        existing.sessions_count += 1;
+      } else {
         map.set(id, {
           employee_id: id,
-          employee_name: name,
-          personal_image: image,
-          total_orders: 0,
-          total_distance: 0,
-          sessions_count: 0,
-          application_id: appId
+          employee_name: rep.employee_name || (isAr ? 'مندوب' : 'Delegate'),
+          personal_image: (rep as any).personal_image || (rep.employee as any)?.personal_image,
+          total_orders: orders,
+          total_distance: dist,
+          sessions_count: 1
         });
       }
-
-      const current = map.get(id)!;
-      current.total_orders += orders;
-      current.total_distance += distance;
-      current.sessions_count += 1;
     });
-
     return Array.from(map.values())
       .filter((e) => e.total_orders > 0)
       .sort((a, b) => b.total_orders - a.total_orders)
       .slice(0, 5);
-  }, [data?.data, locale]);
+  }, [data, isAr]);
 
-  const maxOrders = topEmployees.length > 0 ? topEmployees[0].total_orders : 1;
+  const maxOrders = Math.max(topEmployees[0]?.total_orders ?? 1, 1);
 
-  const getRankBadge = (rank: number) => {
-    switch (rank) {
-      case 1:
-        return (
-          <div className='size-6 rounded-lg bg-gradient-to-tr from-amber-500 to-yellow-300 text-slate-950 font-black flex items-center justify-center shadow-xs text-xs shrink-0'>
-            <Crown className='size-3.5' />
-          </div>
-        );
-      case 2:
-        return (
-          <div className='size-6 rounded-lg bg-gradient-to-tr from-slate-400 to-slate-200 text-slate-900 font-black flex items-center justify-center shadow-2xs text-[11px] shrink-0'>
-            2
-          </div>
-        );
-      case 3:
-        return (
-          <div className='size-6 rounded-lg bg-gradient-to-tr from-amber-700 to-amber-600 text-white font-black flex items-center justify-center shadow-2xs text-[11px] shrink-0'>
-            3
-          </div>
-        );
-      default:
-        return (
-          <div className='size-6 rounded-lg bg-muted text-muted-foreground font-bold flex items-center justify-center text-[11px] shrink-0 border border-border'>
-            {rank}
-          </div>
-        );
-    }
-  };
+  const rangeTabs: { id: TimeRange; label: string }[] = [
+    { id: 'today', label: isAr ? 'اليوم' : 'Today' },
+    { id: 'week', label: isAr ? 'الأسبوع' : 'Week' },
+    { id: 'month', label: isAr ? 'الشهر' : 'Month' },
+    { id: 'all', label: isAr ? 'الكل' : 'All' }
+  ];
 
   return (
-    <Card
-      className={cn(
-        'overflow-hidden border-border/80 shadow-xs h-full flex flex-col justify-between',
-        className
-      )}
+    <section
       dir={dir}
+      className={cn('cb-pane flex h-full flex-col justify-between p-5', className)}
     >
-      <CardHeader className='p-3.5 pb-2.5 border-b border-border/40 space-y-0'>
-        <div className='flex items-center justify-between gap-2'>
-          <div className='flex items-center gap-2 min-w-0'>
-            <div className='size-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0'>
-              <Trophy className='size-3.5' />
-            </div>
-            <div className='min-w-0'>
-              <CardTitle className='text-sm font-bold truncate'>{t('Top 5 Performers')}</CardTitle>
-              <CardDescription className='text-[11px] text-muted-foreground truncate'>
-                {t('Highest delivery productivity')}
-              </CardDescription>
-            </div>
+      {/* Header + Segmented Pill Filter */}
+      <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
+        <div className='flex items-center gap-2.5'>
+          <div className='flex size-9 items-center justify-center rounded-xl bg-[var(--cb-primary-soft)] text-[var(--cb-primary-ink)]'>
+            <Trophy size={17} />
           </div>
-
-          {/* Time Range Filter Buttons */}
-          <div className='flex items-center gap-0.5 bg-muted/80 p-0.5 rounded-lg shrink-0 border border-border/50'>
-            <button
-              onClick={() => setRange('today')}
-              className={cn(
-                'px-2 py-0.5 rounded-md text-[11px] font-bold transition-all cursor-pointer',
-                range === 'today'
-                  ? 'bg-background text-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {t('Today')}
-            </button>
-            <button
-              onClick={() => setRange('week')}
-              className={cn(
-                'px-2 py-0.5 rounded-md text-[11px] font-bold transition-all cursor-pointer',
-                range === 'week'
-                  ? 'bg-background text-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {t('This Week')}
-            </button>
-            <button
-              onClick={() => setRange('month')}
-              className={cn(
-                'px-2 py-0.5 rounded-md text-[11px] font-bold transition-all cursor-pointer',
-                range === 'month'
-                  ? 'bg-background text-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {t('This Month')}
-            </button>
-            <button
-              onClick={() => setRange('all')}
-              className={cn(
-                'px-2 py-0.5 rounded-md text-[11px] font-bold transition-all cursor-pointer',
-                range === 'all'
-                  ? 'bg-background text-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {t('All Time')}
-            </button>
+          <div>
+            <h2 className='text-[15px] font-extrabold'>
+              {isAr ? 'أكثر 5 مناديب إنجازاً' : 'Top 5 Delegates'}
+            </h2>
+            <p className='cb-faint text-xs font-semibold'>
+              {isAr ? 'الأعلى إنتاجية في توصيل الطلبات' : 'Highest delivery productivity'}
+            </p>
           </div>
         </div>
-      </CardHeader>
 
-      <CardContent className='p-3 space-y-1.5 flex-1 flex flex-col justify-center'>
+        <div className='inline-flex items-center gap-0.5 rounded-full bg-[var(--cb-well)] p-1'>
+          {rangeTabs.map((tab) => {
+            const active = range === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type='button'
+                onClick={() => setRange(tab.id)}
+                className={cn(
+                  'rounded-full px-3 py-1 text-xs font-bold transition-all cursor-pointer',
+                  active
+                    ? 'bg-[var(--cb-pill)] text-[var(--cb-on-pill)] shadow-xs'
+                    : 'cb-muted hover:text-[var(--cb-text)]'
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Leaderboard List */}
+      <div className='flex flex-1 flex-col gap-2.5'>
         {isLoading ? (
-          <div className='space-y-1.5 py-1 my-auto'>
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className='flex items-center gap-2 p-1.5 px-2 rounded-xl bg-muted/40'>
-                <Skeleton className='size-6 rounded-lg' />
-                <Skeleton className='size-7.5 rounded-full' />
-                <div className='flex-1 space-y-1.5'>
-                  <Skeleton className='h-3 w-24' />
-                  <Skeleton className='h-1.5 w-full rounded-full' />
-                </div>
-                <Skeleton className='h-4 w-12 rounded-md' />
-              </div>
-            ))}
-          </div>
-        ) : !topEmployees.length ? (
-          <div className='py-6 my-auto text-center space-y-2'>
-            <div className='size-10 rounded-xl bg-muted mx-auto flex items-center justify-center text-muted-foreground'>
-              <Package className='size-5' />
-            </div>
-            <p className='text-xs font-semibold text-foreground'>
-              {t('No orders recorded for this period')}
-            </p>
-            <p className='text-[11px] text-muted-foreground max-w-xs mx-auto'>
-              {t('Honor board will appear here once shifts are completed')}
-            </p>
+          Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className='h-14 animate-pulse rounded-2xl bg-[var(--cb-well)]' />
+          ))
+        ) : topEmployees.length === 0 ? (
+          <div className='cb-muted flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center text-xs font-semibold'>
+            <Package size={24} className='opacity-40' />
+            <span>{isAr ? 'لا توجد طلبات مسجلة في هذه الفترة' : 'No orders in this period'}</span>
           </div>
         ) : (
-          <div className='space-y-1.5'>
-            {topEmployees.map((emp, index) => {
-              const rank = index + 1;
-              const percentage =
-                maxOrders > 0 ? Math.round((emp.total_orders / maxOrders) * 100) : 0;
-              const isFirst = rank === 1;
-
-              return (
-                <div
-                  key={emp.employee_id}
+          topEmployees.map((emp, idx) => {
+            const pct = Math.max(8, Math.round((emp.total_orders / maxOrders) * 100));
+            const initials = emp.employee_name
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((w) => w.charAt(0))
+              .join('');
+            return (
+              <Link
+                key={emp.employee_id}
+                href={`/dashboard/employees/${emp.employee_id}`}
+                className='group flex items-center gap-3 rounded-2xl bg-[var(--cb-surface-2)] px-3.5 py-2.5 ring-1 ring-[var(--cb-line)] transition-all hover:bg-[var(--cb-glass-3)] hover:ring-[var(--cb-line-2)]'
+              >
+                {/* Rank Badge */}
+                <span
                   className={cn(
-                    'group relative p-1.5 px-2.5 rounded-xl border transition-all duration-200',
-                    isFirst
-                      ? 'bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-card border-amber-500/30 shadow-2xs'
-                      : 'bg-card hover:bg-muted/40 border-border/70'
+                    'flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold',
+                    idx < 3 ? RANK_STYLE[idx] : 'bg-[var(--cb-well)] cb-muted'
                   )}
                 >
-                  <div className='flex items-center gap-2.5'>
-                    {/* Rank number badge */}
-                    {getRankBadge(rank)}
+                  {idx === 0 ? <Crown size={14} /> : idx + 1}
+                </span>
 
-                    {/* Employee Avatar */}
-                    <Avatar className='size-7.5 border border-border shrink-0'>
-                      <AvatarImage
-                        src={emp.personal_image || ''}
-                        alt={emp.employee_name}
-                        className='object-cover'
+                {/* Avatar */}
+                <Avatar className='size-9 shrink-0 ring-1 ring-[var(--cb-line)]'>
+                  {emp.personal_image ? (
+                    <AvatarImage src={emp.personal_image} alt={emp.employee_name} />
+                  ) : null}
+                  <AvatarFallback className='bg-[var(--cb-well)] text-xs font-bold'>
+                    {initials || 'م'}
+                  </AvatarFallback>
+                </Avatar>
+
+                {/* Name + Proportional Bar */}
+                <div className='min-w-0 flex-1'>
+                  <div className='flex items-center justify-between gap-2'>
+                    <span className='truncate text-sm font-bold group-hover:text-[var(--cb-primary-ink)]'>
+                      {emp.employee_name}
+                    </span>
+                    <span className='shrink-0 text-sm font-extrabold' dir='ltr'>
+                      {emp.total_orders.toLocaleString('en-US')}{' '}
+                      <span className='cb-faint text-[11px] font-semibold'>
+                        {isAr ? 'طلب' : 'ord'}
+                      </span>
+                    </span>
+                  </div>
+                  <div className='mt-1.5 flex items-center gap-2'>
+                    <div className='h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--cb-well)]'>
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${pct}%` }}
+                        transition={{ duration: 0.7, delay: idx * 0.06 }}
+                        className='h-full rounded-full'
+                        style={{
+                          background:
+                            idx === 0 ? 'linear-gradient(90deg, #ff8d4c, #e15200)' : 'var(--cb-c1)'
+                        }}
                       />
-                      <AvatarFallback className='bg-muted text-muted-foreground font-bold text-[10px]'>
-                        {emp.employee_name ? (
-                          emp.employee_name.slice(0, 1)
-                        ) : (
-                          <User className='size-3' />
-                        )}
-                      </AvatarFallback>
-                    </Avatar>
-
-                    {/* Name & Details */}
-                    <div className='min-w-0 flex-1 space-y-1'>
-                      <div className='flex items-center justify-between gap-1.5'>
-                        <Link
-                          href={`/dashboard/employees/${emp.employee_id}`}
-                          className='font-bold text-xs text-foreground hover:text-primary transition-colors truncate flex items-center gap-1'
-                        >
-                          <span className='truncate'>{emp.employee_name}</span>
-                          <ArrowUpRight className='size-3 opacity-0 group-hover:opacity-100 transition-opacity text-primary shrink-0' />
-                        </Link>
-
-                        {/* Orders count badge */}
-                        <div className='flex items-center gap-1 shrink-0'>
-                          <span
-                            className={cn(
-                              'font-black text-xs font-mono tabular-nums',
-                              isFirst ? 'text-amber-600 dark:text-amber-400' : 'text-foreground'
-                            )}
-                          >
-                            {emp.total_orders.toLocaleString('ar-SA')}
-                          </span>
-                          <span className='text-[10px] font-semibold text-muted-foreground'>
-                            طلب
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Progress Bar */}
-                      <div className='h-1.5 w-full bg-muted rounded-full overflow-hidden'>
-                        <div
-                          className={cn(
-                            'h-full rounded-full transition-all duration-500',
-                            isFirst
-                              ? 'bg-gradient-to-l from-amber-500 to-yellow-400'
-                              : rank === 2
-                                ? 'bg-slate-400'
-                                : rank === 3
-                                  ? 'bg-amber-700'
-                                  : 'bg-primary/70'
-                          )}
-                          style={{ width: `${percentage}%` }}
-                        />
-                      </div>
                     </div>
+                    <span className='cb-faint shrink-0 text-[10.5px] font-semibold'>
+                      {Math.round(emp.total_distance).toLocaleString('en-US')} {isAr ? 'كم' : 'km'}
+                    </span>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+
+                <ArrowUpLeft
+                  size={15}
+                  className='cb-faint shrink-0 opacity-0 transition-opacity group-hover:opacity-100'
+                />
+              </Link>
+            );
+          })
         )}
-      </CardContent>
-      <div className='px-3.5 py-2.5 border-t border-border/40 bg-muted/20 flex items-center justify-between'>
-        <Link
-          href='/dashboard/employee-orders'
-          className='text-xs font-bold text-primary hover:underline flex items-center gap-1 w-full justify-center'
-        >
-          <span>
-            {locale === 'ar' ? 'عرض إجمالي طلبات جميع الموظفين' : 'View All Employee Orders'}
-          </span>
-          <ArrowUpRight className='size-3.5' />
-        </Link>
       </div>
-    </Card>
+    </section>
   );
 }
-
-export default TopEmployeesCard;

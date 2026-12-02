@@ -554,26 +554,33 @@ export function CorbelLensBarChart({
   unitLabel = 'طلب',
   avgLabel = 'المتوسط'
 }: {
-  data: { label: string; value: number }[];
+  data: { label: string; fullLabel?: string; value: number }[];
   unitLabel?: string;
   avgLabel?: string;
 }) {
-  const safeData = data.length > 0 ? data : [{ label: '—', value: 0 }];
-  const [pinned, setPinned] = useState(safeData.length - 1);
-  const [shown, setShown] = useState(safeData.length - 1);
+  const safeData = data.length > 0 ? data : [{ label: '—', fullLabel: '—', value: 0 }];
+  const latestNonZeroIdx = (() => {
+    for (let i = safeData.length - 1; i >= 0; i--) {
+      if ((safeData[i]?.value ?? 0) > 0) return i;
+    }
+    return safeData.length - 1;
+  })();
+  const [pinned, setPinned] = useState(latestNonZeroIdx);
+  const [shown, setShown] = useState(latestNonZeroIdx);
   const colsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const last = Math.max(0, safeData.length - 1);
-    setPinned(last);
-    setShown(last);
-  }, [safeData.length]);
+    setPinned(latestNonZeroIdx);
+    setShown(latestNonZeroIdx);
+  }, [latestNonZeroIdx, safeData.length]);
 
   const maxRaw = Math.max(...safeData.map((d) => d.value), 10);
   const max = Math.ceil(maxRaw / 10) * 10 || 10;
-  const avg = safeData.reduce((s, d) => s + d.value, 0) / safeData.length;
+  const nonZeroDays = safeData.filter((d) => d.value > 0);
+  const avg =
+    nonZeroDays.length > 0 ? nonZeroDays.reduce((s, d) => s + d.value, 0) / nonZeroDays.length : 0;
   const activeIdx = Math.min(shown, safeData.length - 1);
-  const active = safeData[activeIdx] ?? { label: '', value: 0 };
+  const active = safeData[activeIdx] ?? { label: '', fullLabel: '', value: 0 };
   const H = 220;
   const barTop = (H * fillY(active.value, max)) / 100;
   const tipY = Math.max(-8, barTop - 74);
@@ -588,34 +595,36 @@ export function CorbelLensBarChart({
   };
 
   return (
-    <div className='relative pb-7' dir='ltr'>
+    <div className='relative pb-8' dir='ltr'>
       <div className='relative h-[220px]'>
         <div className='absolute inset-0 flex flex-col justify-between' aria-hidden='true'>
           {Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className='relative h-0 pl-10'>
+            <div key={i} className='relative h-0 pl-11'>
               <div className='border-t border-dashed border-[var(--cb-line-2)]' />
-              <span className='cb-faint absolute -top-2 left-0 w-8 text-right text-[11px]'>
+              <span className='cb-faint absolute -top-2 left-0 w-9 text-right text-[11px] font-semibold'>
                 {Math.round(max * (1 - i / 4))}
               </span>
             </div>
           ))}
         </div>
 
-        <motion.div
-          className='pointer-events-none absolute left-10 right-0 top-0 z-[2] h-0 border-t-[1.5px] border-dashed border-[var(--cb-c4)]'
-          initial={{ opacity: 0, y: H }}
-          animate={{ opacity: 1, y: H * (1 - avg / max) }}
-          transition={{ duration: 0.9, ease: EXPO }}
-          aria-hidden='true'
-        >
-          <span className='absolute -top-[21px] right-0 rounded-md bg-[var(--cb-sea-soft)] px-2 py-px text-[11px] font-bold text-[var(--cb-sea)]'>
-            {avgLabel}: {Math.round(avg)}
-          </span>
-        </motion.div>
+        {avg > 0 && (
+          <motion.div
+            className='pointer-events-none absolute left-11 right-0 top-0 z-[2] h-0 border-t-[1.5px] border-dashed border-[var(--cb-c4)]'
+            initial={{ opacity: 0, y: H }}
+            animate={{ opacity: 1, y: H * (1 - avg / max) }}
+            transition={{ duration: 0.9, ease: EXPO }}
+            aria-hidden='true'
+          >
+            <span className='absolute -top-[22px] right-0 rounded-md bg-[var(--cb-sea-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--cb-sea)]'>
+              {avgLabel}: {Math.round(avg).toLocaleString('en-US')}
+            </span>
+          </motion.div>
+        )}
 
         <div
           ref={colsRef}
-          className='absolute inset-y-0 left-10 right-0 grid'
+          className='absolute inset-y-0 left-11 right-0 grid'
           style={{ gridTemplateColumns: `repeat(${safeData.length}, minmax(0, 1fr))` }}
           onPointerMove={(e) => {
             if (e.pointerType === 'mouse') {
@@ -639,13 +648,15 @@ export function CorbelLensBarChart({
             transition={{ duration: 0.45, ease: EXPO }}
             aria-hidden='true'
           >
-            <span className='relative h-full w-[min(32px,68%)] overflow-hidden rounded-full'>
+            <span className='relative h-full w-[min(36px,66%)] overflow-hidden rounded-full'>
               <motion.span
                 className='cb-lens absolute inset-0 rounded-full'
                 animate={{ y: `${fillY(active.value, max)}%` }}
                 transition={{ duration: 0.5, ease: EXPO }}
               >
-                <span className='absolute left-1/2 top-[7px] -ml-[5px] h-2.5 w-2.5 rounded-full bg-white shadow-[0_0_0_4px_rgba(255,255,255,.3)]' />
+                {active.value > 0 && (
+                  <span className='absolute left-1/2 top-[7px] -ml-[5px] h-2.5 w-2.5 rounded-full bg-white shadow-[0_0_0_4px_rgba(255,255,255,.3)]' />
+                )}
               </motion.span>
             </span>
           </motion.div>
@@ -658,16 +669,20 @@ export function CorbelLensBarChart({
               onBlur={() => setShown(pinned)}
               className='relative flex h-full justify-center'
             >
-              <span className='relative h-full w-[min(32px,68%)] overflow-hidden rounded-full'>
+              <span className='relative h-full w-[min(36px,66%)] overflow-hidden rounded-full'>
                 <motion.span
                   className='cb-hatch absolute inset-0 rounded-full'
                   initial={{ y: '100%' }}
                   animate={{ y: `${fillY(item.value, max)}%` }}
-                  transition={{ duration: 0.85, ease: EXPO, delay: 0.1 + i * 0.03 }}
+                  transition={{ duration: 0.85, ease: EXPO, delay: 0.08 + i * 0.025 }}
                 />
               </span>
               <span
-                className={`absolute -bottom-[24px] max-w-full truncate px-0.5 text-[10.5px] ${i === activeIdx ? 'font-bold' : 'cb-faint'}`}
+                className={`absolute -bottom-[26px] whitespace-nowrap text-[11px] ${
+                  i === activeIdx
+                    ? 'font-extrabold text-[var(--cb-text)]'
+                    : 'cb-faint font-semibold'
+                }`}
               >
                 {item.label}
               </span>
@@ -682,11 +697,13 @@ export function CorbelLensBarChart({
             aria-hidden='true'
           >
             <motion.div
-              className='cb-tip absolute left-1/2 top-0 min-w-[120px] rounded-xl px-3 py-2 text-center text-xs'
+              className='cb-tip absolute left-1/2 top-0 min-w-[126px] rounded-xl px-3 py-2 text-center text-xs'
               animate={{ x: `-${12 + (activeIdx / Math.max(safeData.length - 1, 1)) * 76}%` }}
               transition={{ duration: 0.45, ease: EXPO }}
             >
-              <div className='font-bold opacity-80'>{active.label}</div>
+              <div className='text-[11px] font-bold opacity-80'>
+                {active.fullLabel || active.label}
+              </div>
               <div className='mt-0.5 text-sm font-extrabold'>
                 {active.value.toLocaleString('en-US')} {unitLabel}
               </div>

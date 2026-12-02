@@ -1,23 +1,22 @@
 import { NavGroup } from '@/types';
 
 /**
- * AAMS navigation — نظام متابعة المندوبين وإدارة الأسطول
+ * AAMS navigation — 5 clean executive groups (zero dead/cancelled routes)
  */
 export const navGroups: NavGroup[] = [
+  // 1. القيادة والتشغيل
   {
+    label: 'القيادة والتشغيل',
     items: [
-      // 1. لوحة التحكم
       { title: 'Dashboard', url: '/dashboard', icon: 'dashboard' },
-
-      // 2. الدوام والتشغيل
       {
         title: 'Work',
         url: '#',
         icon: 'play',
         items: [
-          { title: 'Manual Orders Entry', url: '/dashboard/work/manual-entry' },
           { title: 'Start Work', url: '/dashboard/work/start', permission: 'work.start' },
           { title: 'End Work', url: '/dashboard/work/end', permission: 'work.end' },
+          { title: 'Manual Orders Entry', url: '/dashboard/work/manual-entry' },
           {
             title: 'Odometer Audits',
             url: '/dashboard/odometer-audits',
@@ -25,41 +24,54 @@ export const navGroups: NavGroup[] = [
           }
         ]
       },
-
-      // 3. المعرفات
       {
         title: 'Identifiers',
         url: '/dashboard/identifiers',
         icon: 'key'
-      },
+      }
+    ]
+  },
 
-      // 4. التقارير والإحصائيات
+  // 2. التقارير والأداء
+  {
+    label: 'التقارير والأداء',
+    items: [
       {
         title: 'Reports',
         url: '#',
         icon: 'chartBar',
         permission: 'reports.view',
         items: [
+          { title: 'Daily Report', url: '/dashboard/daily-report', permission: 'reports.view' },
+          { title: 'Shift Report', url: '/dashboard/reports', permission: 'reports.view' },
           {
             title: 'Employee Total Orders',
             url: '/dashboard/employee-orders',
             permission: 'reports.view'
           },
-          { title: 'Shift Report', url: '/dashboard/reports', permission: 'reports.view' },
-          { title: 'Daily Report', url: '/dashboard/daily-report', permission: 'reports.view' },
           { title: 'Attendance', url: '/dashboard/attendance', permission: 'attendance.view' }
         ]
-      },
+      }
+    ]
+  },
 
-      // 5. الأسطول والصيانة
+  // 3. الأسطول والصيانة والمخزن
+  {
+    label: 'الأسطول والصيانة والمخزن',
+    items: [
       {
         title: 'Fleet Management',
         url: '#',
         icon: 'bike',
         items: [
           { title: 'Vehicles', url: '/dashboard/vehicles', permission: 'vehicles.view' },
-          { title: 'Violations', url: '/dashboard/violations', permission: 'violations.view' },
           { title: 'Fuel Logs', url: '/dashboard/fuel-logs', permission: 'vehicles.view' },
+          {
+            title: 'Oil Dispense',
+            url: '/dashboard/oil-dispense',
+            permission: 'inventory.dispense'
+          },
+          { title: 'Oil Setup', url: '/dashboard/oil-setup', permission: 'inventory.manage' },
           {
             title: 'Maintenance Requests',
             url: '/dashboard/maintenance-requests',
@@ -67,8 +79,19 @@ export const navGroups: NavGroup[] = [
           }
         ]
       },
+      {
+        title: 'Inventory',
+        url: '/dashboard/inventory',
+        icon: 'inventory',
+        permission: 'inventory.view'
+      }
+    ]
+  },
 
-      // 6. الموظفون
+  // 4. الموارد البشرية والمالية
+  {
+    label: 'الموارد البشرية والمالية',
+    items: [
       {
         title: 'Employees',
         url: '#',
@@ -76,12 +99,19 @@ export const navGroups: NavGroup[] = [
         permission: 'employees.view',
         items: [
           { title: 'All Employees', url: '/dashboard/employees', permission: 'employees.view' },
-          { title: 'Leaves', url: '/dashboard/leaves', permission: 'leaves.view' },
-          { title: 'Penalties', url: '/dashboard/penalties', permission: 'violations.view' }
+          { title: 'Leaves', url: '/dashboard/leaves', permission: 'leaves.view' }
         ]
       },
-
-      // 7. محاضر التحقيق
+      {
+        title: 'Custody',
+        url: '#',
+        icon: 'wallet',
+        permission: 'custody.view',
+        items: [
+          { title: 'Overview', url: '/dashboard/custody', permission: 'custody.view' },
+          { title: 'Logs', url: '/dashboard/custody/logs', permission: 'custody.view' }
+        ]
+      },
       {
         title: 'Investigations',
         url: '#',
@@ -99,11 +129,6 @@ export const navGroups: NavGroup[] = [
             permissions: ['investigations.create', 'investigations.approve']
           },
           {
-            title: 'Supervisor Report',
-            url: '/dashboard/investigation/supervisor_report',
-            permission: 'investigations.create'
-          },
-          {
             title: 'Advance',
             url: '/dashboard/investigation/advance',
             permission: 'investigations.create'
@@ -111,6 +136,11 @@ export const navGroups: NavGroup[] = [
           {
             title: 'Internet Advance',
             url: '/dashboard/investigation/internet_advance',
+            permission: 'investigations.create'
+          },
+          {
+            title: 'Supervisor Report',
+            url: '/dashboard/investigation/supervisor_report',
             permission: 'investigations.create'
           },
           {
@@ -125,41 +155,16 @@ export const navGroups: NavGroup[] = [
           }
         ]
       },
-
-      // 8. العهدة
       {
-        title: 'Custody',
+        title: 'Violations',
         url: '#',
-        icon: 'wallet',
-        permission: 'custody.view',
+        icon: 'warning',
+        permission: 'violations.view',
         items: [
-          { title: 'Overview', url: '/dashboard/custody', permission: 'custody.view' },
-          { title: 'Logs', url: '/dashboard/custody/logs', permission: 'custody.view' }
+          { title: 'Violations', url: '/dashboard/violations', permission: 'violations.view' },
+          { title: 'Penalties', url: '/dashboard/penalties', permission: 'violations.view' }
         ]
       },
-
-      // 9. المخزن
-      {
-        title: 'Inventory',
-        url: '#',
-        icon: 'inventory',
-        permission: 'inventory.view',
-        items: [
-          {
-            title: 'Inventory Overview',
-            url: '/dashboard/inventory',
-            permission: 'inventory.view'
-          },
-          {
-            title: 'Oil Dispense',
-            url: '/dashboard/oil-dispense',
-            permission: 'inventory.dispense'
-          },
-          { title: 'Oil Setup', url: '/dashboard/oil-setup', permission: 'inventory.manage' }
-        ]
-      },
-
-      // 10. المستندات والحسابات
       {
         title: 'Documents & Banking',
         url: '#',
@@ -172,9 +177,14 @@ export const navGroups: NavGroup[] = [
             permission: 'bank_accounts.view'
           }
         ]
-      },
+      }
+    ]
+  },
 
-      // 11. الدعم والتواصل
+  // 5. التواصل والنظام
+  {
+    label: 'التواصل والنظام',
+    items: [
       {
         title: 'Support & Communication',
         url: '#',
@@ -187,12 +197,11 @@ export const navGroups: NavGroup[] = [
           },
           {
             title: 'Broadcast Notifications',
-            url: '/dashboard/broadcast-notifications'
+            url: '/dashboard/broadcast-notifications',
+            permission: 'notifications.send'
           }
         ]
       },
-
-      // 12. الإدارة
       {
         title: 'Administration',
         url: '#',

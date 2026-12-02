@@ -173,16 +173,16 @@ export default function AppSidebar() {
           <SidebarMenuItem>
             <Link
               href='/dashboard'
-              className='flex items-center gap-2.5 rounded-2xl bg-gradient-to-l from-[#ff8d4c]/12 via-[#e15200]/8 to-transparent p-2 transition-colors hover:from-[#ff8d4c]/20 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-1.5'
+              className='flex items-center gap-2.5 rounded-2xl bg-muted/60 p-2 transition-colors hover:bg-muted group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-1.5'
             >
-              <div className='flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#ff8d4c] to-[#e15200] p-1.5 text-white shadow-[0_8px_18px_-6px_rgba(225,82,0,0.65)]'>
+              <div className='flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#14202a] p-1.5 text-white shadow-xs ring-1 ring-[#e15200]/30 dark:bg-white/10'>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={brandLogo} alt={brandName} className='size-full object-contain' />
               </div>
               <div className='grid flex-1 text-start leading-tight group-data-[collapsible=icon]:hidden'>
                 <span className='truncate text-sm font-extrabold tracking-tight'>{brandName}</span>
-                <span className='mt-0.5 inline-flex items-center gap-1.5 truncate text-[11px] font-semibold text-[#e15200] dark:text-[#ff8d4c]'>
-                  <span className='size-1.5 rounded-full bg-emerald-500' />
+                <span className='mt-0.5 inline-flex items-center gap-1.5 truncate text-[11px] font-semibold text-muted-foreground'>
+                  <span className='size-1.5 rounded-full bg-[#e15200]' />
                   {isGeneralMgr ? t('General Manager') : admin?.branch?.name || t('Branch')}
                 </span>
               </div>
@@ -192,14 +192,14 @@ export default function AppSidebar() {
       </SidebarHeader>
       <SidebarContent className='overflow-x-hidden px-1.5'>
         {groups.map((group, groupIdx) => (
-          <SidebarGroup key={group.label || `group-${groupIdx}`} className='py-1'>
+          <SidebarGroup key={group.label || `group-${groupIdx}`} className='py-1.5'>
             {group.label ? (
-              <SidebarGroupLabel className='px-2.5 text-[11px] font-bold tracking-wide text-muted-foreground/80'>
+              <SidebarGroupLabel className='px-2.5 text-[11px] font-bold tracking-wide text-muted-foreground/75'>
                 {t(group.label)}
               </SidebarGroupLabel>
             ) : null}
-            <SidebarGroupContent className='flex flex-col gap-1'>
-              <SidebarMenu className='gap-1'>
+            <SidebarGroupContent className='flex flex-col gap-0.5'>
+              <SidebarMenu className='gap-0.5'>
                 {group.items.map((item) => {
                   const Icon = item.icon ? Icons[item.icon] : Icons.logo;
                   const hasChildren = Boolean(item.items?.length);
@@ -227,7 +227,7 @@ export default function AppSidebar() {
                         render={<Link href={item.url} aria-label={t(item.title)} />}
                         tooltip={t(item.title)}
                         isActive={pathname === item.url}
-                        className='h-9 rounded-xl px-2.5 font-semibold transition-all hover:bg-[#e15200]/10 hover:text-[#e15200] dark:hover:text-[#ff8d4c] data-[active=true]:bg-gradient-to-l data-[active=true]:from-[#ff8d4c] data-[active=true]:to-[#e15200] data-[active=true]:font-bold data-[active=true]:text-white data-[active=true]:shadow-[0_8px_18px_-8px_rgba(225,82,0,0.68)]'
+                        className='relative h-9 rounded-xl px-2.5 font-semibold text-foreground/80 transition-all hover:bg-foreground/[0.05] hover:text-foreground data-[active=true]:bg-[#14202a] data-[active=true]:font-bold data-[active=true]:text-[#f3f7f8] data-[active=true]:shadow-xs dark:data-[active=true]:bg-[#f3f7f8] dark:data-[active=true]:text-[#14202a] data-[active=true]:before:absolute data-[active=true]:before:inset-y-2 data-[active=true]:before:start-1 data-[active=true]:before:w-[3px] data-[active=true]:before:rounded-full data-[active=true]:before:bg-[#e15200]'
                       >
                         <Icon />
                         <span>{t(item.title)}</span>
@@ -249,11 +249,11 @@ export default function AppSidebar() {
                 render={
                   <SidebarMenuButton
                     size='lg'
-                    className='rounded-2xl bg-muted/60 px-2.5 transition-colors hover:bg-[#e15200]/10'
+                    className='rounded-2xl bg-muted/60 px-2.5 transition-colors hover:bg-muted'
                   />
                 }
               >
-                <div className='flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#ff8d4c] to-[#e15200] text-sm font-extrabold text-white shadow-xs'>
+                <div className='flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#14202a] text-sm font-extrabold text-[#f3f7f8] dark:bg-[#f3f7f8] dark:text-[#14202a]'>
                   {(admin?.name || brandName).charAt(0).toUpperCase()}
                 </div>
                 <div className='grid flex-1 text-start text-sm leading-tight'>
@@ -324,7 +324,7 @@ function CollapsibleNavItem({
         render={
           <SidebarMenuButton
             tooltip={t(item.title)}
-            className='group/collapsible h-9 cursor-pointer rounded-xl px-2.5 font-semibold transition-colors hover:bg-[#e15200]/10 hover:text-[#e15200] dark:hover:text-[#ff8d4c]'
+            className='group/collapsible h-9 cursor-pointer rounded-xl px-2.5 font-semibold text-foreground/80 transition-colors hover:bg-foreground/[0.05] hover:text-foreground'
           />
         }
       >
@@ -339,7 +339,7 @@ function CollapsibleNavItem({
               <SidebarMenuSubButton
                 render={<Link href={child.url} aria-label={t(child.title)} />}
                 isActive={pathname === child.url}
-                className='rounded-lg transition-colors hover:bg-[#e15200]/10 hover:text-[#e15200] dark:hover:text-[#ff8d4c] data-[active=true]:bg-[#e15200]/14 data-[active=true]:font-bold data-[active=true]:text-[#e15200] dark:data-[active=true]:text-[#ff8d4c]'
+                className='rounded-lg transition-colors hover:bg-foreground/[0.05] hover:text-foreground data-[active=true]:bg-foreground/[0.08] data-[active=true]:font-bold data-[active=true]:text-foreground'
               >
                 <span>{t(child.title)}</span>
               </SidebarMenuSubButton>
