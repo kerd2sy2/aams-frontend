@@ -12,7 +12,7 @@ import {
 } from 'motion/react';
 import { ArrowUpLeft, Check, Info } from 'lucide-react';
 
-export type CorbelPalette = 'pastel' | 'ocean' | 'sage' | 'mono';
+export type CorbelPalette = 'aams' | 'pastel' | 'ocean' | 'sage' | 'mono';
 export type CorbelTheme = 'light' | 'dark';
 
 const EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -20,6 +20,7 @@ const IN_OUT: [number, number, number, number] = [0.65, 0, 0.35, 1];
 const BACK: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export const CORBEL_PALETTES: { id: CorbelPalette; label: string; sw: string[] }[] = [
+  { id: 'aams', label: 'AAMS', sw: ['#e15200', '#ff8d4c', '#ffe2ce', '#141416'] },
   { id: 'pastel', label: 'Pastel', sw: ['#a9d2f1', '#a7e1ca', '#f1e08f', '#f6b4a3'] },
   { id: 'ocean', label: 'Ocean', sw: ['#173f5f', '#9fcbef', '#9fdce0', '#8fc6d6'] },
   { id: 'sage', label: 'Sage', sw: ['#234a3a', '#bfe0c4', '#ece2a8', '#e9c9a7'] },
@@ -61,6 +62,27 @@ export const CORBEL_STYLE = `
   --cb-hatch:rgba(140,195,235,.26);--cb-hatch-bg:rgba(140,195,235,.06);
   --cb-up:#6fd3b0;--cb-up-soft:rgba(111,211,176,.14);--cb-down:#f2937c;--cb-down-soft:rgba(242,147,124,.14);
   --cb-sea:#6ccbd3;--cb-sea-soft:rgba(108,203,211,.14);
+}
+.cb[data-palette="aams"]{
+  --cb-mesh-a:rgba(255,141,76,.32);--cb-mesh-b:rgba(255,226,206,.65);--cb-mesh-c:rgba(225,82,0,.16);
+  --cb-primary:#e15200;--cb-primary-2:#ff8d4c;--cb-primary-ink:#c2410c;--cb-primary-soft:#ffe2ce;
+  --cb-pill:#e15200;--cb-on-pill:#ffffff;
+  --cb-sky:#ffe2ce;--cb-mint:#d1fae5;--cb-lemon:#fef3c7;--cb-coral:#ffedd5;
+  --cb-ocean:#181210;--cb-oc-1:#ff8d4c;--cb-oc-2:#e15200;--cb-oc-3:#fde047;
+  --cb-c1:#e15200;--cb-c2:#ff8d4c;--cb-c3:#10b981;--cb-c4:#f59e0b;--cb-c5:#0ea5e9;
+  --cb-hatch:rgba(225,82,0,.22);--cb-hatch-bg:rgba(225,82,0,.05);
+  --cb-sea:#c2410c;--cb-sea-soft:#ffedd5;
+}
+.cb[data-palette="aams"][data-theme="dark"]{
+  --cb-mesh-a:rgba(225,82,0,.24);--cb-mesh-b:rgba(255,141,76,.14);--cb-mesh-c:rgba(225,82,0,.12);
+  --cb-glass:#141416;--cb-glass-2:#1c1c1f;--cb-glass-3:#242428;--cb-rim:#26262a;
+  --cb-primary:#ff8d4c;--cb-primary-2:#ffb07c;--cb-primary-ink:#ff8d4c;--cb-primary-soft:rgba(225,82,0,.2);
+  --cb-pill:#e15200;--cb-on-pill:#ffffff;
+  --cb-sky:#ffcfb0;--cb-mint:#a7f3d0;--cb-lemon:#fde68a;--cb-coral:#fed7aa;
+  --cb-ocean:#141110;--cb-oc-1:#ff8d4c;--cb-oc-2:#e15200;--cb-oc-3:#fde047;
+  --cb-c1:#ff8d4c;--cb-c2:#e15200;--cb-c3:#34d399;--cb-c4:#fbbf24;--cb-c5:#38bdf8;
+  --cb-hatch:rgba(255,141,76,.26);--cb-hatch-bg:rgba(225,82,0,.08);
+  --cb-sea:#ff8d4c;--cb-sea-soft:rgba(225,82,0,.2);
 }
 .cb[data-palette="mono"]{
   --cb-mesh-a:#e1e1de;--cb-mesh-b:#f4f4f1;--cb-mesh-c:#e6e6e3;

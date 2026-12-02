@@ -9,14 +9,14 @@ import { NotificationCenter } from '@/features/notifications/components/notifica
 
 export default function Header() {
   return (
-    <header className='bg-background/60 sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-2 backdrop-blur-md md:h-14'>
-      <div className='flex items-center gap-2 px-4'>
-        <SidebarTrigger className='-ml-1' />
-        <Separator orientation='vertical' className='mr-2 h-4 data-vertical:self-center' />
+    <header className='sticky top-0 z-20 mx-3 mt-2.5 flex h-14 shrink-0 items-center justify-between gap-2 rounded-2xl border border-border/75 bg-card/80 px-2 shadow-[0_10px_28px_-22px_rgba(20,32,42,0.28)] backdrop-blur-xl dark:bg-[#141416]/85 md:mx-4'>
+      <div className='flex items-center gap-2 px-2'>
+        <SidebarTrigger className='rounded-xl hover:bg-[#e15200]/10 hover:text-[#e15200]' />
+        <Separator orientation='vertical' className='mx-1 h-4 data-vertical:self-center' />
         <Breadcrumbs />
       </div>
 
-      <div className='flex items-center gap-2 px-4'>
+      <div className='flex items-center gap-2 px-2'>
         <div className='hidden md:flex'>
           <SearchInput />
         </div>

@@ -31,7 +31,19 @@ export default async function DashboardLayout({ children }: { children: React.Re
             Skip to content
           </a>
           <AppSidebar />
-          <SidebarInset id='main-content' tabIndex={-1} className='scroll-mt-16 min-w-0 max-w-full overflow-x-hidden'>
+          <SidebarInset
+            id='main-content'
+            tabIndex={-1}
+            className='relative isolate scroll-mt-16 min-w-0 max-w-full overflow-x-hidden bg-background'
+          >
+            {/* Subtle AAMS Mobile-Inspired Ambient Glow across ALL Dashboard pages */}
+            <div
+              aria-hidden='true'
+              className='pointer-events-none fixed inset-0 -z-10 overflow-hidden'
+            >
+              <div className='absolute -top-32 right-[8%] h-96 w-96 rounded-full bg-[#ff8d4c]/12 blur-[120px] dark:bg-[#e15200]/14' />
+              <div className='absolute bottom-0 left-[12%] h-80 w-80 rounded-full bg-[#ffe2ce]/35 blur-[110px] dark:bg-[#ff8d4c]/8' />
+            </div>
             <Header />
             <InfobarProvider defaultOpen={false}>
               {children}

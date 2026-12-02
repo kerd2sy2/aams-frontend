@@ -34,13 +34,13 @@ export function DashboardView() {
   const { t, locale, dir } = useLocale();
   const isAr = locale === 'ar';
 
-  const [palette, setPalette] = useState<CorbelPalette>('pastel');
+  const [palette, setPalette] = useState<CorbelPalette>('aams');
   const [exported, setExported] = useState(false);
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(PALETTE_STORAGE_KEY) as CorbelPalette | null;
-      if (saved && ['pastel', 'ocean', 'sage', 'mono'].includes(saved)) {
+      if (saved && ['aams', 'pastel', 'ocean', 'sage', 'mono'].includes(saved)) {
         setPalette(saved);
       }
     } catch {
