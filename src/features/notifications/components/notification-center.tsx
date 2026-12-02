@@ -1,9 +1,17 @@
 'use client';
 
+import * as React from 'react';
 import { Icons } from '@/components/icons';
+import { NotificationsEmptyState } from './notifications-empty-lottie';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger
+} from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -27,6 +35,7 @@ const actionRoutes: Record<string, string> = {
 };
 
 export function NotificationCenter() {
+  const [open, setOpen] = React.useState(false);
   const queryClient = useQueryClient();
   const router = useRouter();
   const { t } = useLocale();
@@ -85,50 +94,57 @@ export function NotificationCenter() {
   const handleMarkAllAsRead = () => markAllAsReadMutation.mutate();
 
   return (
-    <Popover>
-      <PopoverTrigger render={<Button variant='ghost' size='icon' className='relative h-8 w-8' />}>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        render={
+          <Button
+            variant='ghost'
+            size='icon'
+            className='relative size-9 rounded-full text-[#212121] hover:bg-muted dark:text-[#f5f5f5]'
+          />
+        }
+      >
         <Icons.notification className='h-4 w-4' />
         {count > 0 && (
-          <span className='bg-destructive text-destructive-foreground absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium'>
+          <span className='bg-[#e15200] text-white absolute -top-0.5 -end-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold'>
             {count > 9 ? '9+' : count}
           </span>
         )}
         <span className='sr-only'>{t('Notifications')}</span>
-      </PopoverTrigger>
-      <PopoverContent align='end' className='w-[calc(100vw-2rem)] p-0 sm:w-[380px]' sideOffset={8}>
-        <div className='flex items-center justify-between px-4 pt-3'>
-          <Link href='/dashboard/notifications' className='group flex items-center gap-1'>
-            <h4 className='text-sm font-semibold group-hover:underline'>{t('Notifications')}</h4>
-            <Icons.chevronRight className='text-muted-foreground h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5' />
-          </Link>
+      </SheetTrigger>
+      <SheetContent
+        side='left'
+        className='flex w-[calc(100vw-2rem)] max-w-[400px] flex-col gap-0 p-0 pt-safe pb-safe'
+      >
+        <SheetHeader className='flex flex-row items-center justify-between gap-2 border-b border-border/80 px-4 py-3.5'>
           <div className='flex items-center gap-2'>
+            <SheetTitle className='text-sm font-extrabold text-foreground'>
+              {t('Notifications')}
+            </SheetTitle>
             {count > 0 && (
-              <span className='bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs'>
+              <span className='rounded-full bg-[#ffe2ce] px-2 py-0.5 text-[11px] font-bold text-[#212121] dark:bg-[#e15200]/25 dark:text-[#ff8d4c]'>
                 {count} {t('new')}
               </span>
             )}
-            {count > 0 && (
-              <Button
-                variant='ghost'
-                size='sm'
-                className='text-muted-foreground h-auto px-2 py-1 text-xs'
-                onClick={handleMarkAllAsRead}
-              >
-                {t('Mark all as read')}
-              </Button>
-            )}
           </div>
-        </div>
-        <Separator />
-        <ScrollArea className='h-[400px]'>
+          {count > 0 && (
+            <Button
+              variant='ghost'
+              size='sm'
+              className='h-8 px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground'
+              onClick={handleMarkAllAsRead}
+            >
+              {t('Mark all as read')}
+            </Button>
+          )}
+        </SheetHeader>
+
+        <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain'>
           {notifications.length === 0 ? (
-            <div className='flex flex-col items-center justify-center py-12'>
-              <Icons.notification className='text-muted-foreground/40 mb-2 h-8 w-8' />
-              <p className='text-muted-foreground text-sm'>{t('No notifications yet')}</p>
-            </div>
+            <NotificationsEmptyState compact />
           ) : (
-            <div className='flex flex-col gap-1 p-2'>
-              {visibleNotifications.map((notification: TransformedNotification) => (
+            <div className='flex flex-col gap-1.5 p-3 pb-20'>
+              {notifications.map((notification: TransformedNotification) => (
                 <NotificationCard
                   key={notification.id}
                   id={notification.id}
@@ -138,7 +154,7 @@ export function NotificationCenter() {
                   createdAt={notification.createdAt}
                   actions={notification.actions}
                   onMarkAsRead={handleMarkAsRead}
-                  onAction={(notifId, actionId) => {
+                  onAction={(notifId) => {
                     handleMarkAsRead(notifId);
                     router.push('/dashboard/employees');
                   }}
@@ -146,8 +162,22 @@ export function NotificationCenter() {
               ))}
             </div>
           )}
-        </ScrollArea>
-      </PopoverContent>
-    </Popover>
+        </div>
+
+        {/* Floating Clean 2/3-Width Arabic Button — Zero Glow, Zero Background Bar */}
+        <div className='pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-center px-4'>
+          <Link
+            href='/dashboard/notifications'
+            onClick={() => setOpen(false)}
+            style={{
+              backgroundImage: 'linear-gradient(135deg, #ff8d4c 0%, #e15200 100%)'
+            }}
+            className='pointer-events-auto inline-flex h-10 w-2/3 items-center justify-center gap-2 rounded-full text-xs font-extrabold text-white shadow-md transition-transform hover:opacity-95 active:scale-[0.98]'
+          >
+            <span>عرض جميع الإشعارات</span>
+          </Link>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

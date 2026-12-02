@@ -15,7 +15,11 @@ function Table({ className, ...props }: React.ComponentProps<'table'>) {
   }
 
   return (
-    <div data-slot='table-container' className='relative w-full overflow-x-auto' dir={dir}>
+    <div
+      data-slot='table-container'
+      className='relative w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]'
+      dir={dir}
+    >
       <table
         data-slot='table'
         className={cn('w-full caption-bottom text-sm', className)}
@@ -60,7 +64,7 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
     <tr
       data-slot='table-row'
       className={cn(
-        'border-b border-border/60 transition-colors hover:bg-[#e15200]/[0.04] dark:hover:bg-[#ff8d4c]/[0.06] has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted',
+        'border-b border-border/60 transition-colors hover:bg-muted/55 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted',
         className
       )}
       {...props}
@@ -73,7 +77,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
     <th
       data-slot='table-head'
       className={cn(
-        'h-10 px-2 text-left rtl:text-right align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0',
+        'h-11 px-3 text-start align-middle text-xs font-bold whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pe-0',
         className
       )}
       {...props}
@@ -85,7 +89,10 @@ function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
   return (
     <td
       data-slot='table-cell'
-      className={cn('p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0', className)}
+      className={cn(
+        'px-3 py-3 align-middle whitespace-nowrap text-foreground [&:has([role=checkbox])]:pe-0',
+        className
+      )}
       {...props}
     />
   );

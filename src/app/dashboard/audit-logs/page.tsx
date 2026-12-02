@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -89,7 +90,7 @@ export default function AuditLogsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
+  const [search] = usePageSearch('ابحث في سجل التدقيق بالاسم، الإجراء، أو IP...');
 
   // Selection states
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -246,36 +247,24 @@ export default function AuditLogsPage() {
       }
     >
       <div className='flex flex-col gap-4' dir='rtl'>
-        {/* Search & Bulk Bar */}
-        <div className='flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card p-3 rounded-2xl border shadow-xs'>
-          <div className='relative flex-1 min-w-[240px]'>
-            <Icons.search className='text-muted-foreground pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 start-3.5' />
-            <Input
-              placeholder='بحث في السجلات بالاسم أو الإجراء أو التفاصيل أو IP...'
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className='h-10 ps-10 text-xs bg-muted/20'
-            />
+        {/* Bulk Bar (Search is in Header) */}
+        {selectedIds.length > 0 && (
+          <div className='flex items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-2.5 dark:border-rose-800 dark:bg-rose-950/40'>
+            <span className='px-2 text-xs font-bold text-rose-700 dark:text-rose-300'>
+              تم تحديد {selectedIds.length} سجل
+            </span>
+            <Button
+              variant='destructive'
+              size='sm'
+              onClick={() => setIsBulkDeleteOpen(true)}
+              disabled={isDeleting}
+              className='gap-1 bg-rose-600 text-xs font-bold text-white hover:bg-rose-700'
+            >
+              <Trash2 className='size-3.5' />
+              حذف المحدد نهائياً
+            </Button>
           </div>
-
-          {selectedIds.length > 0 && (
-            <div className='flex items-center gap-2 p-1 bg-rose-50 dark:bg-rose-950/40 rounded-xl border border-rose-200 dark:border-rose-800 animate-in fade-in'>
-              <span className='text-xs font-bold px-2 text-rose-700 dark:text-rose-300'>
-                تم تحديد {selectedIds.length} سجل
-              </span>
-              <Button
-                variant='destructive'
-                size='sm'
-                onClick={() => setIsBulkDeleteOpen(true)}
-                disabled={isDeleting}
-                className='h-7 text-xs font-bold gap-1 shadow-xs bg-rose-600 hover:bg-rose-700'
-              >
-                <Trash2 className='size-3' />
-                حذف المحدد نهائياً
-              </Button>
-            </div>
-          )}
-        </div>
+        )}
 
         {isLoading ? (
           <Card className='text-muted-foreground p-12 text-center text-sm'>

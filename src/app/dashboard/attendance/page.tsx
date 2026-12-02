@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -21,7 +23,7 @@ export default function AttendancePage() {
     const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
     return local.toISOString().split('T')[0];
   });
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery] = usePageSearch('ابحث في الحضور بالاسم أو الهوية...');
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -72,12 +74,8 @@ export default function AttendancePage() {
     if (!data?.data) return [];
     if (!searchQuery.trim()) return data.data;
 
-    const q = searchQuery.toLowerCase();
-    return data.data.filter(
-      (e) =>
-        e.employee_name.toLowerCase().includes(q) ||
-        e.national_id.includes(q) ||
-        e.branch_name.toLowerCase().includes(q)
+    return data.data.filter((e) =>
+      smartMatch(searchQuery, e.employee_name, e.national_id, e.branch_name)
     );
   }, [data, searchQuery]);
 
@@ -146,18 +144,7 @@ export default function AttendancePage() {
             </Badge>
           </div>
 
-          {/* Search */}
-          <div className='relative'>
-            <Icons.search className='text-muted-foreground pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2' />
-            <Input
-              placeholder='بحث بالاسم أو الهوية...'
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className='h-10 ps-9 text-sm'
-            />
-          </div>
-
-          {/* Tabs */}
+          {/* Tabs (Search is in Header) */}
           <Tabs defaultValue='all' className='w-full'>
             <TabsList className='grid w-full grid-cols-3 sm:inline-flex sm:w-auto'>
               <TabsTrigger value='all' className='text-xs md:text-sm'>
@@ -277,9 +264,9 @@ function EmployeeAttendanceCard({
           }
           disabled={isToggling}
           className={cn(
-            'flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 md:px-4 md:py-2 md:text-sm',
+            'flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-colors active:scale-95 md:text-sm',
             employee.status === 'present'
-              ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:hover:bg-emerald-900/40'
+              ? 'bg-[#dcfce7] text-[#212121] hover:bg-emerald-200 dark:bg-emerald-900/35 dark:text-emerald-300 dark:hover:bg-emerald-900/50'
               : 'bg-muted text-foreground hover:bg-muted/80'
           )}
         >

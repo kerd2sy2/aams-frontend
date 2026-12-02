@@ -4,6 +4,8 @@ import { useState, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,7 +48,7 @@ import { useLocale } from '@/components/layout/locale-provider';
 export default function VehiclesPage() {
   const queryClient = useQueryClient();
   const { t, dir } = useLocale();
-  const [search, setSearch] = useState('');
+  const [search] = usePageSearch('ابحث في المركبات باللوحة، المفتاح، أو المندوب...');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('all');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -171,19 +173,14 @@ export default function VehiclesPage() {
         if (statusFilter === 'NEEDS_OIL' && !v.needs_oil_change) return false;
 
         if (search.trim()) {
-          const query = search.trim().toLowerCase();
-          const plate = v.plate_number?.toLowerCase() || '';
-          const br = v.brand?.toLowerCase() || '';
-          const key = v.key_number?.toLowerCase() || '';
-          const n = v.notes?.toLowerCase() || '';
           const assigned = getAssignedEmployee(v.plate_number);
-          const empName = assigned?.name?.toLowerCase() || '';
-          return (
-            plate.includes(query) ||
-            br.includes(query) ||
-            key.includes(query) ||
-            n.includes(query) ||
-            empName.includes(query)
+          return smartMatch(
+            search,
+            v.plate_number,
+            v.brand,
+            v.key_number,
+            v.notes,
+            assigned?.name
           );
         }
         return true;
@@ -407,115 +404,55 @@ export default function VehiclesPage() {
   }
 
   return (
-    <PageContainer>
-      <div className='flex flex-1 flex-col gap-6' dir='rtl'>
-        {/* Page Header */}
-        <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
-          <div>
-            <h1 className='text-2xl font-bold tracking-tight'>إدارة الدبابات والمركبات</h1>
-            <p className='text-muted-foreground text-sm mt-1'>
-              إدارة أسطول الدبابات والثوابت، تتبع عدادات الكيلومترات وتنبيهات غيار الزيت والصيانة
-            </p>
+    <PageContainer
+      pageTitle='المركبات والدبابات'
+      pageHeaderAction={
+        <Button
+          variant='brand'
+          onClick={() => {
+            resetForm();
+            setIsCreateOpen(true);
+          }}
+          className='gap-2 font-bold'
+        >
+          <Icons.add className='size-4' />
+          إضافة دباب
+        </Button>
+      }
+    >
+      <div className='flex flex-1 flex-col gap-4' dir='rtl'>
+        {/* Compact Filter Bar (Search is in Header) */}
+        <div className='flex flex-wrap items-center justify-between gap-2.5'>
+          <div className='grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center'>
+            <select
+              aria-label='الحالة'
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+            >
+              <option value='all'>كل الحالات</option>
+              <option value='AVAILABLE'>متاح</option>
+              <option value='IN_USE'>في الميدان</option>
+              <option value='MAINTENANCE'>صيانة</option>
+              <option value='NEEDS_OIL'>يحتاج زيت</option>
+            </select>
+
+            <select
+              aria-label='الفرع'
+              value={branchFilter}
+              onChange={(e) => setBranchFilter(e.target.value)}
+              className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+            >
+              <option value='all'>كل الفروع</option>
+              <option value='0b52c83c-4a37-4950-8040-fcb00fa718b3'>الفرع الأول</option>
+              <option value='33b1e65f-074c-4c51-af38-32e13c1fb9a6'>الفرع الثاني</option>
+            </select>
           </div>
-          <Button
-            onClick={() => {
-              resetForm();
-              setIsCreateOpen(true);
-            }}
-            className='gap-2 shadow-xs'
-          >
-            <Icons.add className='size-4' />
-            إضافة دباب جديد
-          </Button>
+
+          <span className='text-xs font-bold text-muted-foreground'>
+            <span className='font-mono tabular-nums text-foreground'>{filteredVehicles.length}</span> مركبة
+          </span>
         </div>
-
-        {/* Filters & Actions Bar */}
-        <Card className='shadow-xs'>
-          <CardContent className='p-4 space-y-4'>
-            <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-              {/* Search Bar */}
-              <div className='relative flex-1 max-w-md'>
-                <Icons.search className='text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 size-4' />
-                <Input
-                  placeholder='بحث برقم الدباب، الماركة، رقم المفتاح...'
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className='pr-9'
-                />
-              </div>
-
-              {/* Status Filter Buttons */}
-              <div className='flex flex-wrap items-center gap-1.5'>
-                {[
-                  { id: 'all', label: 'الكل' },
-                  { id: 'AVAILABLE', label: 'متاح' },
-                  { id: 'IN_USE', label: 'في الميدان' },
-                  { id: 'MAINTENANCE', label: 'صيانة' },
-                  { id: 'NEEDS_OIL', label: 'يحتاج زيت' }
-                ].map((tab) => (
-                  <Button
-                    key={tab.id}
-                    variant={statusFilter === tab.id ? 'default' : 'outline'}
-                    size='sm'
-                    onClick={() => setStatusFilter(tab.id)}
-                    className='text-xs h-8'
-                  >
-                    {tab.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            {/* Branch Filter Row */}
-            <div className='flex flex-wrap items-center justify-between gap-3 pt-2 border-t'>
-              <div className='flex items-center gap-2'>
-                <span className='text-xs font-bold text-muted-foreground flex items-center gap-1.5'>
-                  <Icons.building className='size-3.5 text-primary' />
-                  الفرع:
-                </span>
-                <div className='flex items-center gap-1.5'>
-                  <Button
-                    variant={branchFilter === 'all' ? 'default' : 'outline'}
-                    size='sm'
-                    onClick={() => setBranchFilter('all')}
-                    className='text-xs h-7 px-3 font-medium'
-                  >
-                    جميع الفروع
-                  </Button>
-                  <Button
-                    variant={
-                      branchFilter === '0b52c83c-4a37-4950-8040-fcb00fa718b3'
-                        ? 'default'
-                        : 'outline'
-                    }
-                    size='sm'
-                    onClick={() => setBranchFilter('0b52c83c-4a37-4950-8040-fcb00fa718b3')}
-                    className='text-xs h-7 px-3 font-medium'
-                  >
-                    الفرع الأول
-                  </Button>
-                  <Button
-                    variant={
-                      branchFilter === '33b1e65f-074c-4c51-af38-32e13c1fb9a6'
-                        ? 'default'
-                        : 'outline'
-                    }
-                    size='sm'
-                    onClick={() => setBranchFilter('33b1e65f-074c-4c51-af38-32e13c1fb9a6')}
-                    className='text-xs h-7 px-3 font-medium'
-                  >
-                    الفرع الثاني
-                  </Button>
-                </div>
-              </div>
-              <div className='text-xs text-muted-foreground flex items-center gap-1.5 font-medium'>
-                <Icons.key className='size-3.5 text-primary' />
-                <span>الترتيب التلقائي:</span>
-                <span className='text-primary font-bold'>تصاعدياً حسب أرقام المفاتيح (طبيعي)</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
 
         {/* Vehicles Table */}
         <Card className='shadow-xs'>

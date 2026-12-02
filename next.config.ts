@@ -42,13 +42,9 @@ const baseConfig: NextConfig = {
     removeConsole: process.env.NODE_ENV === 'production'
   },
   async rewrites() {
-    // Server-to-server: use localhost to bypass Cloudflare Bot Protection
+    // Server-to-server: /api/v1/* is handled by src/app/api/v1/[...path]/route.ts
     const apiHost = process.env.API_HOST || 'http://localhost:8081';
     return [
-      {
-        source: '/api/v1/:path*',
-        destination: `${apiHost}/api/v1/:path*`
-      },
       {
         source: '/uploads/:path*',
         destination: `${apiHost}/uploads/:path*`

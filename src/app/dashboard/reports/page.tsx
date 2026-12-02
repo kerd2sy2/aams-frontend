@@ -322,7 +322,6 @@ export default function ReportsPage() {
   return (
     <PageContainer
       pageTitle='كشف الشفتات'
-      pageDescription='فلترة وتصدير كشف الشفتات بصيغة Excel'
       pageHeaderAction={
         <div className='flex gap-2'>
           <Button
@@ -448,14 +447,14 @@ export default function ReportsPage() {
                         )}
                       </div>
                     )}
-                    <div className='mt-3 border-t pt-3 flex gap-2'>
+                    <div className='mt-3 flex gap-2 border-t pt-3'>
                       {!row.is_reviewed && row.status !== 'ACTIVE' && (
                         <Button
                           variant='outline'
-                          size='sm'
+                          size='default'
                           onClick={() => reviewMutation.mutate(row.id)}
                           disabled={reviewMutation.isPending}
-                          className='h-9 flex-1 text-xs gap-1 border-emerald-400 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-400'
+                          className='min-h-10 flex-1 gap-1 border-emerald-400 text-xs text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-400'
                         >
                           <Icons.check className='size-3.5' />
                           موافقة المشرف
@@ -463,9 +462,9 @@ export default function ReportsPage() {
                       )}
                       <Button
                         variant='outline'
-                        size='sm'
+                        size='default'
                         onClick={() => openEditModal(row)}
-                        className='h-9 flex-1 text-xs'
+                        className='min-h-10 flex-1 text-xs'
                       >
                         <Icons.edit className='size-3.5' />
                         تعديل الشفت

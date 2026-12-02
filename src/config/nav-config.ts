@@ -1,29 +1,27 @@
 import { NavGroup } from '@/types';
 
 /**
- * AAMS navigation — 5 clean executive groups (zero dead/cancelled routes)
+ * AAMS navigation — 5 clean executive groups, every page has its own icon
  */
 export const navGroups: NavGroup[] = [
-  // 1. القيادة والتشغيل
+  // 1. التشغيل
   {
-    label: 'القيادة والتشغيل',
+    label: 'التشغيل',
     items: [
       { title: 'Dashboard', url: '/dashboard', icon: 'dashboard' },
       {
-        title: 'Work',
-        url: '#',
+        title: 'Start & End Work',
+        url: '/dashboard/work',
         icon: 'play',
-        items: [
-          { title: 'Start Work', url: '/dashboard/work/start', permission: 'work.start' },
-          { title: 'End Work', url: '/dashboard/work/end', permission: 'work.end' },
-          { title: 'Manual Orders Entry', url: '/dashboard/work/manual-entry' },
-          {
-            title: 'Odometer Audits',
-            url: '/dashboard/odometer-audits',
-            permission: 'work.view'
-          }
-        ]
+        permissions: ['work.start', 'work.end']
       },
+      {
+        title: 'Odometer Audits',
+        url: '/dashboard/odometer-audits',
+        icon: 'gauge',
+        permission: 'work.view'
+      },
+      { title: 'Manual Orders Entry', url: '/dashboard/work/manual-entry', icon: 'edit' },
       {
         title: 'Identifiers',
         url: '/dashboard/identifiers',
@@ -32,9 +30,9 @@ export const navGroups: NavGroup[] = [
     ]
   },
 
-  // 2. التقارير والأداء
+  // 2. التقارير
   {
-    label: 'التقارير والأداء',
+    label: 'التقارير',
     items: [
       {
         title: 'Reports',
@@ -42,39 +40,37 @@ export const navGroups: NavGroup[] = [
         icon: 'chartBar',
         permission: 'reports.view',
         items: [
-          { title: 'Daily Report', url: '/dashboard/daily-report', permission: 'reports.view' },
-          { title: 'Shift Report', url: '/dashboard/reports', permission: 'reports.view' },
+          { title: 'Daily Report', url: '/dashboard/daily-report', icon: 'calendar', permission: 'reports.view' },
+          { title: 'Shift Report', url: '/dashboard/reports', icon: 'chartBar', permission: 'reports.view' },
           {
             title: 'Employee Total Orders',
             url: '/dashboard/employee-orders',
+            icon: 'trendingUp',
             permission: 'reports.view'
           },
-          { title: 'Attendance', url: '/dashboard/attendance', permission: 'attendance.view' }
+          { title: 'Attendance', url: '/dashboard/attendance', icon: 'calendarTime', permission: 'attendance.view' }
         ]
       }
     ]
   },
 
-  // 3. الأسطول والصيانة والمخزن
+  // 3. الأسطول
   {
-    label: 'الأسطول والصيانة والمخزن',
+    label: 'الأسطول',
     items: [
       {
         title: 'Fleet Management',
         url: '#',
         icon: 'bike',
         items: [
-          { title: 'Vehicles', url: '/dashboard/vehicles', permission: 'vehicles.view' },
-          { title: 'Fuel Logs', url: '/dashboard/fuel-logs', permission: 'vehicles.view' },
-          {
-            title: 'Oil Dispense',
-            url: '/dashboard/oil-dispense',
-            permission: 'inventory.dispense'
-          },
-          { title: 'Oil Setup', url: '/dashboard/oil-setup', permission: 'inventory.manage' },
+          { title: 'Vehicles', url: '/dashboard/vehicles', icon: 'bike', permission: 'vehicles.view' },
+          { title: 'Fuel Logs', url: '/dashboard/fuel-logs', icon: 'fuel', permission: 'vehicles.view' },
+          { title: 'Oil Dispense', url: '/dashboard/oil-dispense', icon: 'droplet', permission: 'inventory.dispense' },
+          { title: 'Oil Setup', url: '/dashboard/oil-setup', icon: 'adjustments', permission: 'inventory.manage' },
           {
             title: 'Maintenance Requests',
             url: '/dashboard/maintenance-requests',
+            icon: 'wrench',
             permission: 'maintenance.view'
           }
         ]
@@ -88,9 +84,9 @@ export const navGroups: NavGroup[] = [
     ]
   },
 
-  // 4. الموارد البشرية والمالية
+  // 4. الموظفين والمالية
   {
-    label: 'الموارد البشرية والمالية',
+    label: 'الموظفين والمالية',
     items: [
       {
         title: 'Employees',
@@ -98,9 +94,14 @@ export const navGroups: NavGroup[] = [
         icon: 'employees',
         permission: 'employees.view',
         items: [
-          { title: 'All Employees', url: '/dashboard/employees', permission: 'employees.view' },
-          { title: 'Leaves', url: '/dashboard/leaves', permission: 'leaves.view' }
+          { title: 'All Employees', url: '/dashboard/employees', icon: 'employees', permission: 'employees.view' },
+          { title: 'Leaves', url: '/dashboard/leaves', icon: 'leaves', permission: 'leaves.view' }
         ]
+      },
+      {
+        title: 'المكافآت الفورية',
+        url: '/dashboard/rewards',
+        icon: 'dollarSign'
       },
       {
         title: 'Custody',
@@ -108,8 +109,8 @@ export const navGroups: NavGroup[] = [
         icon: 'wallet',
         permission: 'custody.view',
         items: [
-          { title: 'Overview', url: '/dashboard/custody', permission: 'custody.view' },
-          { title: 'Logs', url: '/dashboard/custody/logs', permission: 'custody.view' }
+          { title: 'Overview', url: '/dashboard/custody', icon: 'wallet', permission: 'custody.view' },
+          { title: 'Logs', url: '/dashboard/custody/logs', icon: 'history', permission: 'custody.view' }
         ]
       },
       {
@@ -121,36 +122,43 @@ export const navGroups: NavGroup[] = [
           {
             title: 'Approvals',
             url: '/dashboard/investigation/approvals',
+            icon: 'clipboardCheck',
             permission: 'investigations.approve'
           },
           {
             title: 'Advance Disbursement',
             url: '/dashboard/advances-disbursement',
+            icon: 'creditCard',
             permissions: ['investigations.create', 'investigations.approve']
           },
           {
             title: 'Advance',
             url: '/dashboard/investigation/advance',
+            icon: 'dollarSign',
             permission: 'investigations.create'
           },
           {
             title: 'Internet Advance',
             url: '/dashboard/investigation/internet_advance',
+            icon: 'wifi',
             permission: 'investigations.create'
           },
           {
             title: 'Supervisor Report',
             url: '/dashboard/investigation/supervisor_report',
+            icon: 'fileText',
             permission: 'investigations.create'
           },
           {
             title: 'Absence',
             url: '/dashboard/investigation/absence',
+            icon: 'user',
             permission: 'investigations.create'
           },
           {
             title: 'Custody Receipt',
             url: '/dashboard/investigation/custody',
+            icon: 'receipt',
             permission: 'investigations.create'
           }
         ]
@@ -161,8 +169,8 @@ export const navGroups: NavGroup[] = [
         icon: 'warning',
         permission: 'violations.view',
         items: [
-          { title: 'Violations', url: '/dashboard/violations', permission: 'violations.view' },
-          { title: 'Penalties', url: '/dashboard/penalties', permission: 'violations.view' }
+          { title: 'Violations', url: '/dashboard/violations', icon: 'warning', permission: 'violations.view' },
+          { title: 'Penalties', url: '/dashboard/penalties', icon: 'shieldAlert', permission: 'violations.view' }
         ]
       },
       {
@@ -170,10 +178,11 @@ export const navGroups: NavGroup[] = [
         url: '#',
         icon: 'fileCertificate',
         items: [
-          { title: 'Documents', url: '/dashboard/documents', permission: 'documents.view' },
+          { title: 'Documents', url: '/dashboard/documents', icon: 'fileCertificate', permission: 'documents.view' },
           {
             title: 'Bank Accounts',
             url: '/dashboard/bank-accounts',
+            icon: 'bank',
             permission: 'bank_accounts.view'
           }
         ]
@@ -181,9 +190,9 @@ export const navGroups: NavGroup[] = [
     ]
   },
 
-  // 5. التواصل والنظام
+  // 5. النظام
   {
-    label: 'التواصل والنظام',
+    label: 'النظام',
     items: [
       {
         title: 'Support & Communication',
@@ -193,11 +202,13 @@ export const navGroups: NavGroup[] = [
           {
             title: 'Support Tickets',
             url: '/dashboard/tickets',
+            icon: 'ticket',
             permission: 'tickets.view'
           },
           {
             title: 'Broadcast Notifications',
             url: '/dashboard/broadcast-notifications',
+            icon: 'send',
             permission: 'notifications.send'
           }
         ]
@@ -207,9 +218,9 @@ export const navGroups: NavGroup[] = [
         url: '#',
         icon: 'shield',
         items: [
-          { title: 'Users', url: '/dashboard/users', permission: 'users.manage' },
-          { title: 'Roles & Permissions', url: '/dashboard/roles', permission: 'roles.manage' },
-          { title: 'Settings', url: '/dashboard/settings', permission: 'settings.manage' },
+          { title: 'Users', url: '/dashboard/users', icon: 'user', permission: 'users.manage' },
+          { title: 'Roles & Permissions', url: '/dashboard/roles', icon: 'shield', permission: 'roles.manage' },
+          { title: 'Settings', url: '/dashboard/settings', icon: 'settings', permission: 'settings.manage' },
           {
             title: 'Server Performance',
             url: '/dashboard/server-performance',
@@ -217,9 +228,9 @@ export const navGroups: NavGroup[] = [
             adminOnly: true,
             permission: 'settings.manage'
           },
-          { title: 'Archive & Trash', url: '/dashboard/archive', permission: 'archive.view' },
-          { title: 'Audit Logs', url: '/dashboard/audit-logs', permission: 'audit_logs.view' },
-          { title: 'Error Logs', url: '/dashboard/errors', permission: 'error_logs.view' }
+          { title: 'Archive & Trash', url: '/dashboard/archive', icon: 'archive', permission: 'archive.view' },
+          { title: 'Audit Logs', url: '/dashboard/audit-logs', icon: 'fileSearch', permission: 'audit_logs.view' },
+          { title: 'Error Logs', url: '/dashboard/errors', icon: 'bug', permission: 'error_logs.view' }
         ]
       }
     ]

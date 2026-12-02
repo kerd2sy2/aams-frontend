@@ -1,25 +1,20 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { motion } from 'motion/react';
-import {
-  Activity,
-  ArrowUpLeft,
-  CheckCircle2,
-  Fuel,
-  Gauge,
-  Package,
-  Route,
-  Users
-} from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'motion/react';
+import { Fuel, Gauge, Package, Route, Users } from 'lucide-react';
 import PageContainer from '@/components/layout/page-container';
-import { dashboardApi } from '@/lib/aams/services';
+import { dashboardApi, reportApi } from '@/lib/aams/services';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { useLocale } from '@/components/layout/locale-provider';
 import { getTodayRiyadh } from '@/lib/aams/riyadh-time';
-import type { DashboardResponse } from '@/types/aams';
+import type { DashboardResponse, WorkSessionDetail } from '@/types/aams';
 import { TopEmployeesCard } from '@/components/aams/top-employees-card';
+import {
+  DailyPerformanceChartSkeleton,
+  DashboardSkeleton
+} from '@/components/aams/dashboard-skeleton';
 import {
   CORBEL_STYLE,
   CorbelCount,
@@ -29,10 +24,11 @@ import {
 } from '@/components/ui/corbel-sales-dashboard';
 
 export function DashboardView() {
-  const router = useRouter();
   const { locale, dir } = useLocale();
-  const isAr = locale === 'ar';
-  const [chartRange, setChartRange] = useState<'7d' | '14d' | 'month'>('14d');
+  const isAr = locale !== 'en';
+  const [chartRange, setChartRange] = useState<'week' | 'twoWeeks' | 'month' | 'prevMonth'>('month');
+  const [focusedSeries, setFocusedSeries] = useState<'all' | 'orders' | 'distance' | 'fuel'>('all');
+  const [statHoverIdx, setStatHoverIdx] = useState<number | null>(null);
 
   const { data: stats, isLoading } = useOfflineQuery<DashboardResponse>({
     queryKey: ['dashboard-stats'],
@@ -42,38 +38,232 @@ export function DashboardView() {
     cacheKey: 'dashboard_stats'
   });
 
+  // Compute previous month boundaries once
+  const prevMonthMeta = useMemo(() => {
+    const todayStr = getTodayRiyadh();
+    const [yStr, mStr] = todayStr.split('-');
+    const prevDate = new Date(Number(yStr), Number(mStr) - 2, 1);
+    const pYear = prevDate.getFullYear();
+    const pMonth = prevDate.getMonth() + 1;
+    const pMonthStr = String(pMonth).padStart(2, '0');
+    const pDays = new Date(pYear, pMonth, 0).getDate();
+    return {
+      yearStr: String(pYear),
+      monthStr: pMonthStr,
+      daysInMonth: pDays,
+      startDate: `${pYear}-${pMonthStr}-01`,
+      endDate: `${pYear}-${pMonthStr}-${String(pDays).padStart(2, '0')}`
+    };
+  }, []);
+
+  // Only fetch previous month's sessions when the user selects "الشهر الماضي"
+  const { data: prevMonthRes, isLoading: isLoadingPrevMonth } = useQuery({
+    queryKey: ['dashboard-prev-month-chart', prevMonthMeta.startDate, prevMonthMeta.endDate],
+    queryFn: () =>
+      reportApi.getReports({
+        start_date: prevMonthMeta.startDate,
+        end_date: prevMonthMeta.endDate,
+        limit: 10000
+      }),
+    enabled: chartRange === 'prevMonth',
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false
+  });
+
   const totalEmployees = Number(stats?.total_employees ?? 0);
   const todayEmployees = Number(stats?.today_employees ?? 0);
   const workingEmployees = Number(stats?.working_employees ?? 0);
   const finishedEmployees = Number(stats?.finished_employees ?? 0);
-  const todayOrders = Number(stats?.today_orders ?? 0);
-  const todayDistance = Number(stats?.today_distance ?? 0);
-  const todayFuelCost = Number(stats?.today_fuel_cost ?? 0);
 
-  const ordersChartData = useMemo(() => {
+  // Current calendar month days (1..28/29/30/31) with Orders + Distance + Fuel combined per day
+  const { chartData, weekRangeLabel } = useMemo(() => {
     const todayStr = getTodayRiyadh();
-    const raw = (stats?.orders_chart ?? []).filter((item) => {
-      const d = String(item.date || '');
-      if (!d) return false;
-      return d <= todayStr || Number(item.value || 0) > 0;
+    const [yearStr, monthStr, dayStr] = todayStr.split('-');
+    const year = Number(yearStr);
+    const month = Number(monthStr);
+    const dayNum = Number(dayStr);
+    const daysInMonth = new Date(year, month, 0).getDate();
+
+    const ordersByDate = new Map<string, number>();
+    const distanceByDate = new Map<string, number>();
+    const fuelByDate = new Map<string, number>();
+
+    (stats?.orders_chart ?? []).forEach((item) => {
+      if (item.date) ordersByDate.set(String(item.date), Math.round(Number(item.value || 0)));
     });
-    const sliced =
-      chartRange === '7d' ? raw.slice(-7) : chartRange === '14d' ? raw.slice(-14) : raw;
-    return sliced.map((item) => {
-      const d = String(item.date || '');
-      const dayOnly = d.split('-')[2] ? String(Number(d.split('-')[2])) : d;
+    (stats?.distance_chart ?? []).forEach((item) => {
+      if (item.date) distanceByDate.set(String(item.date), Math.round(Number(item.value || 0)));
+    });
+    (stats?.fuel_cost_chart ?? []).forEach((item) => {
+      if (item.date) fuelByDate.set(String(item.date), Math.round(Number(item.value || 0)));
+    });
+
+    const fullMonth = Array.from({ length: daysInMonth }, (_, idx) => {
+      const day = idx + 1;
+      const dateStr = `${yearStr}-${monthStr}-${String(day).padStart(2, '0')}`;
       return {
-        label: dayOnly,
-        fullLabel: d.replace(/^\d{4}-/, ''),
-        value: Number(item.value || 0)
+        label: String(day),
+        fullLabel: `${monthStr}-${String(day).padStart(2, '0')}`,
+        value: ordersByDate.get(dateStr) ?? 0,
+        distance: distanceByDate.get(dateStr) ?? 0,
+        fuel: fuelByDate.get(dateStr) ?? 0
       };
     });
-  }, [stats?.orders_chart, chartRange]);
 
-  const totalChartOrders = useMemo(
-    () => ordersChartData.reduce((acc, cur) => acc + cur.value, 0),
-    [ordersChartData]
-  );
+    const weekIndex = Math.floor((dayNum - 1) / 7);
+    const weekStart = weekIndex * 7 + 1;
+    const weekEnd = Math.min(weekStart + 6, daysInMonth);
+    const twoWeekStart = dayNum <= 14 ? 1 : 15;
+    const twoWeekEnd = dayNum <= 14 ? Math.min(14, daysInMonth) : daysInMonth;
+
+    if (chartRange === 'prevMonth') {
+      const pOrders = new Map<string, number>();
+      const pDist = new Map<string, number>();
+      const pFuel = new Map<string, number>();
+      const sessions: WorkSessionDetail[] = Array.isArray(prevMonthRes?.data)
+        ? prevMonthRes.data
+        : [];
+      sessions.forEach((s) => {
+        if (!s.is_reviewed || !s.start_time) return;
+        const dKey = String(s.start_time).slice(0, 10);
+        pOrders.set(dKey, (pOrders.get(dKey) ?? 0) + Number(s.orders_count || 0));
+        pDist.set(dKey, (pDist.get(dKey) ?? 0) + Number(s.distance || 0));
+        pFuel.set(dKey, (pFuel.get(dKey) ?? 0) + Number(s.fuel_cost || 0));
+      });
+
+      const prevFullMonth = Array.from({ length: prevMonthMeta.daysInMonth }, (_, idx) => {
+        const day = idx + 1;
+        const dateStr = `${prevMonthMeta.yearStr}-${prevMonthMeta.monthStr}-${String(day).padStart(2, '0')}`;
+        return {
+          label: String(day),
+          fullLabel: `${prevMonthMeta.monthStr}-${String(day).padStart(2, '0')}`,
+          value: Math.round(pOrders.get(dateStr) ?? 0),
+          distance: Math.round(pDist.get(dateStr) ?? 0),
+          fuel: Math.round(pFuel.get(dateStr) ?? 0)
+        };
+      });
+
+      return {
+        chartData: prevFullMonth,
+        weekRangeLabel: `${weekStart}–${weekEnd}`
+      };
+    }
+
+    const sliced =
+      chartRange === 'week'
+        ? fullMonth.slice(weekStart - 1, weekEnd)
+        : chartRange === 'twoWeeks'
+          ? fullMonth.slice(twoWeekStart - 1, twoWeekEnd)
+          : fullMonth;
+
+    return {
+      chartData: sliced,
+      weekRangeLabel: `${weekStart}–${weekEnd}`
+    };
+  }, [
+    stats?.orders_chart,
+    stats?.distance_chart,
+    stats?.fuel_cost_chart,
+    chartRange,
+    prevMonthRes,
+    prevMonthMeta
+  ]);
+
+  const chartStats = useMemo(() => {
+    const getVal = (d: (typeof chartData)[number]) =>
+      focusedSeries === 'distance'
+        ? d.distance
+        : focusedSeries === 'fuel'
+          ? d.fuel
+          : d.value;
+
+    const unit =
+      focusedSeries === 'distance'
+        ? isAr
+          ? 'كم'
+          : 'km'
+        : focusedSeries === 'fuel'
+          ? isAr
+            ? 'ر.س'
+            : 'SAR'
+          : isAr
+            ? 'طلب'
+            : 'ord';
+
+    const activeEntries = chartData
+      .map((d, idx) => ({ val: getVal(d), idx }))
+      .filter((d) => d.val > 0);
+
+    if (activeEntries.length === 0) {
+      return {
+        unit,
+        maxVal: 0,
+        maxIdx: null as number | null,
+        avgVal: 0,
+        avgIdx: null as number | null,
+        minVal: 0,
+        minIdx: null as number | null
+      };
+    }
+    let maxEntry = activeEntries[0];
+    let minEntry = activeEntries[0];
+    let sum = 0;
+    for (const d of activeEntries) {
+      sum += d.val;
+      if (d.val > maxEntry.val) maxEntry = d;
+      if (d.val < minEntry.val) minEntry = d;
+    }
+    const avgVal = Math.round(sum / activeEntries.length);
+    let avgEntry = activeEntries[0];
+    let bestDiff = Math.abs(activeEntries[0].val - avgVal);
+    for (const d of activeEntries) {
+      const diff = Math.abs(d.val - avgVal);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        avgEntry = d;
+      }
+    }
+    return {
+      unit,
+      maxVal: maxEntry.val,
+      maxIdx: maxEntry.idx,
+      avgVal,
+      avgIdx: avgEntry.idx,
+      minVal: minEntry.val,
+      minIdx: minEntry.idx
+    };
+  }, [chartData, focusedSeries, isAr]);
+
+  const seriesVisual = useMemo(() => {
+    if (focusedSeries === 'distance') {
+      return {
+        Icon: Route,
+        iconBg: 'bg-[#f3e8ff] text-[#7c3aed] dark:bg-purple-500/25 dark:text-purple-300',
+        lineColor: '#7c3aed'
+      };
+    }
+    if (focusedSeries === 'fuel') {
+      return {
+        Icon: Fuel,
+        iconBg: 'bg-[#fef3c7] text-[#d97706] dark:bg-amber-500/25 dark:text-amber-300',
+        lineColor: '#d97706'
+      };
+    }
+    if (focusedSeries === 'orders') {
+      return {
+        Icon: Package,
+        iconBg: 'bg-[#ffe2ce] text-[#e15200] dark:bg-[#e15200]/25 dark:text-[#ff8d4c]',
+        lineColor: '#e15200'
+      };
+    }
+    return {
+      Icon: Package,
+      iconBg: 'bg-[#dcfce7] text-[#212121] dark:bg-emerald-500/20 dark:text-[#f5f5f5]',
+      lineColor: '#e15200'
+    };
+  }, [focusedSeries]);
+
+  const SeriesIcon = seriesVisual.Icon;
 
   const fleetAttendanceScore = useMemo(() => {
     if (totalEmployees > 0) {
@@ -84,138 +274,94 @@ export function DashboardView() {
 
   const absentOrNotStarted = Math.max(0, totalEmployees - todayEmployees);
 
-  // 6 Clean Mobile-App Style KPI Cards: #212121 icons on soft tinted icon boxes, pure #FFFFFF/#141416 cards
-  const kpiCards = [
-    {
-      key: 'working',
-      label: isAr ? 'يعمل الآن في الميدان' : 'Working Now',
-      value: workingEmployees,
-      unit: isAr ? 'مندوب' : '',
-      sub: isAr ? 'وردية نشطة حالياً' : 'Active shifts live',
-      icon: Activity,
-      iconBg: 'bg-[#dcfce7] dark:bg-emerald-500/20',
-      live: true,
-      route: '/dashboard/employees/working'
-    },
-    {
-      key: 'today',
-      label: isAr ? 'مناديب اليوم' : "Today's Delegates",
-      value: todayEmployees,
-      unit: isAr ? 'مندوب' : '',
-      sub:
-        totalEmployees > 0
-          ? isAr
-            ? `من أصل ${totalEmployees} مسجل`
-            : `of ${totalEmployees} total`
-          : isAr
-            ? 'إجمالي الحضور اليوم'
-            : 'Total today',
-      icon: Users,
-      iconBg: 'bg-[#ffe2ce] dark:bg-[#e15200]/25',
-      route: '/dashboard/employees/today'
-    },
-    {
-      key: 'finished',
-      label: isAr ? 'أنهى الوردية' : 'Finished Shift',
-      value: finishedEmployees,
-      unit: isAr ? 'مندوب' : '',
-      sub: isAr ? 'أتموا عمل اليوم' : 'Completed today',
-      icon: CheckCircle2,
-      iconBg: 'bg-[#e0f2fe] dark:bg-sky-500/20',
-      route: '/dashboard/employees/finished'
-    },
-    {
-      key: 'orders',
-      label: isAr ? 'طلبات اليوم' : "Today's Orders",
-      value: todayOrders,
-      unit: isAr ? 'طلب' : '',
-      sub: isAr ? 'إجمالي الطلبات المسجلة' : 'Recorded orders today',
-      icon: Package,
-      iconBg: 'bg-[#fef3c7] dark:bg-amber-500/20',
-      route: '/dashboard/employee-orders'
-    },
-    {
-      key: 'distance',
-      label: isAr ? 'المسافة المقطوعة' : 'Distance Traveled',
-      value: todayDistance,
-      unit: isAr ? 'كم' : 'km',
-      format: (n: number) => (n % 1 === 0 ? Math.round(n).toLocaleString('en-US') : n.toFixed(1)),
-      sub: isAr ? 'مجموع كيلومترات الأسطول' : 'Fleet total distance',
-      icon: Route,
-      iconBg: 'bg-[#f3e8ff] dark:bg-purple-500/20',
-      route: '/dashboard/reports'
-    },
-    {
-      key: 'fuel',
-      label: isAr ? 'تكلفة البنزين' : 'Fuel Cost',
-      value: Math.round(todayFuelCost),
-      unit: isAr ? 'ر.س' : 'SAR',
-      sub: isAr ? 'مصروفات الوقود اليوم' : "Today's fuel spend",
-      icon: Fuel,
-      iconBg: 'bg-[#ffedd5] dark:bg-orange-500/20',
-      route: '/dashboard/fuel-logs'
-    }
-  ];
+  if (isLoading && !stats) {
+    return (
+      <PageContainer>
+        <DashboardSkeleton />
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer>
       <style>{CORBEL_STYLE}</style>
-      <div className='flex flex-1 flex-col gap-5 pb-8' dir={dir}>
-        {/* 1. Clean 6 KPI Cards Grid (Exact Mobile App #212121 Icons + Colored Icon Boxes) */}
-        <section
-          aria-label={isAr ? 'ملخص اليوم' : 'Daily summary'}
-          className='grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3'
-        >
-          {kpiCards.map((card, i) => {
-            const Icon = card.icon;
-            return (
-              <motion.button
-                key={card.key}
-                type='button'
-                onClick={() => router.push(card.route)}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, delay: i * 0.04 }}
-                className='group flex items-center justify-between gap-4 rounded-[20px] border border-border bg-card p-4 text-start shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] transition-all hover:-translate-y-0.5 hover:border-[#212121]/25 hover:shadow-[0_12px_26px_-14px_rgba(33,33,33,0.16)] dark:shadow-none dark:hover:border-white/20 cursor-pointer'
-              >
-                <div className='flex min-w-0 items-center gap-3.5'>
-                  <div
-                    className={`relative flex size-12 shrink-0 items-center justify-center rounded-2xl text-[#212121] dark:text-[#f5f5f5] ${card.iconBg}`}
-                  >
-                    <Icon className='size-5' strokeWidth={2.1} />
-                    {card.live && workingEmployees > 0 && (
-                      <span className='absolute -top-0.5 -end-0.5 flex size-3'>
-                        <span className='absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75' />
-                        <span className='relative inline-flex size-3 rounded-full bg-emerald-500 ring-2 ring-card' />
-                      </span>
-                    )}
-                  </div>
-
-                  <div className='min-w-0'>
-                    <p className='truncate text-xs font-bold text-muted-foreground'>{card.label}</p>
-                    <div className='mt-1 flex items-baseline gap-1.5'>
-                      <span className='text-2xl font-black tracking-tight text-foreground'>
-                        <CorbelCount value={card.value} format={card.format} duration={0.9} />
-                      </span>
-                      {card.unit ? (
-                        <span className='text-xs font-bold text-muted-foreground'>{card.unit}</span>
-                      ) : null}
-                    </div>
-                    <p className='mt-0.5 truncate text-[11px] font-semibold text-muted-foreground/80'>
-                      {card.sub}
-                    </p>
-                  </div>
+      <div className='flex flex-1 flex-col gap-6 pb-0' dir={dir}>
+        {/* Page 1: Fills 100% of viewport below the 72px header so Page 2 never peeks at the bottom */}
+        <div className='flex flex-col gap-4 md:min-h-[calc(100svh-5.5rem)] md:pb-4'>
+          {/* Top Pair: Fleet Attendance Gauge + Fleet Status Donut */}
+          <div
+            className='cb grid flex-1 grid-cols-1 gap-4 md:grid-cols-2'
+            style={
+              {
+                '--cb-text': 'var(--foreground)',
+                '--cb-muted': 'var(--muted-foreground)',
+                '--cb-faint': 'var(--muted-foreground)',
+                '--cb-surface': 'var(--card)',
+                '--cb-well': 'var(--muted)',
+                '--cb-primary': 'var(--foreground)',
+                '--cb-primary-2': '#ff8d4c',
+                '--cb-c1': '#10b981',
+                '--cb-c2': 'var(--foreground)',
+                '--cb-c3': '#e15200'
+              } as React.CSSProperties
+            }
+          >
+            {/* Attendance Gauge Card */}
+            <section className='flex h-full flex-col justify-between rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
+              <div className='mb-3 flex items-center gap-2.5'>
+                <div className='flex size-9 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
+                  <Gauge className='size-4' strokeWidth={2.2} />
                 </div>
+                <h2 className='text-[15px] font-extrabold text-foreground'>
+                  {isAr ? 'نسبة حضور الأسطول اليوم' : 'Fleet Attendance Today'}
+                </h2>
+              </div>
 
-                <ArrowUpLeft className='size-4 shrink-0 text-muted-foreground/50 transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground' />
-              </motion.button>
-            );
-          })}
-        </section>
+              <div className='flex flex-1 items-center justify-center py-2'>
+                <CorbelGauge
+                  score={fleetAttendanceScore}
+                  subtitle={
+                    isAr
+                      ? `حضر ${todayEmployees} من أصل ${totalEmployees || todayEmployees}`
+                      : `${todayEmployees} of ${totalEmployees || todayEmployees}`
+                  }
+                />
+              </div>
+            </section>
 
-        {/* 2. Fleet Attendance Gauge (4 cols) + Clean Orders Bar Chart (8 cols) */}
-        <div
-          className='cb grid grid-cols-1 gap-4 xl:grid-cols-12'
+            {/* Fleet Status Donut Card */}
+            <section className='flex h-full flex-col justify-between rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
+              <div className='mb-3 flex items-center gap-2.5'>
+                <div className='flex size-9 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
+                  <Users className='size-4' strokeWidth={2.2} />
+                </div>
+                <h2 className='text-[15px] font-extrabold text-foreground'>
+                  {isAr ? 'توزيع الأسطول اليوم' : 'Fleet Status Today'}
+                </h2>
+              </div>
+              <div className='flex flex-1 items-center justify-center py-2'>
+                <div className='w-full'>
+                  <CorbelDonut
+                    total={totalEmployees || todayEmployees}
+                    totalLabel={isAr ? 'إجمالي المناديب' : 'Total delegates'}
+                    parts={[
+                      { label: isAr ? 'يعمل الآن' : 'Working Now', value: workingEmployees },
+                      { label: isAr ? 'أنهى الوردية' : 'Finished Shift', value: finishedEmployees },
+                      { label: isAr ? 'لم يبدأ اليوم' : 'Not Started', value: absentOrNotStarted }
+                    ]}
+                  />
+                </div>
+              </div>
+            </section>
+          </div>
+
+          {/* Top 5 Performers Card Completing Screen 1 */}
+          <TopEmployeesCard />
+        </div>
+
+        {/* Page 2: Exact viewport fit below 72px sticky header (zero overlap on any laptop/desktop/tablet height) */}
+        <section
+          className='cb flex scroll-mt-[84px] flex-col justify-between rounded-[22px] border border-border bg-card p-4 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none sm:p-5 md:h-[calc(100svh-108px)]'
           style={
             {
               '--cb-text': 'var(--foreground)',
@@ -227,163 +373,153 @@ export function DashboardView() {
               '--cb-line-2': 'var(--border)',
               '--cb-primary': '#212121',
               '--cb-primary-2': '#ff8d4c',
-              '--cb-primary-ink': '#e15200',
-              '--cb-c1': '#e15200',
-              '--cb-c2': '#ff8d4c',
-              '--cb-c3': '#10b981',
-              '--cb-c4': '#e15200',
+              '--cb-primary-ink': seriesVisual.lineColor,
+              '--cb-c4': seriesVisual.lineColor,
               '--cb-pill': '#212121',
               '--cb-on-pill': '#ffffff',
-              '--cb-hatch': 'rgba(33,33,33,0.14)',
-              '--cb-hatch-bg': 'rgba(33,33,33,0.04)',
               '--cb-sea': '#212121',
               '--cb-sea-soft': '#ffe2ce'
             } as React.CSSProperties
           }
         >
-          {/* Attendance Gauge Card */}
-          <section className='flex flex-col justify-between rounded-[20px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none xl:col-span-4'>
-            <div className='mb-3 flex items-center gap-2.5'>
-              <div className='flex size-9 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
-                <Gauge className='size-4' strokeWidth={2.2} />
-              </div>
-              <div>
-                <h2 className='text-[15px] font-extrabold text-foreground'>
-                  {isAr ? 'نسبة حضور الأسطول اليوم' : 'Fleet Attendance Today'}
-                </h2>
-                <p className='text-[11px] font-semibold text-muted-foreground'>
-                  {isAr
-                    ? `من إجمالي ${totalEmployees || todayEmployees} مندوب مسجل`
-                    : `Out of ${totalEmployees || todayEmployees} delegates`}
-                </p>
-              </div>
-            </div>
-
-            <CorbelGauge
-              score={fleetAttendanceScore}
-              subtitle={
-                isAr
-                  ? `حضر ${todayEmployees} من أصل ${totalEmployees || todayEmployees}`
-                  : `${todayEmployees} of ${totalEmployees || todayEmployees}`
-              }
-            />
-
-            <div className='mt-4 flex items-center justify-between border-t border-border/80 pt-3.5 text-xs'>
-              <span className='font-semibold text-muted-foreground'>
-                {isAr
-                  ? `لم يبدأ اليوم: ${absentOrNotStarted} مندوب`
-                  : `Not started: ${absentOrNotStarted}`}
-              </span>
-              <button
-                type='button'
-                onClick={() => router.push('/dashboard/daily-report')}
-                className='inline-flex items-center gap-1 rounded-full bg-gradient-to-l from-[#ff8d4c] to-[#e15200] px-3 py-1.5 text-[11.5px] font-bold text-white shadow-xs transition-opacity hover:opacity-90 cursor-pointer'
-              >
-                <span>{isAr ? 'التقرير اليومي' : 'Daily Report'}</span>
-                <ArrowUpLeft className='size-3.5' />
-              </button>
-            </div>
-          </section>
-
-          {/* Clean Orders Chart Card */}
-          <section className='rounded-[20px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none xl:col-span-8'>
-            <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
+          <div className='mb-3 flex flex-wrap items-center justify-between gap-3'>
+            <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5'>
               <div className='flex items-center gap-2.5'>
-                <div className='flex size-9 items-center justify-center rounded-xl bg-[#dcfce7] text-[#212121] dark:bg-emerald-500/20 dark:text-[#f5f5f5]'>
-                  <Package className='size-4' strokeWidth={2.2} />
+                <div
+                  className={`flex size-9 items-center justify-center overflow-hidden rounded-xl transition-colors duration-200 ${seriesVisual.iconBg}`}
+                >
+                  <AnimatePresence mode='wait' initial={false}>
+                    <motion.span
+                      key={focusedSeries}
+                      initial={{ scale: 0.72, opacity: 0, rotate: -12 }}
+                      animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                      exit={{ scale: 0.72, opacity: 0, rotate: 12 }}
+                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                      className='flex items-center justify-center'
+                    >
+                      <SeriesIcon className='size-4' strokeWidth={2.2} />
+                    </motion.span>
+                  </AnimatePresence>
                 </div>
-                <div>
-                  <h2 className='text-[15px] font-extrabold text-foreground'>
-                    {isAr ? 'منحنى الطلبات اليومية' : 'Orders Trend'}
-                  </h2>
-                  <p className='text-xs font-semibold text-muted-foreground'>
-                    {isLoading
-                      ? isAr
-                        ? 'جاري التحديث...'
-                        : 'Loading...'
-                      : isAr
-                        ? `إجمالي الفترة: ${totalChartOrders.toLocaleString('en-US')} طلب`
-                        : `Period total: ${totalChartOrders.toLocaleString('en-US')}`}
-                  </p>
-                </div>
+                <h2 className='text-[15px] font-extrabold text-foreground'>
+                  {isAr ? 'مؤشر الأداء اليومي' : 'Daily Performance'}
+                </h2>
               </div>
 
-              <div className='inline-flex items-center gap-0.5 rounded-full bg-muted p-1'>
-                {(
-                  [
-                    { id: '7d', label: isAr ? '7 أيام' : '7D' },
-                    { id: '14d', label: isAr ? '14 يوماً' : '14D' },
-                    { id: 'month', label: isAr ? 'الشهر' : 'Month' }
-                  ] as const
-                ).map((opt) => (
+              {/* Interactive Inline High / Avg / Low Line — Hover/Tap highlights that day on the chart */}
+              <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted-foreground'>
+                <button
+                  type='button'
+                  onMouseEnter={() => setStatHoverIdx(chartStats.maxIdx)}
+                  onMouseLeave={() => setStatHoverIdx(null)}
+                  onClick={() =>
+                    setStatHoverIdx((prev) =>
+                      prev === chartStats.maxIdx ? null : chartStats.maxIdx
+                    )
+                  }
+                  className='cursor-pointer rounded-md px-1 py-0.5 transition-colors hover:bg-muted/70'
+                >
+                  {isAr ? 'الأعلى' : 'High'}{' '}
+                  <strong className='font-mono font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400'>
+                    <CorbelCount value={chartStats.maxVal} duration={0.45} />
+                  </strong>{' '}
+                  <span className='text-[10.5px] opacity-75'>{chartStats.unit}</span>
+                </button>
+                <span className='text-border'>|</span>
+                <button
+                  type='button'
+                  onMouseEnter={() => setStatHoverIdx(chartStats.avgIdx)}
+                  onMouseLeave={() => setStatHoverIdx(null)}
+                  onClick={() =>
+                    setStatHoverIdx((prev) =>
+                      prev === chartStats.avgIdx ? null : chartStats.avgIdx
+                    )
+                  }
+                  className='cursor-pointer rounded-md px-1 py-0.5 transition-colors hover:bg-muted/70'
+                >
+                  {isAr ? 'المتوسط' : 'Avg'}{' '}
+                  <strong className='font-mono font-extrabold tabular-nums text-[#e15200] dark:text-[#ff8d4c]'>
+                    <CorbelCount value={chartStats.avgVal} duration={0.45} />
+                  </strong>{' '}
+                  <span className='text-[10.5px] opacity-75'>{chartStats.unit}</span>
+                </button>
+                <span className='text-border'>|</span>
+                <button
+                  type='button'
+                  onMouseEnter={() => setStatHoverIdx(chartStats.minIdx)}
+                  onMouseLeave={() => setStatHoverIdx(null)}
+                  onClick={() =>
+                    setStatHoverIdx((prev) =>
+                      prev === chartStats.minIdx ? null : chartStats.minIdx
+                    )
+                  }
+                  className='cursor-pointer rounded-md px-1 py-0.5 transition-colors hover:bg-muted/70'
+                >
+                  {isAr ? 'الأدنى' : 'Low'}{' '}
+                  <strong className='font-mono font-extrabold tabular-nums text-foreground'>
+                    <CorbelCount value={chartStats.minVal} duration={0.45} />
+                  </strong>{' '}
+                  <span className='text-[10.5px] opacity-75'>{chartStats.unit}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className='inline-flex flex-wrap items-center gap-0.5 rounded-full bg-muted p-1'>
+              {(
+                [
+                  {
+                    id: 'week',
+                    label: isAr ? `الأسبوع (${weekRangeLabel})` : `Week (${weekRangeLabel})`
+                  },
+                  { id: 'twoWeeks', label: isAr ? '14 يوماً' : '14D' },
+                  { id: 'month', label: isAr ? 'الشهر الحالي' : 'This Month' },
+                  { id: 'prevMonth', label: isAr ? 'الشهر الماضي' : 'Last Month' }
+                ] as const
+              ).map((opt) => {
+                const active = chartRange === opt.id;
+                return (
                   <button
                     key={opt.id}
                     type='button'
                     onClick={() => setChartRange(opt.id)}
-                    className={`rounded-full px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                      chartRange === opt.id
-                        ? 'bg-[#212121] text-white dark:bg-[#f5f5f5] dark:text-[#141416]'
+                    className={`relative min-h-8 cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition-colors active:scale-95 ${
+                      active
+                        ? 'text-white dark:text-[#141416]'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    {opt.label}
+                    {active && (
+                      <motion.span
+                        layoutId='daily-perf-range-pill'
+                        transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                        className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
+                      />
+                    )}
+                    <span className='relative z-10'>{opt.label}</span>
                   </button>
-                ))}
-              </div>
+                );
+              })}
             </div>
-
-            <CorbelLensBarChart
-              data={ordersChartData}
-              unitLabel={isAr ? 'طلب' : 'orders'}
-              avgLabel={isAr ? 'المتوسط' : 'Avg'}
-            />
-          </section>
-        </div>
-
-        {/* 3. Fleet Status Donut (5 cols) + Top 5 Delegates (7 cols) */}
-        <div
-          className='cb grid grid-cols-1 gap-4 xl:grid-cols-12'
-          style={
-            {
-              '--cb-text': 'var(--foreground)',
-              '--cb-muted': 'var(--muted-foreground)',
-              '--cb-faint': 'var(--muted-foreground)',
-              '--cb-well': 'var(--muted)',
-              '--cb-c1': '#10b981',
-              '--cb-c2': '#212121',
-              '--cb-c3': '#e15200'
-            } as React.CSSProperties
-          }
-        >
-          <section className='rounded-[20px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none xl:col-span-5'>
-            <div className='mb-4 flex items-center gap-2.5'>
-              <div className='flex size-9 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
-                <Users className='size-4' strokeWidth={2.2} />
-              </div>
-              <div>
-                <h2 className='text-[15px] font-extrabold text-foreground'>
-                  {isAr ? 'توزيع الأسطول اليوم' : 'Fleet Status Today'}
-                </h2>
-                <p className='text-[11px] font-semibold text-muted-foreground'>
-                  {isAr ? 'الحالة التشغيلية لكل مناديب الفرع' : 'Operational status breakdown'}
-                </p>
-              </div>
-            </div>
-            <CorbelDonut
-              total={totalEmployees || todayEmployees}
-              totalLabel={isAr ? 'إجمالي المناديب المسجلين' : 'Total registered delegates'}
-              parts={[
-                { label: isAr ? 'يعمل الآن في الميدان' : 'Working Now', value: workingEmployees },
-                { label: isAr ? 'أنهى الوردية' : 'Finished Shift', value: finishedEmployees },
-                { label: isAr ? 'لم يبدأ اليوم' : 'Not Started', value: absentOrNotStarted }
-              ]}
-            />
-          </section>
-
-          <div className='xl:col-span-7'>
-            <TopEmployeesCard />
           </div>
-        </div>
+
+          {isLoading || (chartRange === 'prevMonth' && isLoadingPrevMonth) ? (
+            <DailyPerformanceChartSkeleton />
+          ) : (
+            <CorbelLensBarChart
+              data={chartData}
+              unitLabel={isAr ? 'طلب' : 'orders'}
+              distanceUnit={isAr ? 'كم' : 'km'}
+              fuelUnit={isAr ? 'ر.س' : 'SAR'}
+              avgLabel={isAr ? 'المتوسط' : 'Avg'}
+              externalActiveIndex={statHoverIdx}
+              focusedSeries={focusedSeries}
+              onFocusedSeriesChange={(s) => {
+                setFocusedSeries(s);
+                setStatHoverIdx(null);
+              }}
+            />
+          )}
+        </section>
       </div>
     </PageContainer>
   );

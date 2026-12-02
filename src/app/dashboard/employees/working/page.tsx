@@ -23,6 +23,7 @@ import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/page-header';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { formatRiyadh } from '@/lib/aams/riyadh-time';
 import { ar } from 'date-fns/locale';
 import {
@@ -107,7 +108,7 @@ function EmployeeAvatar({
 export default function WorkingEmployeesPage() {
   const router = useRouter();
   const { t, locale, dir } = useLocale();
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery] = usePageSearch('ابحث في العاملين الآن بالاسم، الهوية، أو المفتاح...');
 
   // Fetch employees list
   const { data: employeesData, isLoading: employeesLoading } = useOfflineQuery({
@@ -279,18 +280,6 @@ export default function WorkingEmployeesPage() {
               </div>
             </CardContent>
           </Card>
-
-          <div className='flex items-center'>
-            <div className='relative w-full'>
-              <Search className='absolute right-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground' />
-              <Input
-                placeholder={t('بحث بالاسم، رقم الهوية، رقم الدراجة، المفتاح...')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className='h-12 pr-10 pl-4 bg-background border-border rounded-xl text-sm'
-              />
-            </div>
-          </div>
         </div>
 
         {/* Loading state */}

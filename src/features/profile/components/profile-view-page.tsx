@@ -1,28 +1,45 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
+import {
+  Building2,
+  Eye,
+  EyeOff,
+  Globe,
+  Lock,
+  LogOut,
+  Moon,
+  Phone,
+  Shield,
+  Sun
+} from 'lucide-react';
 import PageContainer from '@/components/layout/page-container';
-import { Heading } from '@/components/ui/heading';
-import { Separator } from '@/components/ui/separator';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Icons } from '@/components/icons';
 import { authApi } from '@/lib/aams/services';
-import { getAdminUser, setAdminUser } from '@/lib/aams/auth';
-import { Mail, Phone, Shield, Building2, Lock, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
+import { clearAuth, getAdminUser, setAdminUser } from '@/lib/aams/auth';
+import { useLocale } from '@/components/layout/locale-provider';
+import { startThemeTransition } from '@/lib/theme-transition';
 import { cn } from '@/lib/utils';
 
+function getFirstAndLastName(fullName?: string): string {
+  const parts = (fullName || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 2) return parts.join(' ');
+  return `${parts[0]} ${parts[parts.length - 1]}`;
+}
+
 export default function ProfileViewPage() {
-  const queryClient = useQueryClient();
+  const router = useRouter();
+  const { locale, setLocale, dir } = useLocale();
+  const { resolvedTheme, setTheme } = useTheme();
   const cachedAdmin = getAdminUser();
 
-  // Fetch real-time user info
   const { data: admin = cachedAdmin } = useQuery({
     queryKey: ['admin-me'],
     queryFn: async () => {
@@ -33,274 +50,251 @@ export default function ProfileViewPage() {
     initialData: cachedAdmin || undefined
   });
 
-  const [unlinkDialogOpen, setUnlinkDialogOpen] = useState(false);
-
-  // Change Password state
-  const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showOldPass, setShowOldPass] = useState(false);
-  const [showNewPass, setShowNewPass] = useState(false);
+  const [showPass, setShowPass] = useState(false);
 
-  // Change Password mutation
   const changePasswordMutation = useMutation({
-    mutationFn: (data: { old_password: string; new_password: string }) =>
-      authApi.changePassword(data),
+    mutationFn: (data: { new_password: string }) => authApi.changePassword(data),
     onSuccess: (res) => {
-      toast.success(res.message || 'تم تغيير كلمة المرور بنجاح');
-      setOldPassword('');
+      toast.success(res.message || 'تم تحديث كلمة المرور بنجاح');
       setNewPassword('');
       setConfirmPassword('');
     },
     onError: (err: unknown) => {
       const msg =
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        'فشل في تغيير كلمة المرور';
+        'تعذر تحديث كلمة المرور';
       toast.error(msg);
     }
   });
 
   const handleChangePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!oldPassword) {
-      toast.error('يرجى إدخال كلمة المرور الحالية');
-      return;
-    }
-    if (newPassword.length < 6) {
-      toast.error('يجب أن تكون كلمة المرور الجديدة 6 أحرف على الأقل');
+    if (newPassword.length < 8) {
+      toast.error('كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل');
       return;
     }
     if (newPassword !== confirmPassword) {
       toast.error('كلمة المرور الجديدة وتأكيدها غير متطابقين');
       return;
     }
-
-    changePasswordMutation.mutate({
-      old_password: oldPassword,
-      new_password: newPassword
-    });
+    changePasswordMutation.mutate({ new_password: newPassword });
   };
 
-  const isGoogleLinked = !!(admin?.google_email || admin?.is_google_linked);
-  const initials = (admin?.name || 'U').charAt(0).toUpperCase();
+  const handleLogout = () => {
+    clearAuth();
+    router.replace('/login');
+  };
+
+  const displayName = admin?.name?.trim() || 'المستخدم';
+  const userAvatar =
+    admin?.avatar || admin?.google_avatar || admin?.employee?.personal_image || '';
+  const roleLabel =
+    admin?.role_obj?.display_name ||
+    (admin?.role === 'ADMIN' || admin?.role === 'SUPER_ADMIN' ? 'مدير عام' : 'مشرف');
+  const branchLabel = admin?.branch?.name || 'الإدارة العامة';
 
   return (
     <PageContainer>
-      <div className='flex flex-1 flex-col space-y-6 max-w-5xl mx-auto w-full' dir='rtl'>
-        <Heading
-          title='الملف الشخصي وإعدادات الأمان'
-          description='عرض وتعديل معلومات حسابك، ربط الدخول بواسطة Google، وتغيير كلمة المرور'
-        />
+      <div className='flex w-full flex-1 flex-col gap-5 pb-8' dir={dir}>
+        {/* 1. Full-Width Identity Banner Card */}
+        <section className='flex flex-col justify-between gap-5 rounded-[22px] border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6'>
+          <div className='flex items-center gap-4 sm:gap-5'>
+            <div className='flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-[20px] bg-[#212121] text-2xl font-black text-white dark:bg-[#f5f5f5] dark:text-[#141416] sm:size-20'>
+              {userAvatar ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={userAvatar} alt={displayName} className='size-full object-cover' />
+              ) : (
+                displayName.charAt(0).toUpperCase()
+              )}
+            </div>
 
-        <Separator />
+            <div className='min-w-0 space-y-2'>
+              <div className='flex flex-wrap items-center gap-2.5'>
+                <h1 className='truncate text-xl font-black text-foreground sm:text-2xl'>
+                  {displayName}
+                </h1>
+                <span className='inline-flex items-center gap-1.5 rounded-full bg-[#ffe2ce] px-3 py-1 text-xs font-bold text-[#212121] dark:bg-[#e15200]/20 dark:text-[#ff8d4c]'>
+                  <Shield className='size-3.5' />
+                  {roleLabel}
+                </span>
+              </div>
 
-        <div className='grid grid-cols-1 lg:grid-cols-3 gap-6'>
-          {/* Left Column: User Profile Card */}
-          <div className='lg:col-span-1 space-y-6'>
-            <Card className='border shadow-xs overflow-hidden'>
-              <div className='h-24 bg-gradient-to-l from-primary/20 via-primary/10 to-transparent' />
-              <CardContent className='pt-0 -mt-12 text-center pb-6'>
-                <div className='flex justify-center mb-3'>
-                  <Avatar className='size-24 border-4 border-background shadow-md ring-2 ring-primary/20'>
-                    {(admin?.avatar || admin?.google_avatar) && (
-                      <AvatarImage src={admin.avatar || admin.google_avatar} alt={admin?.name} />
-                    )}
-                    <AvatarFallback className='text-2xl font-black bg-primary/10 text-primary'>
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
-                </div>
+              <div className='flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-semibold text-muted-foreground'>
+                <span className='inline-flex items-center gap-1.5'>
+                  <Building2 className='size-4 text-foreground/75' />
+                  {branchLabel}
+                </span>
+                {admin?.phone ? (
+                  <span className='inline-flex items-center gap-1.5 font-mono' dir='ltr'>
+                    <Phone className='size-4 text-foreground/75' />
+                    {admin.phone}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </section>
 
-                <h2 className='text-lg font-bold text-foreground'>{admin?.name || 'المستخدم'}</h2>
-                <p className='text-xs font-mono text-muted-foreground mt-0.5' dir='ltr'>
-                  @{admin?.username || 'user'}
-                </p>
+        {/* 2. Full-Width 2-Column Grid: Preferences + Password */}
+        <div className='grid grid-cols-1 gap-5 lg:grid-cols-2'>
+          {/* Preferences Card */}
+          <section className='flex flex-col justify-between gap-6 rounded-[22px] border border-border bg-card p-5 sm:p-6'>
+            <div className='space-y-3'>
+              <div className='flex items-center gap-2.5'>
+                <span className='flex size-9 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/25 dark:text-[#f5f5f5]'>
+                  <Globe className='size-4' />
+                </span>
+                <h2 className='text-base font-extrabold text-foreground'>اللغة</h2>
+              </div>
 
-                <div className='mt-3 flex flex-wrap items-center justify-center gap-1.5'>
-                  <Badge
-                    variant='outline'
-                    className={cn(
-                      'px-2.5 py-0.5 text-xs font-bold border',
-                      admin?.role === 'ADMIN' || admin?.role === 'SUPER_ADMIN'
-                        ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800'
-                        : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800'
-                    )}
-                  >
-                    {admin?.role === 'ADMIN' || admin?.role === 'SUPER_ADMIN'
-                      ? 'مدير عام للنظام'
-                      : 'مشرف وردية'}
-                  </Badge>
-
-                  {admin?.branch ? (
-                    <Badge variant='secondary' className='text-xs font-medium gap-1'>
-                      <Building2 className='size-3' />
-                      {admin.branch.name}
-                    </Badge>
-                  ) : (
-                    <Badge variant='secondary' className='text-xs font-medium'>
-                      الإدارة العامة
-                    </Badge>
+              <div className='grid grid-cols-2 gap-2.5'>
+                <button
+                  type='button'
+                  onClick={() => setLocale('ar')}
+                  className={cn(
+                    'flex h-12 cursor-pointer items-center justify-center rounded-2xl border text-sm font-bold transition-colors active:scale-[0.98]',
+                    locale === 'ar'
+                      ? 'border-[#212121] bg-[#212121] text-white dark:border-[#f5f5f5] dark:bg-[#f5f5f5] dark:text-[#141416]'
+                      : 'border-border bg-muted/40 text-foreground hover:bg-muted'
                   )}
-                </div>
+                >
+                  العربية
+                </button>
+                <button
+                  type='button'
+                  onClick={() => setLocale('en')}
+                  className={cn(
+                    'flex h-12 cursor-pointer items-center justify-center rounded-2xl border text-sm font-bold transition-colors active:scale-[0.98]',
+                    locale === 'en'
+                      ? 'border-[#212121] bg-[#212121] text-white dark:border-[#f5f5f5] dark:bg-[#f5f5f5] dark:text-[#141416]'
+                      : 'border-border bg-muted/40 text-foreground hover:bg-muted'
+                  )}
+                >
+                  English
+                </button>
+              </div>
+            </div>
 
-                <Separator className='my-4' />
+            <div className='space-y-3 border-t border-border/70 pt-5'>
+              <div className='flex items-center gap-2.5'>
+                <span className='flex size-9 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
+                  {resolvedTheme === 'dark' ? (
+                    <Moon className='size-4' />
+                  ) : (
+                    <Sun className='size-4' />
+                  )}
+                </span>
+                <h2 className='text-base font-extrabold text-foreground'>المظهر</h2>
+              </div>
 
-                <div className='space-y-3 text-right text-xs'>
-                  <div className='flex items-center justify-between text-muted-foreground'>
-                    <span className='flex items-center gap-1.5'>
-                      <Mail className='size-3.5' />
-                      البريد الإلكتروني:
-                    </span>
-                    <span className='font-mono text-foreground' dir='ltr'>
-                      {admin?.email || '—'}
-                    </span>
-                  </div>
+              <div className='grid grid-cols-2 gap-2.5'>
+                <button
+                  type='button'
+                  onClick={(e) => startThemeTransition(() => setTheme('light'), e)}
+                  className={cn(
+                    'flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border text-sm font-bold transition-colors active:scale-[0.98]',
+                    resolvedTheme !== 'dark'
+                      ? 'border-[#212121] bg-[#212121] text-white dark:border-[#f5f5f5] dark:bg-[#f5f5f5] dark:text-[#141416]'
+                      : 'border-border bg-muted/40 text-foreground hover:bg-muted'
+                  )}
+                >
+                  <Sun className='size-4' />
+                  <span>الوضع النهاري</span>
+                </button>
+                <button
+                  type='button'
+                  onClick={(e) => startThemeTransition(() => setTheme('dark'), e)}
+                  className={cn(
+                    'flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border text-sm font-bold transition-colors active:scale-[0.98]',
+                    resolvedTheme === 'dark'
+                      ? 'border-[#212121] bg-[#212121] text-white dark:border-[#f5f5f5] dark:bg-[#f5f5f5] dark:text-[#141416]'
+                      : 'border-border bg-muted/40 text-foreground hover:bg-muted'
+                  )}
+                >
+                  <Moon className='size-4' />
+                  <span>الوضع الليلي</span>
+                </button>
+              </div>
+            </div>
+          </section>
 
-                  <div className='flex items-center justify-between text-muted-foreground'>
-                    <span className='flex items-center gap-1.5'>
-                      <Phone className='size-3.5' />
-                      رقم الهاتف:
-                    </span>
-                    <span className='font-mono text-foreground' dir='ltr'>
-                      {admin?.phone || '—'}
-                    </span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Permissions list summary */}
-            <Card className='border shadow-xs'>
-              <CardHeader className='pb-3'>
-                <CardTitle className='text-sm font-bold flex items-center gap-2'>
-                  <Shield className='size-4 text-primary' />
-                  الصلاحيات المفعلة
-                </CardTitle>
-                <CardDescription className='text-xs'>مستوى الوصول المصرح به لحسابك</CardDescription>
-              </CardHeader>
-              <CardContent className='pt-0'>
-                {admin?.role === 'ADMIN' || admin?.role === 'SUPER_ADMIN' ? (
-                  <div className='p-3 rounded-lg bg-purple-500/10 border border-purple-200 dark:border-purple-900 text-purple-700 dark:text-purple-300 text-xs font-semibold flex items-center gap-2'>
-                    <Shield className='size-4 shrink-0' />
-                    <span>صلاحيات المدير العام الكاملة (وصول شامل لكافة أقسام النظام)</span>
-                  </div>
-                ) : (
-                  <div className='flex flex-wrap gap-1.5'>
-                    {(Array.isArray(admin?.permissions)
-                      ? admin.permissions
-                      : typeof admin?.permissions === 'string'
-                        ? (() => {
-                            try {
-                              const p = JSON.parse(admin.permissions);
-                              return Array.isArray(p) ? p : [];
-                            } catch {
-                              return [];
-                            }
-                          })()
-                        : []
-                    ).map((perm: string, idx: number) => (
-                      <Badge key={idx} variant='outline' className='text-[11px] font-mono'>
-                        {perm}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Right Column: Change Password */}
-          <div className='lg:col-span-2 space-y-6'>
-            {/* Change Password Card */}
-            <Card className='border shadow-xs'>
-              <CardHeader className='pb-3'>
+          {/* Change Password Card */}
+          <section className='flex flex-col justify-between rounded-[22px] border border-border bg-card p-5 sm:p-6'>
+            <div>
+              <div className='mb-5 flex items-center justify-between'>
                 <div className='flex items-center gap-2.5'>
-                  <div className='size-9 rounded-xl bg-muted flex items-center justify-center text-muted-foreground'>
-                    <Lock className='size-5' />
-                  </div>
-                  <div>
-                    <CardTitle className='text-base font-bold'>تغيير كلمة المرور</CardTitle>
-                    <CardDescription className='text-xs'>
-                      تحديث كلمة المرور الخاصة بحسابك في النظام (الافتراضي: آخر 4 أرقام من رقم
-                      الجوال)
-                    </CardDescription>
-                  </div>
+                  <span className='flex size-9 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
+                    <Lock className='size-4' />
+                  </span>
+                  <h2 className='text-base font-extrabold text-foreground'>تغيير كلمة المرور</h2>
                 </div>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleChangePasswordSubmit} className='space-y-4 max-w-md'>
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-semibold'>كلمة المرور الحالية</Label>
-                    <div className='relative'>
-                      <Input
-                        required
-                        type={showOldPass ? 'text' : 'password'}
-                        placeholder='••••••••'
-                        value={oldPassword}
-                        onChange={(e) => setOldPassword(e.target.value)}
-                        className='pl-9 font-mono'
-                        dir='ltr'
-                      />
-                      <button
-                        type='button'
-                        onClick={() => setShowOldPass(!showOldPass)}
-                        className='absolute left-3 top-2.5 text-muted-foreground hover:text-foreground'
-                      >
-                        {showOldPass ? <EyeOff className='size-4' /> : <Eye className='size-4' />}
-                      </button>
-                    </div>
-                  </div>
+                <button
+                  type='button'
+                  onClick={() => setShowPass(!showPass)}
+                  className='inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground'
+                >
+                  {showPass ? <EyeOff className='size-4' /> : <Eye className='size-4' />}
+                  <span>{showPass ? 'إخفاء' : 'إظهار'}</span>
+                </button>
+              </div>
 
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-semibold'>كلمة المرور الجديدة</Label>
-                    <div className='relative'>
-                      <Input
-                        required
-                        type={showNewPass ? 'text' : 'password'}
-                        placeholder='6 أحرف على الأقل'
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        className='pl-9 font-mono'
-                        dir='ltr'
-                      />
-                      <button
-                        type='button'
-                        onClick={() => setShowNewPass(!showNewPass)}
-                        className='absolute left-3 top-2.5 text-muted-foreground hover:text-foreground'
-                      >
-                        {showNewPass ? <EyeOff className='size-4' /> : <Eye className='size-4' />}
-                      </button>
-                    </div>
-                  </div>
+              <form onSubmit={handleChangePasswordSubmit} className='space-y-4'>
+                <div className='space-y-2'>
+                  <Label className='text-xs font-bold'>كلمة المرور الجديدة</Label>
+                  <Input
+                    required
+                    minLength={8}
+                    type={showPass ? 'text' : 'password'}
+                    placeholder='8 أحرف على الأقل'
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className='h-11 font-mono'
+                    dir='ltr'
+                  />
+                </div>
 
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-semibold'>تأكيد كلمة المرور الجديدة</Label>
-                    <Input
-                      required
-                      type='password'
-                      placeholder='أعد كتابة كلمة المرور الجديدة'
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className='font-mono'
-                      dir='ltr'
-                    />
-                  </div>
+                <div className='space-y-2'>
+                  <Label className='text-xs font-bold'>تأكيد كلمة المرور</Label>
+                  <Input
+                    required
+                    minLength={8}
+                    type={showPass ? 'text' : 'password'}
+                    placeholder='أعد كتابة كلمة المرور'
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className='h-11 font-mono'
+                    dir='ltr'
+                  />
+                </div>
 
-                  <Button
-                    type='submit'
-                    disabled={changePasswordMutation.isPending}
-                    className='gap-2 font-bold shadow-xs mt-2'
-                  >
-                    {changePasswordMutation.isPending && (
-                      <Icons.spinner className='size-4 animate-spin' />
-                    )}
-                    <span>حفظ كلمة المرور الجديدة</span>
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-          </div>
+                <Button
+                  type='submit'
+                  variant='brand'
+                  disabled={changePasswordMutation.isPending}
+                  className='mt-2 h-11 w-full gap-2 font-bold'
+                >
+                  {changePasswordMutation.isPending && (
+                    <Icons.spinner className='size-4 animate-spin' />
+                  )}
+                  تحديث كلمة المرور
+                </Button>
+              </form>
+            </div>
+          </section>
         </div>
+
+        {/* 3. Full-Width Sign Out Button at Bottom */}
+        <Button
+          type='button'
+          variant='destructive'
+          onClick={handleLogout}
+          className='h-12 w-full gap-2 rounded-2xl text-sm font-extrabold'
+        >
+          <LogOut className='size-4' />
+          تسجيل الخروج
+        </Button>
       </div>
     </PageContainer>
   );

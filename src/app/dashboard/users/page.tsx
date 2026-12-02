@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { Heading } from '@/components/ui/heading';
 import { Separator } from '@/components/ui/separator';
 import { Card, CardContent } from '@/components/ui/card';
@@ -125,7 +126,7 @@ export default function UsersPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   // Filters & Pagination
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePageSearch('ابحث في المستخدمين بالاسم، البريد، أو الهاتف...');
   const [selectedRoleFilter, setSelectedRoleFilter] = useState('ALL');
   const [selectedBranchFilter, setSelectedBranchFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
@@ -595,30 +596,8 @@ export default function UsersPage() {
         {/* Filters Toolbar */}
         <Card className='border shadow-xs'>
           <CardContent className='p-3.5'>
-            <div className='flex flex-col md:flex-row md:items-center justify-between gap-3'>
-              {/* Search Bar */}
-              <div className='relative flex-1'>
-                <Search className='absolute right-3 top-2.5 size-4 text-muted-foreground' />
-                <Input
-                  placeholder='بحث بالاسم، البريد، اسم المستخدم، الهاتف...'
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className='pr-9 h-9'
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery('')}
-                    className='absolute left-3 top-2.5 text-muted-foreground hover:text-foreground'
-                  >
-                    <X className='size-4' />
-                  </button>
-                )}
-              </div>
-
-              {/* Filters */}
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+              {/* Filters (Search is in Header) */}
               <div className='flex flex-wrap items-center gap-2'>
                 {/* Role Filter */}
                 <Select

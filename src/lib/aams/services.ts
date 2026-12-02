@@ -84,7 +84,7 @@ export const authApi = {
     });
     return res.data;
   },
-  changePassword: async (data: { old_password: string; new_password: string }) => {
+  changePassword: async (data: { old_password?: string; new_password: string }) => {
     const res = await apiClient.post<{ message: string }>('/users/change-password', data);
     return res.data;
   },
@@ -225,6 +225,30 @@ export const workApi = {
   }) => {
     const res = await apiClient.post<WorkSession>('/work/end', data);
     return res.data;
+  },
+  swapVehicle: async (data: {
+    employee_id: string;
+    old_end_km: number;
+    new_motorcycle_number: string;
+    new_vehicle_type?: string;
+    new_start_km: number;
+    reason?: string;
+  }) => {
+    const res = await apiClient.post<{ message?: string; data?: WorkSession } | WorkSession>(
+      '/work/supervisor/swap-vehicle',
+      {
+        employee_id: data.employee_id,
+        old_end_km: data.old_end_km,
+        old_end_km_image: '',
+        new_motorcycle_number: data.new_motorcycle_number.trim(),
+        new_vehicle_type: data.new_vehicle_type || 'motorcycle',
+        new_start_km: data.new_start_km,
+        new_plate_image: '',
+        reason: data.reason || 'تبديل دباب بواسطة المشرف من لوحة التحكم'
+      }
+    );
+    const body = res.data as { data?: WorkSession } & WorkSession;
+    return body?.data || body;
   },
   getActiveSession: async (employee_id: string) => {
     const res = await apiClient.get<WorkSession>('/work/active', {
@@ -1132,6 +1156,10 @@ export const notificationApi = {
   },
   markAllAsRead: async () => {
     const res = await apiClient.put(`/notifications/read-all`);
+    return res.data;
+  },
+  clearAll: async () => {
+    const res = await apiClient.delete(`/notifications/clear-all`);
     return res.data;
   }
 };

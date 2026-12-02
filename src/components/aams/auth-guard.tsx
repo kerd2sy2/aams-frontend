@@ -2,11 +2,17 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { Icons } from '@/components/icons';
 import { isAuthenticated, setAdminUser, getAdminUser } from '@/lib/aams/auth';
 import { authApi } from '@/lib/aams/services';
+import { DashboardShellSkeleton } from '@/components/aams/dashboard-skeleton';
 
-export function AuthGuard({ children }: { children: React.ReactNode }) {
+export function AuthGuard({
+  children,
+  defaultSidebarOpen = true
+}: {
+  children: React.ReactNode;
+  defaultSidebarOpen?: boolean;
+}) {
   const [ready, setReady] = React.useState(false);
   const router = useRouter();
 
@@ -77,11 +83,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (!ready) {
-    return (
-      <div className='flex min-h-screen w-full items-center justify-center bg-background'>
-        <Icons.spinner className='text-primary size-10 animate-spin' />
-      </div>
-    );
+    return <DashboardShellSkeleton collapsed={!defaultSidebarOpen} />;
   }
 
   return <>{children}</>;

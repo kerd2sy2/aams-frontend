@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -137,7 +138,7 @@ export default function ArchivePage() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<string>('all');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm] = usePageSearch('ابحث في الأرشيف بالاسم أو الرقم...');
   const [selectedBranchId, setSelectedBranchId] = useState<string>('ALL');
 
   // Multi-selection state
@@ -527,18 +528,7 @@ export default function ArchivePage() {
         {/* Filter & Batch Actions Bar */}
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-card p-4 rounded-2xl border shadow-xs">
           <div className="flex flex-1 items-center gap-3 flex-wrap">
-            {/* Search Input */}
-            <div className="relative flex-1 min-w-[240px]">
-              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-              <Input
-                placeholder="بحث في الأرشيف باسم العنصر، الرقم، التفاصيل..."
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                className="pr-10 h-10 text-xs bg-muted/30"
-              />
-            </div>
-
-            {/* Branch Filter */}
+            {/* Branch Filter (Search is in Header) */}
             {branches.length > 0 && (
               <select
                 value={selectedBranchId}

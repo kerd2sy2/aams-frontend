@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -55,7 +57,7 @@ export default function BankAccountsPage() {
   const [accounts, setAccounts] = useState<EmployeeBankAccount[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [search] = usePageSearch('ابحث في الحسابات البنكية باسم المندوب أو الآيبان...');
 
   // Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -163,52 +165,30 @@ export default function BankAccountsPage() {
   };
 
   const filteredAccounts = accounts.filter((a) => {
-    if (!search) return true;
-    const s = search.toLowerCase();
-    return (
-      a.bank_name?.toLowerCase().includes(s) ||
-      a.iban?.toLowerCase().includes(s) ||
-      a.account_owner_name?.toLowerCase().includes(s) ||
-      a.employee?.name?.toLowerCase().includes(s)
-    );
+    if (!search.trim()) return true;
+    return smartMatch(search, a.bank_name, a.iban, a.account_owner_name, a.employee?.name);
   });
 
   return (
     <PageContainer
-      pageTitle='الحسابات البنكية للمناديب'
-      pageDescription='إدارة أرقام الآيبان (IBAN) والحسابات البنكية المعتمدة لصرف المستحقات'
+      pageTitle='الحسابات البنكية'
       pageHeaderAction={
-        <Button onClick={handleOpenAdd} className='gap-2 font-bold shadow-xs'>
-          <Icons.add className='size-4' />
-          إضافة حساب بنكي
-        </Button>
+        <div className='flex items-center gap-2'>
+          <Button variant='outline' size='icon' onClick={fetchAccounts} title='تحديث'>
+            <Icons.refresh className='size-4' />
+          </Button>
+          <Button variant='brand' onClick={handleOpenAdd} className='gap-2 font-bold'>
+            <Icons.add className='size-4' />
+            إضافة حساب
+          </Button>
+        </div>
       }
     >
       <div className='flex flex-1 flex-col gap-4' dir='rtl'>
-        {/* Search */}
-        <div className='flex gap-2'>
-          <div className='relative w-full md:w-80'>
-            <Icons.search className='absolute right-3 top-2.5 h-4 w-4 text-slate-400' />
-            <Input
-              placeholder='بحث باسم المندوب، البنك، أو الآيبان...'
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className='pr-9'
-            />
-          </div>
-          <Button variant='outline' onClick={fetchAccounts}>
-            <Icons.refresh className='h-4 w-4' />
-          </Button>
-        </div>
-
-        {/* Table */}
-        <Card>
-          <CardHeader>
-            <CardTitle>قائمة الحسابات البنكية</CardTitle>
-            <CardDescription>أرقام الآيبان وأسماء البنوك لجميع المناديب</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className='rounded-md border overflow-x-auto'>
+        {/* Table (Search is in Header) */}
+        <Card className='py-0'>
+          <CardContent className='p-0'>
+            <div className='overflow-x-auto'>
               <Table>
                 <TableHeader>
                   <TableRow className='bg-slate-50/75 dark:bg-slate-900/50'>

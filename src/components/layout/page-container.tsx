@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { motion, MotionConfig } from 'motion/react';
 import { Heading } from '../ui/heading';
 import { useLocale } from '@/components/layout/locale-provider';
 import type { InfobarContent } from '@/components/ui/infobar';
@@ -10,16 +11,41 @@ function PageSkeleton() {
     <div
       role='status'
       aria-label='Loading page'
-      className='flex flex-1 animate-pulse flex-col gap-4 p-4 md:px-6'
+      className='flex flex-1 flex-col gap-4'
     >
-      <div className='flex items-center justify-between'>
-        <div>
-          <div className='bg-muted mb-2 h-8 w-48 rounded' />
-          <div className='bg-muted h-4 w-96 rounded' />
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <div className='h-7 w-40 animate-pulse rounded-lg bg-muted' />
+        <div className='flex items-center gap-2'>
+          <div className='h-10 w-28 animate-pulse rounded-xl bg-muted md:h-9' />
+          <div className='h-10 w-24 animate-pulse rounded-xl bg-muted md:h-9' />
         </div>
       </div>
-      <div className='bg-muted mt-6 h-40 w-full rounded-lg' />
-      <div className='bg-muted h-40 w-full rounded-lg' />
+      <div className='rounded-[22px] border border-border bg-card p-5'>
+        <div className='mb-4 flex items-center justify-between gap-3 border-b border-border/60 pb-3'>
+          <div className='h-4 w-28 animate-pulse rounded bg-muted' />
+          <div className='h-4 w-20 animate-pulse rounded bg-muted' />
+          <div className='hidden h-4 w-24 animate-pulse rounded bg-muted sm:block' />
+          <div className='hidden h-4 w-20 animate-pulse rounded bg-muted md:block' />
+          <div className='h-4 w-16 animate-pulse rounded bg-muted' />
+        </div>
+        <div className='space-y-3'>
+          {Array.from({ length: 7 }).map((_, idx) => (
+            <div key={idx} className='flex items-center justify-between gap-3 py-1.5'>
+              <div className='flex items-center gap-2.5'>
+                <div className='size-9 shrink-0 animate-pulse rounded-full bg-muted' />
+                <div className='space-y-1.5'>
+                  <div className='h-3.5 w-32 animate-pulse rounded bg-muted' />
+                  <div className='h-3 w-20 animate-pulse rounded bg-muted/70' />
+                </div>
+              </div>
+              <div className='h-6 w-20 animate-pulse rounded-full bg-muted' />
+              <div className='hidden h-4 w-24 animate-pulse rounded bg-muted sm:block' />
+              <div className='hidden h-4 w-16 animate-pulse rounded bg-muted md:block' />
+              <div className='h-8 w-16 animate-pulse rounded-lg bg-muted' />
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -66,18 +92,26 @@ export default function PageContainer({
   const translatedDesc = pageDescription ? t(pageDescription, pageDescription) : '';
 
   return (
-    <div className='flex flex-1 flex-col px-4 pt-2 pb-4 md:px-6 md:pt-4 min-w-0 max-w-full w-full' dir={dir}>
-      {hasHeader && (
-        <div className='mb-4 flex items-start justify-between gap-4'>
-          <Heading
-            title={translatedTitle}
-            description={translatedDesc}
-            infoContent={infoContent}
-          />
-          {pageHeaderAction && <div className='shrink-0'>{pageHeaderAction}</div>}
-        </div>
-      )}
-      {content}
-    </div>
+    <MotionConfig reducedMotion='user'>
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className='flex min-w-0 w-full max-w-full flex-1 flex-col px-3 pt-2 pb-6 pb-safe sm:px-4 md:px-6 md:pt-4'
+        dir={dir}
+      >
+        {hasHeader && (
+          <div className='mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+            <Heading title={translatedTitle} description='' infoContent={infoContent} />
+            {pageHeaderAction && (
+              <div className='flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto'>
+                {pageHeaderAction}
+              </div>
+            )}
+          </div>
+        )}
+        {content}
+      </motion.div>
+    </MotionConfig>
   );
 }

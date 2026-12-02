@@ -50,9 +50,9 @@ export function ThemeModeToggle() {
       <TooltipTrigger
         render={
           <Button
-            variant='secondary'
+            variant='ghost'
             size='icon'
-            className='group/toggle size-8'
+            className='group/toggle size-9 rounded-full text-[#212121] hover:bg-muted dark:text-[#f5f5f5]'
             onClick={handleThemeToggle}
           />
         }

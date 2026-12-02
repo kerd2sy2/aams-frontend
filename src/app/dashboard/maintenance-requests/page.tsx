@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -77,7 +79,7 @@ export default function MaintenanceRequestsPage() {
   // Filters
   const [activeTab, setActiveTab] = useState('ALL');
   const [priorityFilter, setPriorityFilter] = useState('ALL');
-  const [search, setSearch] = useState('');
+  const [search] = usePageSearch('ابحث في الصيانة باللوحة أو وصف العطل...');
 
   // Sheet Modal
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -206,13 +208,8 @@ export default function MaintenanceRequestsPage() {
   };
 
   const filteredRequests = requests.filter((r) => {
-    if (!search) return true;
-    const s = search.toLowerCase();
-    return (
-      r.vehicle_plate?.toLowerCase().includes(s) ||
-      r.issue_description?.toLowerCase().includes(s) ||
-      r.employee?.name?.toLowerCase().includes(s)
-    );
+    if (!search.trim()) return true;
+    return smartMatch(search, r.vehicle_plate, r.issue_description, r.employee?.name);
   });
 
   const openCount = requests.filter((r) => r.status === 'OPEN').length;
@@ -223,51 +220,42 @@ export default function MaintenanceRequestsPage() {
 
   return (
     <PageContainer
-      pageTitle='طلبات صيانة الأسطول'
-      pageDescription='متابعة وتسجيل أعطال الدبابات والمركبات وحالات الإصلاح'
+      pageTitle='طلبات الصيانة'
       pageHeaderAction={
-        <Button onClick={handleOpenAdd} className='gap-2 font-bold shadow-xs'>
-          <Icons.add className='size-4' />
-          إنشاء طلب صيانة
-        </Button>
+        <div className='flex items-center gap-2'>
+          <Button variant='outline' size='icon' onClick={fetchRequests} title='تحديث'>
+            <Icons.refresh className='size-4' />
+          </Button>
+          <Button variant='brand' onClick={handleOpenAdd} className='gap-2 font-bold'>
+            <Icons.add className='size-4' />
+            طلب صيانة
+          </Button>
+        </div>
       }
     >
       <div className='flex flex-1 flex-col gap-4' dir={dir}>
-        {/* Tabs & Filters */}
-        <div className='flex flex-col gap-4 md:flex-row md:items-center md:justify-between'>
-          <Tabs value={activeTab} onValueChange={setActiveTab} className='w-full md:w-auto'>
-            <TabsList className='grid grid-cols-4 w-full md:w-auto'>
-              <TabsTrigger value='ALL'>الكل</TabsTrigger>
-              <TabsTrigger value='OPEN'>مفتوح</TabsTrigger>
-              <TabsTrigger value='IN_PROGRESS'>قيد الإصلاح</TabsTrigger>
-              <TabsTrigger value='RESOLVED'>تم الحل</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div className='flex gap-2'>
-            <div className='relative w-full md:w-64'>
-              <Icons.search className='absolute right-3 top-2.5 h-4 w-4 text-slate-400' />
-              <Input
-                placeholder='بحث باللوحة أو العطل...'
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className='pr-9'
-              />
-            </div>
-            <Button variant='outline' onClick={fetchRequests} title='تحديث'>
-              <Icons.refresh className='h-4 w-4' />
-            </Button>
-          </div>
+        {/* Compact Status Filter (Search is in Header) */}
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <select
+            aria-label='حالة الطلب'
+            value={activeTab}
+            onChange={(e) => setActiveTab(e.target.value)}
+            className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+          >
+            <option value='ALL'>كل الطلبات ({requests.length})</option>
+            <option value='OPEN'>مفتوح ({openCount})</option>
+            <option value='IN_PROGRESS'>قيد الإصلاح ({inProgressCount})</option>
+            <option value='RESOLVED'>تم الحل ({resolvedCount})</option>
+          </select>
+          <span className='text-xs font-bold text-muted-foreground'>
+            <span className='font-mono tabular-nums text-foreground'>{filteredRequests.length}</span> طلب
+          </span>
         </div>
 
         {/* Data Table */}
-        <Card>
-          <CardHeader>
-            <CardTitle>سجل بلاغات وأعطال الصيانة</CardTitle>
-            <CardDescription>متابعة تفاصيل البلاغات والأعطال وحالات جاهزية المركبات</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className='rounded-md border overflow-x-auto'>
+        <Card className='py-0'>
+          <CardContent className='p-0'>
+            <div className='overflow-x-auto'>
               <Table>
                 <TableHeader>
                   <TableRow className='bg-slate-50/75 dark:bg-slate-900/50'>

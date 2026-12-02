@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -65,7 +67,7 @@ export default function DocumentsPage() {
 
   // Filters
   const [activeTab, setActiveTab] = useState('ALL');
-  const [search, setSearch] = useState('');
+  const [search] = usePageSearch('ابحث في المستندات باسم المندوب أو رقم الوثيقة...');
 
   // Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -211,14 +213,8 @@ export default function DocumentsPage() {
   };
 
   const filteredDocs = documents.filter((d) => {
-    if (!search) return true;
-    const s = search.toLowerCase();
-    return (
-      d.title?.toLowerCase().includes(s) ||
-      d.doc_number?.toLowerCase().includes(s) ||
-      d.employee?.name?.toLowerCase().includes(s) ||
-      d.notes?.toLowerCase().includes(s)
-    );
+    if (!search.trim()) return true;
+    return smartMatch(search, d.title, d.doc_number, d.employee?.name, d.notes);
   });
 
   // Calculate expiring docs (< 30 days)
@@ -308,46 +304,31 @@ export default function DocumentsPage() {
           </Card>
         </div>
 
-        {/* Tabs & Search */}
-        <div className='flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'>
-          <Tabs value={activeTab} onValueChange={setActiveTab} className='w-full lg:w-auto'>
-            <TabsList className='flex flex-wrap h-auto gap-1'>
-              <TabsTrigger value='ALL'>الكل</TabsTrigger>
-              <TabsTrigger value='CONTRACT'>عقود العمل</TabsTrigger>
-              <TabsTrigger value='PROMISSORY_NOTE'>سندات لأمر</TabsTrigger>
-              <TabsTrigger value='DRIVING_LICENSE'>رخص القيادة</TabsTrigger>
-              <TabsTrigger value='VEHICLE_REGISTRATION'>استمارات المركبات</TabsTrigger>
-              <TabsTrigger value='CRIMINAL_RECORD'>خلو السوابق</TabsTrigger>
-              <TabsTrigger value='MEDICAL_INSURANCE'>التأمين الطبي</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div className='flex gap-2'>
-            <div className='relative w-full md:w-64'>
-              <Icons.search className='absolute right-3 top-2.5 h-4 w-4 text-slate-400' />
-              <Input
-                placeholder='بحث بالمندوب أو رقم الوثيقة...'
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className='pr-9'
-              />
-            </div>
-            <Button variant='outline' onClick={fetchDocuments}>
-              <Icons.refresh className='h-4 w-4' />
-            </Button>
-          </div>
+        {/* Compact Document Type Filter (Search is in Header) */}
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <select
+            aria-label='نوع الوثيقة'
+            value={activeTab}
+            onChange={(e) => setActiveTab(e.target.value)}
+            className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+          >
+            <option value='ALL'>كل الوثائق</option>
+            <option value='CONTRACT'>عقود العمل</option>
+            <option value='PROMISSORY_NOTE'>سندات لأمر</option>
+            <option value='DRIVING_LICENSE'>رخص القيادة</option>
+            <option value='VEHICLE_REGISTRATION'>استمارات المركبات</option>
+            <option value='CRIMINAL_RECORD'>خلو السوابق</option>
+            <option value='MEDICAL_INSURANCE'>التأمين الطبي</option>
+          </select>
+          <Button variant='outline' size='icon' onClick={fetchDocuments} title='تحديث'>
+            <Icons.refresh className='size-4' />
+          </Button>
         </div>
 
         {/* Table */}
-        <Card>
-          <CardHeader>
-            <CardTitle>قائمة الوثائق والرخص</CardTitle>
-            <CardDescription>
-              عرض تفاصيل الوثائق وتواريخ الإصدار والانتهاء وحالة التوثيق
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className='rounded-md border overflow-x-auto'>
+        <Card className='py-0'>
+          <CardContent className='p-0'>
+            <div className='overflow-x-auto'>
               <Table>
                 <TableHeader>
                   <TableRow className='bg-slate-50/75 dark:bg-slate-900/50'>

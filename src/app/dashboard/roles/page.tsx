@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import {
   Card,
   CardContent,
@@ -51,7 +52,7 @@ export default function RolesPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [editingRole, setEditingRole] = useState<Role | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Role | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery] = usePageSearch('ابحث في الأدوار والمسميات الوظيفية...');
 
   // Create form state
   const [newName, setNewName] = useState('');
@@ -280,31 +281,22 @@ export default function RolesPage() {
           </Card>
         </div>
 
-        {/* Actions bar */}
-        <div className='flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center'>
-          <div className='relative w-full sm:max-w-sm'>
-            <Icons.search className='text-muted-foreground pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 start-3' />
-            <Input
-              placeholder='ابحث عن دور أو مسمى وظيفي...'
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className='ps-9'
-            />
-          </div>
-
-          {canManageRoles && (
+        {/* Actions bar (Search is in Header) */}
+        {canManageRoles && (
+          <div className='flex justify-end'>
             <Button
+              variant='brand'
               onClick={() => {
                 resetCreateForm();
                 setCreateOpen(true);
               }}
-              className='gap-2 self-end sm:self-auto'
+              className='gap-2 font-bold'
             >
               <Icons.plus className='size-4' />
               <span>إضافة دور جديد</span>
             </Button>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Roles list / grid */}
         {isLoading ? (

@@ -48,7 +48,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   const localeCookie = cookieStore.get(LOCALE_COOKIE)?.value;
   const locale: Locale = localeCookie === 'en' ? 'en' : DEFAULT_LOCALE;
-  const dir = locale === 'ar' ? 'rtl' : 'ltr';
+  const dir = locale === 'en' ? 'ltr' : 'rtl';
 
   return (
     <html lang={locale} dir={dir} suppressHydrationWarning data-theme={themeToApply}>
@@ -68,12 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           }}
         />
       </head>
-      <body
-        className={cn(
-          'bg-background overflow-x-hidden overscroll-none font-sans antialiased',
-          fontVariables
-        )}
-      >
+      <body className={cn('bg-background font-sans antialiased', fontVariables)}>
         <NextTopLoader color='var(--primary)' showSpinner={false} />
         <NuqsAdapter>
           <ThemeProvider

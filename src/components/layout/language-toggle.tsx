@@ -17,7 +17,12 @@ export function LanguageToggle() {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant='ghost' size='icon' className='size-8' aria-label='Language' />
+          <Button
+            variant='ghost'
+            size='icon'
+            className='size-9 rounded-full text-[#212121] hover:bg-muted dark:text-[#f5f5f5]'
+            aria-label='Language'
+          />
         }
       >
         <Icons.language className='size-4' />

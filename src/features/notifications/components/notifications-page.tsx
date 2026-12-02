@@ -1,12 +1,14 @@
 'use client';
 
 import { Icons } from '@/components/icons';
+import { NotificationsEmptyState } from './notifications-empty-lottie';
 import PageContainer from '@/components/layout/page-container';
 import { Button } from '@/components/ui/button';
 import { NotificationCard } from '@/components/ui/notification-card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { notificationApi, NotificationResponse } from '@/lib/aams/services';
 import { ActionType, NotificationStatus } from '@/components/ui/notification-card';
 
@@ -37,7 +39,22 @@ export default function NotificationsPage() {
 
   const markAllAsReadMutation = useMutation({
     mutationFn: () => notificationApi.markAllAsRead(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      toast.success('تم تعيين جميع الإشعارات كمقروءة');
+    }
+  });
+
+  const clearAllMutation = useMutation({
+    mutationFn: () => notificationApi.clearAll(),
+    onSuccess: () => {
+      queryClient.setQueryData(['notifications'], []);
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      toast.success('تم مسح وأرشفة جميع الإشعارات');
+    },
+    onError: () => {
+      toast.error('تعذر مسح الإشعارات');
+    }
   });
 
   interface PageNotificationItem {
@@ -94,12 +111,7 @@ export default function NotificationsPage() {
 
   const renderList = (items: PageNotificationItem[]) => {
     if (items.length === 0) {
-      return (
-        <div className='flex flex-col items-center justify-center py-16'>
-          <Icons.notification className='text-muted-foreground/40 mb-3 h-10 w-10' />
-          <p className='text-muted-foreground text-sm'>لا توجد إشعارات في هذا القسم</p>
-        </div>
-      );
+      return <NotificationsEmptyState />;
     }
 
     return (
@@ -130,13 +142,35 @@ export default function NotificationsPage() {
 
   return (
     <PageContainer
-      pageTitle='مركز الإشعارات'
-      pageDescription='عرض ومتابعة كافة الإشعارات وتنبيهات بدء الشفتات وإنهاؤها ومطابقة العدادات.'
+      pageTitle='الإشعارات'
       pageHeaderAction={
-        count > 0 ? (
-          <Button variant='outline' size='sm' onClick={handleMarkAllAsRead}>
-            تعيين الكل كمقروء
-          </Button>
+        notifications.length > 0 ? (
+          <div className='flex flex-wrap items-center gap-2'>
+            {count > 0 && (
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={handleMarkAllAsRead}
+                disabled={markAllAsReadMutation.isPending}
+              >
+                تعيين الكل كمقروء
+              </Button>
+            )}
+            <Button
+              variant='destructive'
+              size='sm'
+              onClick={() => clearAllMutation.mutate()}
+              disabled={clearAllMutation.isPending}
+              className='gap-1.5 font-bold'
+            >
+              {clearAllMutation.isPending ? (
+                <Icons.spinner className='size-3.5 animate-spin' />
+              ) : (
+                <Icons.trash className='size-3.5' />
+              )}
+              مسح وأرشفة الكل
+            </Button>
+          </div>
         ) : undefined
       }
     >

@@ -15,6 +15,7 @@ import {
 } from '@/lib/aams/error-logger';
 import { PageHeader } from '@/components/layout/page-header';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -81,7 +82,7 @@ export default function ErrorsPage() {
   const [errors, setErrors] = useState<ErrorLogEntry[]>([]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [filterTab, setFilterTab] = useState('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery] = usePageSearch('ابحث في الأخطاء بالرسالة أو المسار...');
 
   // Live Server Health state
   const [serverHealth, setServerHealth] = useState<ServerHealthStatus | null>(null);
@@ -354,26 +355,19 @@ export default function ErrorsPage() {
           </Card>
         </div>
 
-        {/* Filters and Search Bar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <Tabs value={filterTab} onValueChange={setFilterTab} className="w-full md:w-auto">
-            <TabsList className="flex flex-wrap h-auto gap-1">
-              <TabsTrigger value="ALL">الكل ({stats.total})</TabsTrigger>
-              <TabsTrigger value="NETWORK">انقطاع السيرفر والشبكة ({stats.network})</TabsTrigger>
-              <TabsTrigger value="API">أخطاء الخادم ({stats.api})</TabsTrigger>
-              <TabsTrigger value="RUNTIME">أخطاء التشغيل ({stats.runtime})</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div className="relative w-full md:w-72">
-            <Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" />
-            <Input
-              placeholder="بحث في الرسالة، المسار، الكود..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pr-9"
-            />
-          </div>
+        {/* Compact Filter (Search is in Header) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="نوع الخطأ"
+            value={filterTab}
+            onChange={(e) => setFilterTab(e.target.value)}
+            className="h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs"
+          >
+            <option value="ALL">الكل ({stats.total})</option>
+            <option value="NETWORK">انقطاع السيرفر والشبكة ({stats.network})</option>
+            <option value="API">أخطاء الخادم ({stats.api})</option>
+            <option value="RUNTIME">أخطاء التشغيل ({stats.runtime})</option>
+          </select>
         </div>
 
         {/* Fallback raw box */}

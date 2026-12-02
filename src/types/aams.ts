@@ -91,6 +91,7 @@ export interface Employee {
   motorcycle_number: string;
   application_id: string;
   application_type?: string;
+  assigned_apps?: string;
   vehicle_type?: string;
   shift?: string;
   is_shift_active?: boolean;

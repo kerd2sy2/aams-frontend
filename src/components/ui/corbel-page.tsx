@@ -28,20 +28,24 @@ export function CorbelPageHeader({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
       className={cn(
-        'flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-border/80 bg-card/85 px-5 py-4 shadow-[0_12px_30px_-24px_rgba(20,32,42,0.22)] backdrop-blur-md',
+        'flex flex-col gap-3 rounded-[20px] border border-border/80 bg-card px-4 py-3.5 shadow-[0_6px_20px_-14px_rgba(33,33,33,0.12)] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 sm:py-4',
         className
       )}
     >
       <div className='min-w-0'>
-        <div className='flex flex-wrap items-center gap-2.5'>
-          <h1 className='text-xl font-extrabold tracking-tight sm:text-2xl'>{title}</h1>
+        <div className='flex flex-wrap items-center gap-2'>
+          <h1 className='text-lg font-extrabold tracking-tight text-foreground sm:text-2xl'>{title}</h1>
           {badge}
         </div>
         {subtitle ? (
           <p className='mt-0.5 text-xs font-medium text-muted-foreground'>{subtitle}</p>
         ) : null}
       </div>
-      {actions ? <div className='flex flex-wrap items-center gap-2'>{actions}</div> : null}
+      {actions ? (
+        <div className='flex w-full flex-wrap items-center gap-2 sm:w-auto [&>button]:min-h-10 sm:[&>button]:min-h-9'>
+          {actions}
+        </div>
+      ) : null}
     </motion.div>
   );
 }
@@ -117,7 +121,7 @@ export function CorbelFilterBar({
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center gap-2.5 rounded-[20px] border border-border/80 bg-card/85 p-3 shadow-2xs backdrop-blur-md',
+        'flex flex-wrap items-center gap-2.5 rounded-[20px] border border-border/80 bg-card p-3 shadow-2xs',
         className
       )}
     >
@@ -136,7 +140,26 @@ export function CorbelDataCard({
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-[22px] border border-border/80 bg-card/88 shadow-[0_14px_34px_-24px_rgba(20,32,42,0.22)] backdrop-blur-md',
+        'overflow-hidden rounded-[20px] border border-border/80 bg-card shadow-[0_8px_24px_-16px_rgba(33,33,33,0.14)]',
+        className
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function ResponsiveTableContainer({
+  children,
+  className
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        'w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]',
         className
       )}
     >

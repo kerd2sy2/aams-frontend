@@ -150,11 +150,10 @@ export default function DailyReportPage() {
 
   return (
     <PageContainer
-      pageTitle='تقرير المشرف اليومي'
-      pageDescription='ملخص الدوام اليومي ومتابعة المناديب والعمليات'
+      pageTitle='التقرير اليومي'
       pageHeaderAction={
         <div className='no-print flex flex-wrap items-center gap-2'>
-          <div className='bg-muted/50 flex items-center gap-1 rounded-xl p-1'>
+          <div className='bg-card border-border flex items-center gap-1 rounded-xl border p-1'>
             <Button
               variant='ghost'
               size='icon-sm'
@@ -170,7 +169,7 @@ export default function DailyReportPage() {
               value={selectedDate}
               max={formatDateInput(new Date())}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className='border-border hover:border-primary focus:border-primary focus:ring-primary min-w-[130px] rounded-lg border bg-transparent px-2 py-1.5 text-center text-sm font-bold focus:ring-1 focus:outline-none'
+              className='min-w-[130px] rounded-lg bg-transparent px-2 py-1 text-center text-sm font-bold focus:outline-none'
             />
 
             <Button
@@ -187,31 +186,33 @@ export default function DailyReportPage() {
 
           {!isToday(selectedDate) && (
             <Button
-              variant='link'
+              variant='outline'
+              size='sm'
               onClick={goToToday}
               className='text-xs font-bold whitespace-nowrap'
             >
-              العودة لليوم
+              اليوم
             </Button>
           )}
 
           <Button onClick={handlePrint} variant='outline' className='gap-1.5 text-xs font-bold'>
             <Printer className='size-4' />
-            طباعة التقرير
+            طباعة
           </Button>
 
           {rows.length > 0 && (
             <Button
               onClick={downloadExcel}
               disabled={isDownloading}
-              className='gap-1.5 bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700'
+              variant='brand'
+              className='gap-1.5 text-xs font-bold'
             >
               {isDownloading ? (
                 <Icons.spinner className='size-4 animate-spin' />
               ) : (
                 <Icons.download className='size-4' />
               )}
-              تصدير Excel
+              Excel
             </Button>
           )}
         </div>
@@ -243,61 +244,56 @@ export default function DailyReportPage() {
         }
       `}</style>
 
-      {/* Main Report Container with Center Watermark */}
-      <div
-        className='daily-report-wrapper relative overflow-hidden bg-card/60 rounded-2xl border border-border/80 p-5 md:p-7 space-y-6 shadow-xs'
-        dir='rtl'
-      >
-        {/* Subtle Watermark in Center */}
+      {/* Clean Screen Container (Official Print Header appears on Print only) */}
+      <div className='daily-report-wrapper relative space-y-4' dir='rtl'>
+        {/* Print-only Subtle Watermark */}
         {brandLogo && (
-          <div className='absolute inset-0 flex items-center justify-center pointer-events-none z-0 overflow-hidden'>
+          <div className='pointer-events-none absolute inset-0 z-0 hidden items-center justify-center overflow-hidden print:flex'>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={brandLogo}
               alt='Watermark'
-              className='w-80 h-80 object-contain opacity-[0.04] dark:opacity-[0.05] grayscale contrast-125 select-none'
+              className='h-80 w-80 select-none object-contain opacity-[0.04] grayscale contrast-125'
             />
           </div>
         )}
 
-        <div className='relative z-10 space-y-6'>
-          {/* Executive Header Banner */}
-          <div className='rounded-xl border border-slate-200 dark:border-slate-800 bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white p-5 shadow-sm'>
-            <div className='flex flex-col sm:flex-row items-center justify-between gap-4'>
-              {/* Brand & Title */}
-              <div className='flex items-center gap-4 text-center sm:text-right'>
+        <div className='relative z-10 space-y-4'>
+          {/* Official Executive Header Banner — Print Only (zero clutter on screen) */}
+          <div className='hidden rounded-xl border border-border bg-[#212121] p-4 text-white print:block'>
+            <div className='flex items-center justify-between gap-4'>
+              <div className='flex items-center gap-3.5 text-start'>
                 {brandLogo && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={brandLogo}
                     alt={brandName}
-                    className='h-12 w-auto max-w-[50px] object-contain rounded-md bg-white/10 p-1 shrink-0'
+                    className='h-12 w-auto max-w-[50px] shrink-0 rounded-xl bg-white/10 p-1 object-contain'
                   />
                 )}
                 <div>
-                  <h1 className='text-xl font-black tracking-wide text-white'>{brandName}</h1>
-                  <div className='flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-1'>
-                    <span className='text-xs font-bold text-amber-400 bg-amber-400/15 px-2 py-0.5 rounded-md border border-amber-400/30'>
+                  <h1 className='text-lg font-black tracking-wide text-white'>{brandName}</h1>
+                  <div className='mt-1 flex items-center gap-2'>
+                    <span className='rounded-full border border-[#ff8d4c]/40 bg-[#ff8d4c]/15 px-2.5 py-0.5 text-xs font-bold text-[#ff8d4c]'>
                       تقرير المشرف اليومي
                     </span>
-                    <span className='text-xs text-slate-300 font-medium flex items-center gap-1'>
-                      <Calendar className='size-3.5 text-blue-400' />
+                    <span className='flex items-center gap-1 text-xs font-medium text-white/75'>
+                      <Calendar className='size-3.5 text-[#ff8d4c]' />
                       {formatArabicDate(selectedDate)}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Scannable QR Code */}
-              <div className='flex items-center gap-2.5 bg-white/10 border border-white/20 rounded-xl p-2 shrink-0'>
-                <div className='bg-white p-1 rounded-lg shadow-xs'>
-                  <QRCodeImage value={directReportUrl} size={58} />
+              <div className='flex shrink-0 items-center gap-2.5 rounded-xl border border-white/15 bg-white/10 p-2'>
+                <div className='rounded-lg bg-white p-1'>
+                  <QRCodeImage value={directReportUrl} size={52} />
                 </div>
-                <div className='text-right leading-tight pr-1'>
-                  <span className='text-[10px] font-mono text-slate-300 block'>
+                <div className='pe-1 text-start leading-tight'>
+                  <span className='block font-mono text-[10px] text-white/75'>
                     DATE: {selectedDate}
                   </span>
-                  <span className='text-[9px] font-mono text-amber-300 block'>
+                  <span className='block font-mono text-[9px] font-bold text-[#ff8d4c]'>
                     DAILY SHIFT REPORT
                   </span>
                 </div>
@@ -308,72 +304,56 @@ export default function DailyReportPage() {
           {isLoading || isFetching ? (
             <TableSkeleton rows={6} />
           ) : !data || rows.length === 0 ? (
-            <Card className='p-12 text-center border-dashed'>
-              <CardContent className='text-muted-foreground p-0 space-y-2'>
-                <Calendar className='size-10 mx-auto text-muted-foreground/40' />
-                <p className='text-base font-bold text-foreground'>
+            <Card className='border-dashed p-10 text-center'>
+              <CardContent className='space-y-1.5 p-0 text-muted-foreground'>
+                <Calendar className='mx-auto size-8 text-muted-foreground/40' />
+                <p className='text-sm font-bold text-foreground'>
                   لا توجد بيانات دوام مسجلة لهذا اليوم
                 </p>
-                <p className='text-xs font-mono text-muted-foreground'>({selectedDate})</p>
+                <p className='font-mono text-xs text-muted-foreground'>{selectedDate}</p>
               </CardContent>
             </Card>
           ) : (
             <>
-              {/* Summary Metric Cards */}
-              <div className='grid grid-cols-2 md:grid-cols-4 gap-4'>
-                <div className='bg-card rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex items-center gap-3.5'>
-                  <div className='size-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0'>
-                    <TrendingUp className='size-5' />
+              {/* Compact Inline Summary Strip — zero bulky cards */}
+              <div className='flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm'>
+                <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
+                  <div className='flex items-center gap-2'>
+                    <TrendingUp className='size-4 text-emerald-600 dark:text-emerald-400' />
+                    <span className='text-xs font-semibold text-muted-foreground'>الطلبات</span>
+                    <span className='font-mono text-sm font-black tabular-nums text-foreground'>
+                      {totalOrders.toLocaleString('en-US')}
+                    </span>
                   </div>
-                  <div>
-                    <p className='text-xs text-muted-foreground font-semibold'>إجمالي الطلبات</p>
-                    <p className='text-xl font-black text-foreground font-mono tabular-nums mt-0.5'>
-                      {totalOrders.toLocaleString('ar-SA')}
-                    </p>
+                  <div className='flex items-center gap-2'>
+                    <Route className='size-4 text-purple-600 dark:text-purple-400' />
+                    <span className='text-xs font-semibold text-muted-foreground'>المسافة</span>
+                    <span className='font-mono text-sm font-black tabular-nums text-foreground'>
+                      {totalKM.toFixed(1)} <span className='text-xs font-medium text-muted-foreground'>كم</span>
+                    </span>
                   </div>
-                </div>
-
-                <div className='bg-card rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex items-center gap-3.5'>
-                  <div className='size-11 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0'>
-                    <Route className='size-5' />
+                  <div className='flex items-center gap-2'>
+                    <Fuel className='size-4 text-[#e15200]' />
+                    <span className='text-xs font-semibold text-muted-foreground'>الوقود</span>
+                    <span className='font-mono text-sm font-black tabular-nums text-foreground'>
+                      {totalFuel.toFixed(2)} <span className='text-xs font-medium text-muted-foreground'>ر.س</span>
+                    </span>
                   </div>
-                  <div>
-                    <p className='text-xs text-muted-foreground font-semibold'>إجمالي المسافة</p>
-                    <p className='text-xl font-black text-foreground font-mono tabular-nums mt-0.5'>
-                      {totalKM.toFixed(1)}{' '}
-                      <span className='text-xs font-normal text-muted-foreground'>كم</span>
-                    </p>
-                  </div>
-                </div>
-
-                <div className='bg-card rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex items-center gap-3.5'>
-                  <div className='size-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0'>
-                    <Fuel className='size-5' />
-                  </div>
-                  <div>
-                    <p className='text-xs text-muted-foreground font-semibold'>إجمالي الوقود</p>
-                    <p className='text-xl font-black text-foreground font-mono tabular-nums mt-0.5'>
-                      {totalFuel.toFixed(2)}{' '}
-                      <span className='text-xs font-normal text-muted-foreground'>ريال</span>
-                    </p>
-                  </div>
-                </div>
-
-                <div className='bg-card rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-2xs flex items-center gap-3.5'>
-                  <div className='size-11 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center justify-center shrink-0'>
-                    <Users className='size-5' />
-                  </div>
-                  <div>
-                    <p className='text-xs text-muted-foreground font-semibold'>عدد المناديب</p>
-                    <p className='text-xl font-black text-foreground font-mono tabular-nums mt-0.5'>
+                  <div className='flex items-center gap-2'>
+                    <Users className='size-4 text-foreground' />
+                    <span className='text-xs font-semibold text-muted-foreground'>المناديب</span>
+                    <span className='font-mono text-sm font-black tabular-nums text-foreground'>
                       {rows.length}
-                    </p>
+                    </span>
                   </div>
                 </div>
+                <span className='text-xs font-semibold text-muted-foreground'>
+                  {formatArabicDate(selectedDate)}
+                </span>
               </div>
 
               {/* Main Employees Table */}
-              <Card className='overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xs'>
+              <Card className='overflow-hidden border border-border py-0 shadow-none'>
                 <CardHeader className='py-3.5 px-4 bg-muted/40 border-b border-border flex flex-row items-center justify-between'>
                   <CardTitle className='text-sm font-bold flex items-center gap-2'>
                     <Users className='size-4 text-primary' />
@@ -397,9 +377,9 @@ export default function DailyReportPage() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {rows.map((row) => (
+                        {rows.map((row, idx) => (
                           <TableRow
-                            key={`${row.employee_id}-${row.app_type}`}
+                            key={`${row.employee_id}-${row.app_type || 'none'}-${row.branch_name || ''}-${idx}`}
                             className='hover:bg-muted/30'
                           >
                             <TableCell className='font-bold text-sm text-foreground'>

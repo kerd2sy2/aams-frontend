@@ -39,6 +39,8 @@ import { getAdminUser } from '@/lib/aams/auth';
 import { employeeApi, roleApi, branchApi } from '@/lib/aams/services';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { useLocale } from '@/components/layout/locale-provider';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import type { Employee, PaginatedResponse, Role, Branch } from '@/types/aams';
 import {
   Building2,
@@ -98,7 +100,7 @@ export default function EmployeesPage() {
     router.push(`/dashboard/employees/${empId}`);
   };
 
-  const [search, setSearch] = useState('');
+  const [search] = usePageSearch('ابحث في الموظفين بالاسم، الجوال، أو الهوية...');
   const [selectedDept, setSelectedDept] = useState<DepartmentFilter>('ALL');
   const [selectedBranch, setSelectedBranch] = useState<string>('ALL');
   const [page, setPage] = useState(1);
@@ -112,10 +114,10 @@ export default function EmployeesPage() {
   const canDelete = !getAdminUser()?.branch_id;
 
   const { data, isLoading } = useOfflineQuery<PaginatedResponse<Employee>>({
-    queryKey: ['employees', search, page],
+    queryKey: ['employees', page],
     queryFn: () =>
-      employeeApi.getAll({ search, page, limit: 150, sort_by: 'key_number', order: 'asc' }),
-    cacheKey: `employees_page_${page}_${search}`
+      employeeApi.getAll({ page, limit: 500, sort_by: 'key_number', order: 'asc' }),
+    cacheKey: `employees_page_${page}`
   });
 
   // Fetch available system roles
@@ -306,8 +308,23 @@ export default function EmployeesPage() {
       return true;
     });
 
-    return list.sort(sortEmployeesByKey);
-  }, [allEmployees, selectedDept, selectedBranch]);
+    const searched = search.trim()
+      ? list.filter((emp) =>
+          smartMatch(
+            search,
+            emp.name,
+            emp.phone,
+            emp.employee_number,
+            emp.national_id,
+            emp.application_id,
+            emp.key_number,
+            emp.motorcycle_number
+          )
+        )
+      : list;
+
+    return searched.sort(sortEmployeesByKey);
+  }, [allEmployees, selectedDept, selectedBranch, search]);
 
   // Group filtered employees by branch
   const branchGroups = useMemo<BranchGroup[]>(() => {
@@ -371,209 +388,70 @@ export default function EmployeesPage() {
   return (
     <PageContainer
       pageTitle={t('Employees')}
-      pageDescription='إدارة كافة موظفي الشركة، تصنيف الأقسام وتوزيع الصلاحيات'
+      pageHeaderAction={
+        <Link
+          href='/dashboard/employees/new'
+          className={cn(buttonVariants({ variant: 'brand', size: 'default' }), 'gap-1.5 font-bold')}
+        >
+          <Icons.add className='size-4' />
+          إضافة موظف
+        </Link>
+      }
     >
-      <div className='flex flex-col gap-5' dir={dir}>
-        {/* شريط تبويبات الأقسام للعمل */}
-        <div className='flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none'>
-          {[
-            {
-              id: 'ALL',
-              label: 'كافة الموظفين',
-              icon: Users,
-              count: deptCounts.ALL,
-              color: 'text-foreground'
-            },
-            {
-              id: 'DRIVER',
-              label: 'المناديب',
-              icon: Bike,
-              count: deptCounts.DRIVER,
-              color: 'text-sky-500'
-            },
-            {
-              id: 'SUPERVISOR',
-              label: 'المشرفين',
-              icon: ShieldCheck,
-              count: deptCounts.SUPERVISOR,
-              color: 'text-blue-500'
-            },
-            {
-              id: 'ACCOUNTANT',
-              label: 'الحسابات والمالية',
-              icon: Briefcase,
-              count: deptCounts.ACCOUNTANT,
-              color: 'text-emerald-500'
-            },
-            {
-              id: 'OWNER',
-              label: 'المالك والإدارة',
-              icon: Crown,
-              count: deptCounts.OWNER,
-              color: 'text-amber-500'
-            },
-            {
-              id: 'MECHANIC',
-              label: 'ميكانيكي',
-              icon: Briefcase,
-              count: deptCounts.MECHANIC,
-              color: 'text-orange-500'
-            },
-            {
-              id: 'CLEANER',
-              label: 'كلينر',
-              icon: Users,
-              count: deptCounts.CLEANER,
-              color: 'text-slate-500'
-            }
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = selectedDept === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setSelectedDept(tab.id as DepartmentFilter)}
-                className={cn(
-                  'flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer shadow-2xs',
-                  isActive
-                    ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                    : 'bg-card text-muted-foreground hover:bg-muted/80 hover:text-foreground border-border/70'
-                )}
-              >
-                <Icon className={cn('size-4', isActive ? 'text-primary-foreground' : tab.color)} />
-                <span>{tab.label}</span>
-                <Badge
-                  variant='secondary'
-                  className={cn(
-                    'font-mono tabular-nums px-1.5 py-0.2 text-[11px] rounded-md font-extrabold',
-                    isActive
-                      ? 'bg-primary-foreground/20 text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  )}
-                >
-                  {tab.count}
-                </Badge>
-              </button>
-            );
-          })}
+      <div className='flex flex-col gap-4' dir={dir}>
+        {/* Compact Single-Row Filter Toolbar (Search is in Header) */}
+        <div className='flex flex-wrap items-center justify-between gap-2.5'>
+          <div className='grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center'>
+            <select
+              aria-label='القسم'
+              value={selectedDept}
+              onChange={(e) => setSelectedDept(e.target.value as DepartmentFilter)}
+              className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+            >
+              <option value='ALL'>كل الأقسام ({deptCounts.ALL})</option>
+              <option value='DRIVER'>المناديب ({deptCounts.DRIVER})</option>
+              <option value='SUPERVISOR'>المشرفين ({deptCounts.SUPERVISOR})</option>
+              <option value='ACCOUNTANT'>الحسابات ({deptCounts.ACCOUNTANT})</option>
+              <option value='OWNER'>الإدارة ({deptCounts.OWNER})</option>
+              <option value='MECHANIC'>ميكانيكي ({deptCounts.MECHANIC})</option>
+              <option value='CLEANER'>كلينر ({deptCounts.CLEANER})</option>
+            </select>
+
+            <select
+              aria-label='الفرع'
+              value={selectedBranch}
+              onChange={(e) => setSelectedBranch(e.target.value)}
+              className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+            >
+              <option value='ALL'>كل الفروع ({branchCounts['ALL'] || 0})</option>
+              <option value='0b52c83c-4a37-4950-8040-fcb00fa718b3'>
+                الفرع الأول ({branchCounts['0b52c83c-4a37-4950-8040-fcb00fa718b3'] || 0})
+              </option>
+              <option value='33b1e65f-074c-4c51-af38-32e13c1fb9a6'>
+                الفرع الثاني ({branchCounts['33b1e65f-074c-4c51-af38-32e13c1fb9a6'] || 0})
+              </option>
+              {branchesList
+                .filter(
+                  (b) =>
+                    b.id !== '0b52c83c-4a37-4950-8040-fcb00fa718b3' &&
+                    b.id !== '33b1e65f-074c-4c51-af38-32e13c1fb9a6'
+                )
+                .map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({branchCounts[b.id] || 0})
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          <span className='inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground'>
+            <Users className='size-3.5 text-foreground' />
+            <span className='font-mono tabular-nums text-foreground'>
+              {filteredEmployees.length}
+            </span>
+            <span>موظف</span>
+          </span>
         </div>
-
-        {/* شريط اختيار الفرع */}
-        <div className='flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none'>
-          {[
-            {
-              id: 'ALL',
-              label: 'كافة الفروع',
-              count: branchCounts['ALL'] || 0,
-              icon: Building2
-            },
-            {
-              id: '0b52c83c-4a37-4950-8040-fcb00fa718b3',
-              label: 'الفرع الأول',
-              count: branchCounts['0b52c83c-4a37-4950-8040-fcb00fa718b3'] || 0,
-              icon: Building2
-            },
-            {
-              id: '33b1e65f-074c-4c51-af38-32e13c1fb9a6',
-              label: 'الفرع الثاني',
-              count: branchCounts['33b1e65f-074c-4c51-af38-32e13c1fb9a6'] || 0,
-              icon: Building2
-            },
-            ...branchesList
-              .filter(
-                (b) =>
-                  b.id !== '0b52c83c-4a37-4950-8040-fcb00fa718b3' &&
-                  b.id !== '33b1e65f-074c-4c51-af38-32e13c1fb9a6'
-              )
-              .map((b) => ({
-                id: b.id,
-                label: b.name,
-                count: branchCounts[b.id] || 0,
-                icon: Building2
-              }))
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = selectedBranch === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setSelectedBranch(tab.id)}
-                className={cn(
-                  'flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer shadow-2xs',
-                  isActive
-                    ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                    : 'bg-card text-muted-foreground hover:bg-muted/80 hover:text-foreground border-border/70'
-                )}
-              >
-                <Icon
-                  className={cn('size-4', isActive ? 'text-primary-foreground' : 'text-primary')}
-                />
-                <span>{tab.label}</span>
-                <Badge
-                  variant='secondary'
-                  className={cn(
-                    'font-mono tabular-nums px-1.5 py-0.2 text-[11px] rounded-md font-extrabold',
-                    isActive
-                      ? 'bg-primary-foreground/20 text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  )}
-                >
-                  {tab.count}
-                </Badge>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* شريط البحث والإحصائيات والإجراءات */}
-        <Card className='shadow-xs'>
-          <CardContent className='flex flex-col items-stretch justify-between gap-3 p-4 sm:flex-row sm:items-center'>
-            <div className='relative w-full sm:max-w-md'>
-              <Icons.search className='text-muted-foreground pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 start-2.5' />
-              <Input
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder='ابحث بالاسم، رقم الجوال، الهوية الوطنية...'
-                className='ps-9 text-right'
-              />
-            </div>
-            <div className='flex items-center gap-3 flex-wrap justify-between sm:justify-end'>
-              <div className='flex items-center gap-2 text-xs sm:text-sm font-semibold text-muted-foreground'>
-                <span className='flex items-center gap-1.5'>
-                  <Users className='size-4 text-primary' />
-                  النتائج:
-                </span>
-                <Badge variant='secondary' className='font-bold font-mono tabular-nums'>
-                  {filteredEmployees.length}
-                </Badge>
-                <span>موظف</span>
-
-                <span className='mx-1 text-border'>|</span>
-
-                <span className='flex items-center gap-1.5'>
-                  <Building2 className='size-4 text-primary' />
-                  الفروع:
-                </span>
-                <Badge variant='outline' className='font-bold font-mono tabular-nums'>
-                  {branchGroups.length}
-                </Badge>
-              </div>
-
-              <div className='flex items-center gap-2'>
-                <Link
-                  href='/dashboard/employees/new'
-                  className={cn(buttonVariants({ size: 'sm' }), 'gap-1.5 font-bold shadow-xs')}
-                >
-                  <Icons.add className='size-4' />
-                  إضافة موظف
-                </Link>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
 
         {isLoading ? (
           <Card className='text-muted-foreground p-12 text-center text-sm shadow-xs'>
@@ -613,10 +491,10 @@ export default function EmployeesPage() {
                       <div className='flex items-center gap-3 min-w-0'>
                         <div
                           className={cn(
-                            'size-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs border',
+                            'flex size-10 shrink-0 items-center justify-center rounded-xl',
                             isUnassigned
-                              ? 'bg-muted text-muted-foreground border-border'
-                              : 'bg-primary/10 text-primary border-primary/20'
+                              ? 'bg-muted text-muted-foreground'
+                              : 'bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/25 dark:text-[#f5f5f5]'
                           )}
                         >
                           <Building2 className='size-5' />

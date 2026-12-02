@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -66,7 +68,7 @@ export default function IdentifiersPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery] = usePageSearch('ابحث في المعرفات بالاسم، الهوية، أو الكود...');
   const [statusFilter, setStatusFilter] = useState<
     'ALL' | 'ACTIVE' | 'BLOCKED' | 'LINKED' | 'UNLINKED'
   >('ALL');
@@ -404,33 +406,21 @@ export default function IdentifiersPage() {
         if (statusFilter === 'LINKED' && !item.employee_id) return false;
         if (statusFilter === 'UNLINKED' && item.employee_id) return false;
 
-        // Search query
+        // Smart Arabic & typo-tolerant search query
         if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase().trim();
-          const nameMatch = item.name?.toLowerCase().includes(q);
-          const nameArMatch = item.name_ar?.toLowerCase().includes(q);
-          const nameEnMatch = item.name_en?.toLowerCase().includes(q);
-          const codeMatch = item.code?.toLowerCase().includes(q);
-          const ninjaMatch = item.ninja_id?.toLowerCase().includes(q);
-          const natMatch = item.national_id?.toLowerCase().includes(q);
-          const mobileMatch = item.mobile?.toLowerCase().includes(q);
-          const emailMatch = item.email?.toLowerCase().includes(q);
-          const appMatch = item.app_name?.toLowerCase().includes(q);
-          const empNameMatch = item.employee?.name?.toLowerCase().includes(q);
-          const empKeyMatch = item.employee?.key_number?.toLowerCase().includes(q);
-
-          return (
-            nameMatch ||
-            nameArMatch ||
-            nameEnMatch ||
-            codeMatch ||
-            ninjaMatch ||
-            natMatch ||
-            mobileMatch ||
-            emailMatch ||
-            appMatch ||
-            empNameMatch ||
-            empKeyMatch
+          return smartMatch(
+            searchQuery,
+            item.name,
+            item.name_ar,
+            item.name_en,
+            item.code,
+            item.ninja_id,
+            item.national_id,
+            item.mobile,
+            item.email,
+            item.app_name,
+            item.employee?.name,
+            item.employee?.key_number
           );
         }
 
@@ -446,118 +436,67 @@ export default function IdentifiersPage() {
 
   return (
     <PageContainer
-      pageTitle='سجل المعرفات والتطبيقات'
-      pageDescription='إدارة جميع معرفات كباتن التطبيقات (نينجا وكيتا)، تعديل الأسماء بالعربي والإنجليزي، ربط المندوب، والتحكم في حظر المعرفات'
+      pageTitle='المعرفات والتطبيقات'
       pageHeaderAction={
-        <div className='flex items-center gap-2'>
-          {/* Refresh Button */}
+        <div className='flex flex-wrap items-center gap-2'>
           <Button
             variant='outline'
             size='sm'
             onClick={() => loadData(true)}
             disabled={refreshing}
-            className='gap-1.5 h-8'
+            className='gap-1.5'
           >
             <Icons.spinner className={cn('size-3.5', refreshing && 'animate-spin')} />
             تحديث
           </Button>
 
-          {/* Add Identifier Button */}
-          <Button size='sm' onClick={handleOpenCreate} className='gap-1.5 h-8 font-medium'>
+          <Button
+            variant='brand'
+            size='default'
+            onClick={handleOpenCreate}
+            className='gap-1.5 font-bold'
+          >
             <Plus className='size-4' />
-            إضافة معرف جديد
+            إضافة معرف
           </Button>
         </div>
       }
     >
       <div className='space-y-4'>
-        {/* Filters and Search Bar */}
-        <div className='flex flex-col gap-3 border-b pb-3'>
-          <div className='flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3'>
-            {/* App Filter Buttons */}
-            <div className='flex flex-wrap items-center gap-1.5'>
-              <span className='text-xs font-semibold text-muted-foreground me-1'>التطبيق:</span>
-              <Button
-                size='sm'
-                variant={appFilter === 'ALL' ? 'default' : 'outline'}
-                className='h-8 text-xs'
-                onClick={() => setAppFilter('ALL')}
-              >
-                جميع التطبيقات ({totalCount})
-              </Button>
-              <Button
-                size='sm'
-                variant={appFilter === 'NINJA' ? 'default' : 'outline'}
-                className='h-8 text-xs font-semibold'
-                onClick={() => setAppFilter('NINJA')}
-              >
-                نینجا ({ninjaCount})
-              </Button>
-              <Button
-                size='sm'
-                variant={appFilter === 'KEETA' ? 'default' : 'outline'}
-                className='h-8 text-xs font-semibold'
-                onClick={() => setAppFilter('KEETA')}
-              >
-                كيتا ({keetaCount})
-              </Button>
-            </div>
+        {/* Compact Filter Bar (Search is in Header) */}
+        <div className='flex flex-wrap items-center justify-between gap-2.5'>
+          <div className='grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center'>
+            <select
+              aria-label='التطبيق'
+              value={appFilter}
+              onChange={(e) => setAppFilter(e.target.value as 'ALL' | 'NINJA' | 'KEETA')}
+              className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+            >
+              <option value='ALL'>كل التطبيقات ({totalCount})</option>
+              <option value='NINJA'>نينجا ({ninjaCount})</option>
+              <option value='KEETA'>كيتا ({keetaCount})</option>
+            </select>
 
-            <div className='relative w-full sm:w-80'>
-              <Icons.search className='text-muted-foreground pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2' />
-              <Input
-                placeholder='بحث بالاسم العربي، الإنجليزي، الهوية، أو المعرف...'
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className='h-9 ps-9 text-xs'
-              />
-            </div>
+            <select
+              aria-label='الحالة'
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(
+                  e.target.value as 'ALL' | 'ACTIVE' | 'BLOCKED' | 'LINKED' | 'UNLINKED'
+                )
+              }
+              className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+            >
+              <option value='ALL'>كل الحالات ({totalCount})</option>
+              <option value='ACTIVE'>النشطة ({activeCount})</option>
+              <option value='BLOCKED'>المحظورة ({blockedCount})</option>
+              <option value='LINKED'>مرتبط بمندوب ({linkedCount})</option>
+              <option value='UNLINKED'>غير مرتبط ({unlinkedCount})</option>
+            </select>
           </div>
-
-          {/* Status Filter Buttons */}
-          <div className='flex flex-wrap items-center gap-1.5'>
-            <span className='text-xs font-semibold text-muted-foreground me-1'>الحالة:</span>
-            <Button
-              size='sm'
-              variant={statusFilter === 'ALL' ? 'secondary' : 'ghost'}
-              className='h-7 text-xs px-2.5'
-              onClick={() => setStatusFilter('ALL')}
-            >
-              الكل
-            </Button>
-            <Button
-              size='sm'
-              variant={statusFilter === 'ACTIVE' ? 'secondary' : 'ghost'}
-              className='h-7 text-xs px-2.5 text-emerald-600'
-              onClick={() => setStatusFilter('ACTIVE')}
-            >
-              النشطة ({activeCount})
-            </Button>
-            <Button
-              size='sm'
-              variant={statusFilter === 'BLOCKED' ? 'destructive' : 'ghost'}
-              className='h-7 text-xs px-2.5'
-              onClick={() => setStatusFilter('BLOCKED')}
-            >
-              المحظورة ({blockedCount})
-            </Button>
-            <Button
-              size='sm'
-              variant={statusFilter === 'LINKED' ? 'secondary' : 'ghost'}
-              className='h-7 text-xs px-2.5'
-              onClick={() => setStatusFilter('LINKED')}
-            >
-              مرتبط بمندوب ({linkedCount})
-            </Button>
-            <Button
-              size='sm'
-              variant={statusFilter === 'UNLINKED' ? 'secondary' : 'ghost'}
-              className='h-7 text-xs px-2.5 text-amber-600'
-              onClick={() => setStatusFilter('UNLINKED')}
-            >
-              غير مرتبط ({unlinkedCount})
-            </Button>
-          </div>
+          <span className='text-xs font-bold text-muted-foreground'>
+            <span className='font-mono tabular-nums text-foreground'>{filteredIdentifiers.length}</span> معرّف
+          </span>
         </div>
 
         {/* Table of Identifiers */}

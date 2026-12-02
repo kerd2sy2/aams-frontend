@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,7 +47,7 @@ export default function FuelLogsPage() {
   const [loading, setLoading] = useState(true);
 
   // Filter state
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = usePageSearch('ابحث في الوقود بالاسم، اللوحة، أو المحطة...');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
@@ -184,14 +186,8 @@ export default function FuelLogsPage() {
   };
 
   const filteredLogs = logs.filter((l) => {
-    if (!search) return true;
-    const s = search.toLowerCase();
-    return (
-      l.vehicle_plate?.toLowerCase().includes(s) ||
-      l.employee?.name?.toLowerCase().includes(s) ||
-      l.station_name?.toLowerCase().includes(s) ||
-      l.notes?.toLowerCase().includes(s)
-    );
+    if (!search.trim()) return true;
+    return smartMatch(search, l.vehicle_plate, l.employee?.name, l.station_name, l.notes);
   });
 
   const avgPerLiter =
@@ -199,70 +195,49 @@ export default function FuelLogsPage() {
 
   return (
     <PageContainer
-      pageTitle='سجلات وتتبع الوقود'
-      pageDescription='تتبع فواتير واستهلاك الوقود للمناديب وأسطول الدبابات بدقة'
+      pageTitle='سجلات الوقود'
       pageHeaderAction={
-        <Button onClick={handleOpenAdd} className='gap-2 font-bold shadow-xs'>
+        <Button variant='brand' onClick={handleOpenAdd} className='gap-2 font-bold'>
           <Icons.add className='size-4' />
-          تسجيل تعبئة وقود
+          تسجيل وقود
         </Button>
       }
     >
       <div className='flex flex-1 flex-col gap-4' dir='rtl'>
-        {/* Filters */}
-        <Card>
-          <CardContent className='p-4'>
-            <div className='grid gap-4 md:grid-cols-4'>
-              <div>
-                <Label className='text-xs text-slate-500'>بحث (اسم، لوحة، محطة)</Label>
-                <div className='relative mt-1'>
-                  <Icons.search className='absolute right-3 top-2.5 h-4 w-4 text-slate-400' />
-                  <Input
-                    placeholder='ابحث في السجلات...'
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className='pr-9'
-                  />
-                </div>
-              </div>
-              <div>
-                <Label className='text-xs text-slate-500'>من تاريخ</Label>
-                <Input
-                  type='date'
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className='mt-1'
-                />
-              </div>
-              <div>
-                <Label className='text-xs text-slate-500'>إلى تاريخ</Label>
-                <Input
-                  type='date'
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className='mt-1'
-                />
-              </div>
-              <div className='flex items-end gap-2'>
-                <Button
-                  variant='outline'
-                  onClick={() => {
-                    setSearch('');
-                    setStartDate('');
-                    setEndDate('');
-                    fetchLogs();
-                  }}
-                  className='w-full'
-                >
-                  إعادة ضبط
-                </Button>
-                <Button onClick={fetchLogs} className='w-full'>
-                  تطبيق الفلاتر
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        {/* Compact Date Filter Row (Search is in Header) */}
+        <div className='flex flex-wrap items-center gap-2'>
+          <Input
+            type='date'
+            aria-label='من تاريخ'
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className='w-[155px] bg-card'
+          />
+          <Input
+            type='date'
+            aria-label='إلى تاريخ'
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className='w-[155px] bg-card'
+          />
+          <Button onClick={fetchLogs} size='sm'>
+            تطبيق
+          </Button>
+          {(startDate || endDate || search) && (
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => {
+                setSearch('');
+                setStartDate('');
+                setEndDate('');
+                fetchLogs();
+              }}
+            >
+              مسح
+            </Button>
+          )}
+        </div>
 
         {/* Data Table */}
         <Card>

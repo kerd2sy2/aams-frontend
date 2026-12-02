@@ -28,7 +28,7 @@ export function LocaleProvider({
   children: React.ReactNode;
 }) {
   const [locale, setLocaleState] = React.useState<Locale>(initialLocale);
-  const dir: 'ltr' | 'rtl' = locale === 'ar' ? 'rtl' : 'ltr';
+  const dir: 'ltr' | 'rtl' = locale === 'en' ? 'ltr' : 'rtl';
 
   const setLocale = React.useCallback((next: Locale) => {
     setLocaleState(next);

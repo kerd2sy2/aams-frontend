@@ -35,6 +35,8 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { useLocale } from '@/components/layout/locale-provider';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import {
   IconGauge,
   IconCheck,
@@ -87,7 +89,7 @@ export default function OdometerAuditView() {
   }
 
   // Filters State - Default to 'pending' to load uncertified requests first and immediately
-  const [search, setSearch] = useState('');
+  const [search] = usePageSearch('ابحث في الموافقات بالاسم، الهوية، أو الدباب...');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'reviewed'>('pending');
   const [editedOnly, setEditedOnly] = useState(false);
   const [dateFilter, setDateFilter] = useState<'today' | '7days' | 'month' | 'all'>('all');
@@ -211,13 +213,16 @@ export default function OdometerAuditView() {
   // Filtered sessions
   const filteredSessions = useMemo(() => {
     const list = sessions.filter((s) => {
-      // Search match
+      // Smart Arabic & typo-tolerant search match
       if (search.trim()) {
-        const q = search.toLowerCase();
-        const empName = (s.employee_name || s.employee?.name || '').toLowerCase();
-        const nationalId = (s.national_id || s.employee?.national_id || '').toLowerCase();
-        const bikeNum = (s.motorcycle_number || '').toLowerCase();
-        if (!empName.includes(q) && !nationalId.includes(q) && !bikeNum.includes(q)) {
+        if (
+          !smartMatch(
+            search,
+            s.employee_name || s.employee?.name,
+            s.national_id || s.employee?.national_id,
+            s.motorcycle_number
+          )
+        ) {
           return false;
         }
       }
@@ -263,188 +268,95 @@ export default function OdometerAuditView() {
   };
 
   return (
-    <div className='space-y-6 pb-12' dir='rtl'>
-      {/* Header */}
-      <div className='flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-border/50 pb-4'>
-        <div>
-          <h1 className='text-2xl font-bold tracking-tight text-foreground flex items-center gap-2'>
-            <IconGauge className='h-7 w-7 text-primary' />
-            مراجعة وتصديق عدادات الشفتات
-          </h1>
-          <p className='text-sm text-muted-foreground mt-1'>
-            لوحة مخصصة للمشرفين لمراجعة وتعديل ومصادقة الطلبات والعدادات الميدانية
-          </p>
+    <div className='space-y-4 pb-8' dir='rtl'>
+      {/* Clean 1-Line Top Bar + Inline Stats */}
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5'>
+          <h1 className='text-xl font-black tracking-tight text-foreground'>الموافقات</h1>
+          <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted-foreground'>
+            <span>
+              بانتظار المصادقة{' '}
+              <strong className='font-mono font-extrabold tabular-nums text-[#e15200] dark:text-[#ff8d4c]'>
+                {stats.pending}
+              </strong>
+            </span>
+            <span className='text-border'>|</span>
+            <span>
+              معتمد{' '}
+              <strong className='font-mono font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400'>
+                {stats.reviewed}
+              </strong>
+            </span>
+            <span className='text-border'>|</span>
+            <span>
+              الكل{' '}
+              <strong className='font-mono font-extrabold tabular-nums text-foreground'>
+                {stats.total}
+              </strong>
+            </span>
+            {stats.edited > 0 && (
+              <>
+                <span className='text-border'>|</span>
+                <span>
+                  معدّل{' '}
+                  <strong className='font-mono font-extrabold tabular-nums text-foreground'>
+                    {stats.edited}
+                  </strong>
+                </span>
+              </>
+            )}
+          </div>
         </div>
-        <div className='flex items-center gap-2'>
+
+        {/* Compact Single-Row Filters (Search is in Header) */}
+        <div className='flex flex-wrap items-center gap-2'>
+          <select
+            aria-label='الحالة'
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as 'all' | 'pending' | 'reviewed')}
+            className='h-10 rounded-xl border border-input bg-card px-3 text-xs font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg'
+          >
+            <option value='pending'>بانتظار المصادقة ({stats.pending})</option>
+            <option value='all'>كل الحالات ({stats.total})</option>
+            <option value='reviewed'>مصادق عليه ({stats.reviewed})</option>
+          </select>
+
+          <select
+            aria-label='الفترة'
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value as 'today' | '7days' | 'month' | 'all')}
+            className='h-10 rounded-xl border border-input bg-card px-3 text-xs font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg'
+          >
+            <option value='all'>كل الفترات</option>
+            <option value='today'>اليوم</option>
+            <option value='7days'>آخر 7 أيام</option>
+            <option value='month'>الشهر الحالي</option>
+          </select>
+
+          <Button
+            variant={editedOnly ? 'default' : 'outline'}
+            size='sm'
+            onClick={() => setEditedOnly(!editedOnly)}
+            className='gap-1.5 text-xs'
+          >
+            <IconEdit className='size-3.5' />
+            <span>المعدّل فقط</span>
+          </Button>
+
           <Button
             variant='outline'
-            size='sm'
+            size='icon'
             onClick={() => refetch()}
-            className='flex items-center gap-1.5'
             disabled={isLoading}
+            title='تحديث'
           >
-            <IconRefresh className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-            تحديث البيانات
+            <IconRefresh className={`size-4 ${isLoading ? 'animate-spin' : ''}`} />
           </Button>
         </div>
       </div>
 
-      {/* KPI Stats Cards */}
-      <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'>
-        <Card className='border-border/60 bg-card shadow-xs'>
-          <CardContent className='p-5 flex items-center justify-between'>
-            <div>
-              <p className='text-xs font-medium text-muted-foreground'>إجمالي الشفتات المسجلة</p>
-              <h3 className='text-2xl font-bold text-foreground mt-1'>{stats.total}</h3>
-            </div>
-            <div className='h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary'>
-              <IconGauge className='h-6 w-6' />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className='border-border/60 bg-card shadow-xs'>
-          <CardContent className='p-5 flex items-center justify-between'>
-            <div>
-              <p className='text-xs font-medium text-amber-500'>بانتظار مصادقة المشرف</p>
-              <h3 className='text-2xl font-bold text-amber-500 mt-1'>{stats.pending}</h3>
-            </div>
-            <div className='h-12 w-12 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500'>
-              <IconClock className='h-6 w-6' />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className='border-border/60 bg-card shadow-xs'>
-          <CardContent className='p-5 flex items-center justify-between'>
-            <div>
-              <p className='text-xs font-medium text-emerald-500'>تمت المصادقة والاعتماد</p>
-              <h3 className='text-2xl font-bold text-emerald-500 mt-1'>{stats.reviewed}</h3>
-            </div>
-            <div className='h-12 w-12 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-500'>
-              <IconCheck className='h-6 w-6' />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className='border-border/60 bg-card shadow-xs'>
-          <CardContent className='p-5 flex items-center justify-between'>
-            <div>
-              <p className='text-xs font-medium text-indigo-500'>شفتات عُدلت بواسطة المشرف</p>
-              <h3 className='text-2xl font-bold text-indigo-500 mt-1'>{stats.edited}</h3>
-            </div>
-            <div className='h-12 w-12 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-500'>
-              <IconEdit className='h-6 w-6' />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Filters Bar */}
-      <Card className='border-border/60 bg-card/50 shadow-xs'>
-        <CardContent className='p-4 flex flex-col md:flex-row items-center gap-3 justify-between'>
-          <div className='flex flex-1 items-center gap-2 w-full md:w-auto'>
-            <div className='relative flex-1 max-w-sm'>
-              <IconSearch className='absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground' />
-              <Input
-                placeholder='ابحث بالاسم، الهوية، أو رقم الدباب...'
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className='pr-9 text-sm'
-              />
-            </div>
-
-            {/* Date Filters */}
-            <div className='flex items-center gap-1 bg-muted/60 p-1 rounded-lg'>
-              <Button
-                variant={dateFilter === 'today' ? 'default' : 'ghost'}
-                size='xs'
-                onClick={() => setDateFilter('today')}
-              >
-                اليوم
-              </Button>
-              <Button
-                variant={dateFilter === '7days' ? 'default' : 'ghost'}
-                size='xs'
-                onClick={() => setDateFilter('7days')}
-              >
-                7 أيام
-              </Button>
-              <Button
-                variant={dateFilter === 'month' ? 'default' : 'ghost'}
-                size='xs'
-                onClick={() => setDateFilter('month')}
-              >
-                الشهر الحالي
-              </Button>
-              <Button
-                variant={dateFilter === 'all' ? 'default' : 'ghost'}
-                size='xs'
-                onClick={() => setDateFilter('all')}
-              >
-                الكل
-              </Button>
-            </div>
-          </div>
-
-          <div className='flex items-center gap-2 w-full md:w-auto justify-end'>
-            {/* Status Filter */}
-            <div className='flex items-center gap-1 bg-muted/60 p-1 rounded-lg'>
-              <Button
-                variant={statusFilter === 'pending' ? 'default' : 'ghost'}
-                size='xs'
-                onClick={() => setStatusFilter('pending')}
-                className={
-                  statusFilter === 'pending'
-                    ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                    : 'text-amber-500 hover:text-amber-600'
-                }
-              >
-                بانتظار المصادقة (الأولوية)
-              </Button>
-              <Button
-                variant={statusFilter === 'all' ? 'default' : 'ghost'}
-                size='xs'
-                onClick={() => setStatusFilter('all')}
-              >
-                الكل
-              </Button>
-              <Button
-                variant={statusFilter === 'reviewed' ? 'default' : 'ghost'}
-                size='xs'
-                onClick={() => setStatusFilter('reviewed')}
-                className='text-emerald-500 hover:text-emerald-600'
-              >
-                مصادق عليه
-              </Button>
-            </div>
-
-            {/* Edited only toggle */}
-            <Button
-              variant={editedOnly ? 'default' : 'outline'}
-              size='sm'
-              onClick={() => setEditedOnly(!editedOnly)}
-              className='flex items-center gap-1.5 text-xs'
-            >
-              <IconEdit className='h-3.5 w-3.5' />
-              {editedOnly ? 'عرض الكل' : 'المعدل من المشرف فقط'}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Main Table */}
-      <Card className='border-border/60 shadow-xs overflow-hidden'>
-        <CardHeader className='p-4 border-b border-border/40 bg-muted/20 flex flex-row items-center justify-between'>
-          <div>
-            <CardTitle className='text-base font-semibold'>
-              سجل شفتات العمل ومراجعة وتصديق الطلبات
-            </CardTitle>
-            <CardDescription className='text-xs'>
-              عرض {filteredSessions.length} من أصل {sessions.length} شفت
-            </CardDescription>
-          </div>
-        </CardHeader>
+      {/* Main Clean Table */}
+      <Card className='overflow-hidden border-border py-0 shadow-none'>
         <CardContent className='p-0'>
           <div className='overflow-x-auto'>
             <Table>
@@ -452,10 +364,10 @@ export default function OdometerAuditView() {
                 <TableRow className='bg-muted/40 hover:bg-muted/40'>
                   <TableHead className='text-right'>المندوب والفرع</TableHead>
                   <TableHead className='text-right'>الدباب</TableHead>
-                  <TableHead className='text-center'>عداد البداية والصورة</TableHead>
-                  <TableHead className='text-center'>عداد النهاية والصورة</TableHead>
-                  <TableHead className='text-center'>المسافة والطلبات والوقود</TableHead>
-                  <TableHead className='text-center'>حالة المصادقة والتعديل</TableHead>
+                  <TableHead className='text-center'>عداد البداية</TableHead>
+                  <TableHead className='text-center'>عداد النهاية</TableHead>
+                  <TableHead className='text-center'>المسافة والطلبات</TableHead>
+                  <TableHead className='text-center'>الحالة</TableHead>
                   <TableHead className='text-center'>الإجراءات</TableHead>
                 </TableRow>
               </TableHeader>

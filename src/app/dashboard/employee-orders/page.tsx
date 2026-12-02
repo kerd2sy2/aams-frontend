@@ -8,6 +8,8 @@ import { reportApi, employeeApi, branchApi, workApi } from '@/lib/aams/services'
 import { formatRiyadh } from '@/lib/aams/riyadh-time';
 import { useLocale } from '@/components/layout/locale-provider';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -172,7 +174,7 @@ export default function EmployeeTotalOrdersPage() {
   const [customEndDate, setCustomEndDate] = useState<string>(() => formatDateInput(new Date()));
 
   // Filters state
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePageSearch('ابحث في طلبات المناديب بالاسم أو الهوية...');
   const [selectedBranch, setSelectedBranch] = useState<string>('ALL');
   const [selectedApp, setSelectedApp] = useState<string>('ALL');
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('all');
@@ -181,6 +183,16 @@ export default function EmployeeTotalOrdersPage() {
   // Side Sheet state for viewing an employee's detailed shift breakdown
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
   const [approvingAllForEmp, setApprovingAllForEmp] = useState(false);
+
+  // Sync deep-linked ?employeeId= and ?search= from Dashboard Top Performers cards
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const empId = params.get('employeeId');
+    const q = params.get('search');
+    if (empId) setSelectedEmployeeId(empId);
+    if (q) setSearchQuery(q);
+  }, [setSearchQuery]);
 
   // Compute effective start_date and end_date for the API query
   const dateRange = useMemo(() => {
@@ -446,21 +458,18 @@ export default function EmployeeTotalOrdersPage() {
     const q = searchQuery.trim().toLowerCase();
 
     const filtered = aggregatedRows.filter((row) => {
-      // Search filter
+      // Smart Arabic & typo-tolerant search filter
       if (q) {
-        const matchesName = row.employee_name.toLowerCase().includes(q);
-        const matchesNationalId = row.national_id.toLowerCase().includes(q);
-        const matchesEmpNumber = row.employee_number.toLowerCase().includes(q);
-        const matchesPhone = row.phone.toLowerCase().includes(q);
-        const matchesBike = row.motorcycle_number.toLowerCase().includes(q);
-        const matchesAppId = row.application_id.toLowerCase().includes(q);
         if (
-          !matchesName &&
-          !matchesNationalId &&
-          !matchesEmpNumber &&
-          !matchesPhone &&
-          !matchesBike &&
-          !matchesAppId
+          !smartMatch(
+            searchQuery,
+            row.employee_name,
+            row.national_id,
+            row.employee_number,
+            row.phone,
+            row.motorcycle_number,
+            row.application_id
+          )
         ) {
           return false;
         }
@@ -737,7 +746,7 @@ export default function EmployeeTotalOrdersPage() {
                     size='sm'
                     variant={periodPreset === item.id ? 'default' : 'outline'}
                     onClick={() => setPeriodPreset(item.id)}
-                    className='h-8 text-xs font-bold'
+                    className='min-h-9 text-xs font-bold md:h-8'
                   >
                     {item.label}
                   </Button>
@@ -750,7 +759,7 @@ export default function EmployeeTotalOrdersPage() {
                   <div className='bg-muted/50 flex items-center gap-1 rounded-xl border px-1.5 py-1'>
                     <Button
                       variant='ghost'
-                      size='icon-xs'
+                      size='icon-sm'
                       onClick={handlePrevMonth}
                       title='الشهر السابق'
                     >
@@ -760,11 +769,11 @@ export default function EmployeeTotalOrdersPage() {
                       type='month'
                       value={selectedMonth}
                       onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-                      className='bg-transparent px-2 py-0.5 text-center font-mono text-sm font-bold focus:outline-none'
+                      className='bg-transparent px-2 py-1 text-center font-mono text-sm font-bold focus:outline-none'
                     />
                     <Button
                       variant='ghost'
-                      size='icon-xs'
+                      size='icon-sm'
                       onClick={handleNextMonth}
                       title='الشهر التالي'
                     >
@@ -781,7 +790,7 @@ export default function EmployeeTotalOrdersPage() {
                         type='date'
                         value={customStartDate}
                         onChange={(e) => setCustomStartDate(e.target.value)}
-                        className='h-8 w-[145px] font-mono text-xs'
+                        className='w-[155px] font-mono text-xs'
                       />
                     </div>
                     <div className='flex items-center gap-1.5'>
@@ -790,7 +799,7 @@ export default function EmployeeTotalOrdersPage() {
                         type='date'
                         value={customEndDate}
                         onChange={(e) => setCustomEndDate(e.target.value)}
-                        className='h-8 w-[145px] font-mono text-xs'
+                        className='w-[155px] font-mono text-xs'
                       />
                     </div>
                   </div>
@@ -804,20 +813,8 @@ export default function EmployeeTotalOrdersPage() {
           </CardContent>
         </Card>
 
-        {/* Search, Branch, App & Status Filters */}
-        <Card className='no-print border-border/70 shadow-xs'>
-          <CardContent className='space-y-3 p-4'>
-            <div className='grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5'>
-              {/* Search */}
-              <div className='relative lg:col-span-2'>
-                <Search className='text-muted-foreground pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2' />
-                <Input
-                  placeholder='ابحث بالاسم، رقم الهوية، الرقم الوظيفي، رقم الدراجة، أو معرف التطبيق...'
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className='ps-9 text-sm'
-                />
-              </div>
+        {/* Branch, App, Status & Sort Filters (Search is in Header) */}
+        <div className='no-print grid grid-cols-2 gap-2 lg:grid-cols-4'>
 
               {/* Branch Filter */}
               <Select value={selectedBranch} onValueChange={(v) => setSelectedBranch(v || 'ALL')}>
@@ -867,73 +864,39 @@ export default function EmployeeTotalOrdersPage() {
                   <SelectItem value='name_asc'>الاسم أبجدياً (أ - ي)</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
 
-            {/* Quick Status Filter Pills */}
-            <div className='flex flex-wrap items-center justify-between gap-2 border-t pt-3'>
-              <div className='flex flex-wrap items-center gap-1.5'>
-                <span className='text-muted-foreground me-1 flex items-center gap-1 text-xs font-semibold'>
-                  <SlidersHorizontal className='size-3.5' />
-                  تصفية سريعة:
-                </span>
-                {(
-                  [
-                    { id: 'all', label: `جميع الموظفين (${aggregatedRows.length})` },
+              {/* Status Filter */}
+              <Select
+                value={activityFilter}
+                onValueChange={(v) => setActivityFilter((v as typeof activityFilter) || 'all')}
+              >
+                <SelectTrigger className='w-full text-xs font-semibold'>
+                  <SelectValue placeholder='تصفية الحالة' />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='all'>جميع الموظفين ({aggregatedRows.length})</SelectItem>
+                  <SelectItem value='with_orders'>
+                    لديهم طلبات ({aggregatedRows.filter((r) => r.total_orders > 0).length})
+                  </SelectItem>
+                  <SelectItem value='has_pending'>
+                    بانتظار المصادقة (
                     {
-                      id: 'with_orders',
-                      label: `لديهم طلبات (${aggregatedRows.filter((r) => r.total_orders > 0).length})`
-                    },
-                    {
-                      id: 'has_pending',
-                      label: `بانتظار المصادقة (${aggregatedRows.filter((r) => r.pending_orders > 0 || r.pending_shifts_count > 0).length})`
-                    },
-                    {
-                      id: 'target_achieved',
-                      label: `حققوا التارجت 460+ (${aggregatedRows.filter((r) => r.total_orders >= MONTHLY_TARGET_ORDERS).length})`
-                    },
-                    {
-                      id: 'zero_orders',
-                      label: `بدون طلبات (${aggregatedRows.filter((r) => r.total_orders === 0).length})`
+                      aggregatedRows.filter(
+                        (r) => r.pending_orders > 0 || r.pending_shifts_count > 0
+                      ).length
                     }
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type='button'
-                    onClick={() => setActivityFilter(tab.id)}
-                    className={cn(
-                      'cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-bold transition-all',
-                      activityFilter === tab.id
-                        ? 'border-primary bg-primary text-primary-foreground shadow-2xs'
-                        : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              {(searchQuery ||
-                selectedBranch !== 'ALL' ||
-                selectedApp !== 'ALL' ||
-                activityFilter !== 'all') && (
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedBranch('ALL');
-                    setSelectedApp('ALL');
-                    setActivityFilter('all');
-                  }}
-                  className='h-7 text-xs font-bold text-rose-600 hover:text-rose-700'
-                >
-                  إعادة ضبط الفلاتر
-                </Button>
-              )}
+                    )
+                  </SelectItem>
+                  <SelectItem value='target_achieved'>
+                    حققوا التارجت 460+ (
+                    {aggregatedRows.filter((r) => r.total_orders >= MONTHLY_TARGET_ORDERS).length})
+                  </SelectItem>
+                  <SelectItem value='zero_orders'>
+                    بدون طلبات ({aggregatedRows.filter((r) => r.total_orders === 0).length})
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-          </CardContent>
-        </Card>
 
         {/* Main Content: Table & Mobile Cards */}
         {isLoading ? (

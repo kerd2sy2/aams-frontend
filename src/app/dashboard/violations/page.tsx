@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import PageContainer from '@/components/layout/page-container';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -74,7 +76,7 @@ export default function ViolationsPage() {
 
   // Filters
   const [activeTab, setActiveTab] = useState('ALL');
-  const [search, setSearch] = useState('');
+  const [search] = usePageSearch('ابحث في المخالفات برقم المخالفة أو المندوب...');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
@@ -268,14 +270,8 @@ export default function ViolationsPage() {
   };
 
   const filteredViolations = violations.filter((v) => {
-    if (!search) return true;
-    const s = search.toLowerCase();
-    return (
-      v.violation_number?.toLowerCase().includes(s) ||
-      v.vehicle_plate?.toLowerCase().includes(s) ||
-      v.reason?.toLowerCase().includes(s) ||
-      v.employee?.name?.toLowerCase().includes(s)
-    );
+    if (!search.trim()) return true;
+    return smartMatch(search, v.violation_number, v.vehicle_plate, v.reason, v.employee?.name);
   });
 
   const pendingAmount = Math.max(0, stats.totalAmount - stats.deductedAmount);
@@ -292,42 +288,29 @@ export default function ViolationsPage() {
       }
     >
       <div className='flex flex-1 flex-col gap-4' dir='rtl'>
-        {/* Tabs & Search */}
-        <div className='flex flex-col gap-4 md:flex-row md:items-center md:justify-between'>
-          <Tabs value={activeTab} onValueChange={setActiveTab} className='w-full md:w-auto'>
-            <TabsList className='grid grid-cols-5 w-full md:w-auto'>
-              <TabsTrigger value='ALL'>الكل</TabsTrigger>
-              <TabsTrigger value='RECORDED'>مسجلة</TabsTrigger>
-              <TabsTrigger value='PARTIAL'>مخصومة جزئياً</TabsTrigger>
-              <TabsTrigger value='DEDUCTED'>تم الخصم</TabsTrigger>
-              <TabsTrigger value='DISPUTED'>معترض عليها</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div className='flex gap-2'>
-            <div className='relative w-full md:w-64'>
-              <Icons.search className='absolute right-3 top-2.5 h-4 w-4 text-slate-400' />
-              <Input
-                placeholder='بحث برقم المخالفة أو المندوب...'
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className='pr-9'
-              />
-            </div>
-            <Button variant='outline' onClick={fetchViolations}>
-              <Icons.refresh className='h-4 w-4' />
-            </Button>
-          </div>
+        {/* Compact Status Filter (Search is in Header) */}
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <select
+            aria-label='حالة المخالفة'
+            value={activeTab}
+            onChange={(e) => setActiveTab(e.target.value)}
+            className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+          >
+            <option value='ALL'>كل المخالفات</option>
+            <option value='RECORDED'>مسجلة</option>
+            <option value='PARTIAL'>مخصومة جزئياً</option>
+            <option value='DEDUCTED'>تم الخصم</option>
+            <option value='DISPUTED'>معترض عليها</option>
+          </select>
+          <Button variant='outline' size='icon' onClick={fetchViolations} title='تحديث'>
+            <Icons.refresh className='size-4' />
+          </Button>
         </div>
 
         {/* Data Table */}
-        <Card>
-          <CardHeader>
-            <CardTitle>جدول المخالفات</CardTitle>
-            <CardDescription>قائمة المخالفات المرورية وحالة معالجتها وتجزئة السداد</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className='rounded-md border overflow-x-auto'>
+        <Card className='py-0'>
+          <CardContent className='p-0'>
+            <div className='overflow-x-auto'>
               <Table>
                 <TableHeader>
                   <TableRow className='bg-slate-50/75 dark:bg-slate-900/50'>
