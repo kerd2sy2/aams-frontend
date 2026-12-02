@@ -104,25 +104,28 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
   return (
     <section
       dir={dir}
-      className={cn('cb-pane flex h-full flex-col justify-between p-5', className)}
+      className={cn(
+        'flex h-full flex-col justify-between rounded-[20px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none',
+        className
+      )}
     >
       {/* Header + Segmented Pill Filter */}
       <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
         <div className='flex items-center gap-2.5'>
-          <div className='flex size-9 items-center justify-center rounded-xl bg-[var(--cb-primary-soft)] text-[var(--cb-primary-ink)]'>
-            <Trophy size={17} />
+          <div className='flex size-9 items-center justify-center rounded-xl bg-[#fef3c7] text-[#212121] dark:bg-amber-500/20 dark:text-[#f5f5f5]'>
+            <Trophy size={17} strokeWidth={2.2} />
           </div>
           <div>
-            <h2 className='text-[15px] font-extrabold'>
+            <h2 className='text-[15px] font-extrabold text-foreground'>
               {isAr ? 'أكثر 5 مناديب إنجازاً' : 'Top 5 Delegates'}
             </h2>
-            <p className='cb-faint text-xs font-semibold'>
+            <p className='text-[11px] font-semibold text-muted-foreground'>
               {isAr ? 'الأعلى إنتاجية في توصيل الطلبات' : 'Highest delivery productivity'}
             </p>
           </div>
         </div>
 
-        <div className='inline-flex items-center gap-0.5 rounded-full bg-[var(--cb-well)] p-1'>
+        <div className='inline-flex items-center gap-0.5 rounded-full bg-muted p-1'>
           {rangeTabs.map((tab) => {
             const active = range === tab.id;
             return (
@@ -133,8 +136,8 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
                 className={cn(
                   'rounded-full px-3 py-1 text-xs font-bold transition-all cursor-pointer',
                   active
-                    ? 'bg-[var(--cb-pill)] text-[var(--cb-on-pill)] shadow-xs'
-                    : 'cb-muted hover:text-[var(--cb-text)]'
+                    ? 'bg-[#212121] text-white shadow-xs dark:bg-[#f5f5f5] dark:text-[#141416]'
+                    : 'text-muted-foreground hover:text-foreground'
                 )}
               >
                 {tab.label}
@@ -151,7 +154,7 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
             <div key={i} className='h-14 animate-pulse rounded-2xl bg-[var(--cb-well)]' />
           ))
         ) : topEmployees.length === 0 ? (
-          <div className='cb-muted flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center text-xs font-semibold'>
+          <div className='flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center text-xs font-semibold text-muted-foreground'>
             <Package size={24} className='opacity-40' />
             <span>{isAr ? 'لا توجد طلبات مسجلة في هذه الفترة' : 'No orders in this period'}</span>
           </div>
@@ -167,43 +170,40 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
               <Link
                 key={emp.employee_id}
                 href={`/dashboard/employees/${emp.employee_id}`}
-                className='group flex items-center gap-3 rounded-2xl bg-[var(--cb-surface-2)] px-3.5 py-2.5 ring-1 ring-[var(--cb-line)] transition-all hover:bg-[var(--cb-glass-3)] hover:ring-[var(--cb-line-2)]'
+                className='group flex items-center gap-3 rounded-2xl border border-border/70 bg-muted/40 px-3.5 py-2.5 transition-all hover:border-[#212121]/20 hover:bg-muted/80 dark:hover:border-white/20'
               >
-                {/* Rank Badge */}
                 <span
                   className={cn(
                     'flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold',
-                    idx < 3 ? RANK_STYLE[idx] : 'bg-[var(--cb-well)] cb-muted'
+                    idx < 3 ? RANK_STYLE[idx] : 'bg-muted text-muted-foreground'
                   )}
                 >
                   {idx === 0 ? <Crown size={14} /> : idx + 1}
                 </span>
 
-                {/* Avatar */}
-                <Avatar className='size-9 shrink-0 ring-1 ring-[var(--cb-line)]'>
+                <Avatar className='size-9 shrink-0 ring-1 ring-border'>
                   {emp.personal_image ? (
                     <AvatarImage src={emp.personal_image} alt={emp.employee_name} />
                   ) : null}
-                  <AvatarFallback className='bg-[var(--cb-well)] text-xs font-bold'>
+                  <AvatarFallback className='bg-muted text-xs font-bold text-foreground'>
                     {initials || 'م'}
                   </AvatarFallback>
                 </Avatar>
 
-                {/* Name + Proportional Bar */}
                 <div className='min-w-0 flex-1'>
                   <div className='flex items-center justify-between gap-2'>
-                    <span className='truncate text-sm font-bold group-hover:text-[var(--cb-primary-ink)]'>
+                    <span className='truncate text-sm font-bold text-foreground'>
                       {emp.employee_name}
                     </span>
-                    <span className='shrink-0 text-sm font-extrabold' dir='ltr'>
+                    <span className='shrink-0 text-sm font-extrabold text-foreground' dir='ltr'>
                       {emp.total_orders.toLocaleString('en-US')}{' '}
-                      <span className='cb-faint text-[11px] font-semibold'>
+                      <span className='text-[11px] font-semibold text-muted-foreground'>
                         {isAr ? 'طلب' : 'ord'}
                       </span>
                     </span>
                   </div>
                   <div className='mt-1.5 flex items-center gap-2'>
-                    <div className='h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--cb-well)]'>
+                    <div className='h-1.5 flex-1 overflow-hidden rounded-full bg-muted'>
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${pct}%` }}
@@ -211,11 +211,11 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
                         className='h-full rounded-full'
                         style={{
                           background:
-                            idx === 0 ? 'linear-gradient(90deg, #ff8d4c, #e15200)' : 'var(--cb-c1)'
+                            idx === 0 ? 'linear-gradient(90deg, #ff8d4c, #e15200)' : '#212121'
                         }}
                       />
                     </div>
-                    <span className='cb-faint shrink-0 text-[10.5px] font-semibold'>
+                    <span className='shrink-0 text-[10.5px] font-semibold text-muted-foreground'>
                       {Math.round(emp.total_distance).toLocaleString('en-US')} {isAr ? 'كم' : 'km'}
                     </span>
                   </div>
@@ -223,7 +223,7 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
 
                 <ArrowUpLeft
                   size={15}
-                  className='cb-faint shrink-0 opacity-0 transition-opacity group-hover:opacity-100'
+                  className='shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100'
                 />
               </Link>
             );

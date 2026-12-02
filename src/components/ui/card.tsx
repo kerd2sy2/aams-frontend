@@ -12,7 +12,7 @@ function Card({
       data-slot='card'
       data-size={size}
       className={cn(
-        'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-[22px] bg-card py-(--card-spacing) text-sm text-card-foreground shadow-[0_14px_34px_-24px_rgba(20,32,42,0.22)] ring-1 ring-border/80 backdrop-blur-md transition-shadow hover:shadow-[0_18px_40px_-24px_rgba(225,82,0,0.16)] dark:shadow-[0_18px_40px_-24px_rgba(0,0,0,0.75)] [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-[22px] *:[img:last-child]:rounded-b-[22px]',
+        'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-[20px] border border-border bg-card py-(--card-spacing) text-sm text-card-foreground shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-[20px] *:[img:last-child]:rounded-b-[20px]',
         className
       )}
       {...props}
