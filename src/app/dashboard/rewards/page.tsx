@@ -295,7 +295,7 @@ export default function RewardsPage() {
                               <img
                                 src={getBanknoteSrc(item.amount)!}
                                 alt={`${item.amount} ر.س`}
-                                className='h-10 w-auto rounded-md border border-border/60 object-contain shadow-2xs'
+                                className='h-10 w-[88px] rounded-md border border-border/60 object-cover shadow-2xs'
                               />
                             </div>
                           ) : (
@@ -380,7 +380,7 @@ export default function RewardsPage() {
                           <img
                             src={getBanknoteSrc(item.amount)!}
                             alt={`${item.amount} ر.س`}
-                            className='h-10 w-auto shrink-0 rounded-md border border-border/60 object-contain'
+                            className='h-10 w-[88px] shrink-0 rounded-md border border-border/60 object-cover'
                           />
                         ) : (
                           <span className='shrink-0 font-mono text-lg font-black text-[#e15200] dark:text-[#ff8d4c]'>
@@ -467,7 +467,7 @@ export default function RewardsPage() {
                       <img
                         src={`/banknote/${denom}.png`}
                         alt={`${denom} ر.س`}
-                        className='h-14 w-full rounded-lg object-contain'
+                        className='aspect-[2.22/1] w-full rounded-lg object-cover'
                       />
                       {selected && (
                         <span className='absolute top-1.5 left-1.5 flex size-5 items-center justify-center rounded-full bg-[#e15200] text-white shadow-xs'>
@@ -629,7 +629,7 @@ export default function RewardsPage() {
                   <img
                     src={getBanknoteSrc(confirmTarget.amount)!}
                     alt={`${confirmTarget.amount} ر.س`}
-                    className='h-24 w-auto rounded-xl border border-border/60 object-contain shadow-xs'
+                    className='h-24 w-[214px] rounded-xl border border-border/60 object-cover shadow-xs'
                   />
                 ) : (
                   <p className='mt-1 font-mono text-2xl font-black text-[#e15200] dark:text-[#ff8d4c]'>
