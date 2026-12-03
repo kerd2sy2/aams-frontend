@@ -1,64 +1,70 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import {
+  Bike,
+  Building2,
+  ChevronDown,
+  Edit2,
+  ShieldCheck,
+  Trash2,
+  Users,
+  Wrench
+} from 'lucide-react';
 import PageContainer from '@/components/layout/page-container';
-import { Card, CardContent, CardDescription, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { useLocale } from '@/components/layout/locale-provider';
+import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
+import { employeeApi, roleApi, branchApi } from '@/lib/aams/services';
+import { smartMatch } from '@/lib/aams/smart-search';
+import { cn } from '@/lib/utils';
+
+function getWhatsAppURL(phone?: string | null, text?: string): string | null {
+  if (!phone) return null;
+  let digits = phone.replace(/\D/g, '');
+  if (!digits || digits.length < 8) return null;
+  if (digits.startsWith('05') && digits.length === 10) digits = `966${digits.slice(1)}`;
+  else if (digits.startsWith('5') && digits.length === 9) digits = `966${digits}`;
+  else if (digits.startsWith('00')) digits = digits.slice(2);
+  const query = text ? `?text=${encodeURIComponent(text)}` : '';
+  return `https://wa.me/${digits}${query}`;
+}
+import { Icons } from '@/components/icons';
+import { TableSkeleton } from '@/components/aams/skeletons';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger
-} from '@/components/ui/accordion';
-import {
   Table,
-  TableHeader,
   TableBody,
-  TableRow,
+  TableCell,
   TableHead,
-  TableCell
+  TableHeader,
+  TableRow
 } from '@/components/ui/table';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog';
-import { Icons } from '@/components/icons';
-import { cn, getWhatsAppURL } from '@/lib/utils';
-import { getAdminUser } from '@/lib/aams/auth';
-import { employeeApi, roleApi, branchApi } from '@/lib/aams/services';
-import { useOfflineQuery } from '@/hooks/use-offline-query';
-import { useLocale } from '@/components/layout/locale-provider';
-import { usePageSearch } from '@/components/layout/dashboard-search-context';
-import { smartMatch } from '@/lib/aams/smart-search';
-import type { Employee, PaginatedResponse, Role, Branch } from '@/types/aams';
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle
+} from '@/components/ui/sheet';
 import {
-  Building2,
-  Users,
-  MapPin,
-  ShieldCheck,
-  Briefcase,
-  Crown,
-  Bike,
-  Trash2,
-  Key
-} from 'lucide-react';
-
-interface BranchGroup {
-  id: string;
-  name: string;
-  employees: Employee[];
-}
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog';
+import type { Branch, Employee, PaginatedResponse, Role } from '@/types/aams';
 
 type DepartmentFilter =
   | 'ALL'
@@ -69,184 +75,286 @@ type DepartmentFilter =
   | 'ACCOUNTANT'
   | 'OWNER';
 
-const formatAppName = (appType?: string, appId?: string) => {
-  let name = '';
-  if (appType) {
-    const a = appType.toLowerCase().trim();
-    if (a === 'ninja' || a === 'نينجا') name = 'نينجا';
-    else if (a === 'keeta' || a === 'كيتا') name = 'كيتا';
-    else if (a === 'toyou' || a === 'تويو') name = 'تويو';
-    else if (a === 'hungerstation' || a === 'هنقرستيشن') name = 'هنقرستيشن';
-    else if (a === 'jahez' || a === 'جاهز') name = 'جاهز';
-    else if (a === 'mrsool' || a === 'مرسول') name = 'مرسول';
-    else if (a === 'shgardi' || a === 'شقرردي') name = 'شقرردي';
-    else if (a === 'other' || a === 'عام') name = 'عام';
-    else name = appType;
+type WorkStatusFilter = 'ALL' | 'ACTIVE' | 'UNAVAILABLE' | 'ABSCONDED_RESIGNED';
+
+interface BranchGroup {
+  id: string;
+  name: string;
+  subtitle: string;
+  isSupport?: boolean;
+  employees: Employee[];
+}
+
+const SUPPORT_ROLES = new Set(['SUPERVISOR', 'MECHANIC', 'CLEANER', 'WORKER']);
+
+function getWorkStatus(emp: Employee): string {
+  return String((emp as { work_status?: string }).work_status || 'ACTIVE').toUpperCase();
+}
+
+function isAbscondedOrResigned(emp: Employee): boolean {
+  return getWorkStatus(emp) === 'ABSCONDED_RESIGNED';
+}
+
+function getAppVisual(appType?: string, appId?: string) {
+  const raw = `${appType || ''} ${appId || ''}`.toLowerCase();
+  if (raw.includes('keeta') || raw.includes('كيتا')) {
+    return { label: 'كيتا', logo: '/keeta.png' };
   }
-  if (!name && appId) return appId;
-  if (name && appId && appId !== name) return `${name} (${appId})`;
-  return name || 'نينجا';
-};
+  if (raw.includes('ninja') || raw.includes('نينجا')) {
+    return { label: 'نينجا', logo: '/ninja.png' };
+  }
+  if (raw.includes('hunger') || raw.includes('هنجر') || raw.includes('هنقر')) {
+    return { label: 'هنقرستيشن', logo: '/hungerstation.png' };
+  }
+  if (raw.includes('toyou') || raw.includes('toyo') || raw.includes('تو يو')) {
+    return { label: 'تو يو', logo: '/toyou.png' };
+  }
+  return { label: appType?.trim() || '', logo: '' };
+}
+
+function compareKeys(a?: string | null, b?: string | null): number {
+  const cleanA = (a || '').trim();
+  const cleanB = (b || '').trim();
+  if (!cleanA && !cleanB) return 0;
+  if (!cleanA) return 1;
+  if (!cleanB) return -1;
+  const numA = parseInt(cleanA.replace(/\D/g, ''), 10);
+  const numB = parseInt(cleanB.replace(/\D/g, ''), 10);
+  if (!Number.isNaN(numA) && !Number.isNaN(numB) && numA !== numB) {
+    return numA - numB;
+  }
+  return cleanA.localeCompare(cleanB, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+function sortEmployeesByKey(a: Employee, b: Employee): number {
+  const aOut = isAbscondedOrResigned(a);
+  const bOut = isAbscondedOrResigned(b);
+  if (aOut !== bOut) return aOut ? 1 : -1;
+  const keyComp = compareKeys(a.key_number, b.key_number);
+  if (keyComp !== 0) return keyComp;
+  return (a.name || '').localeCompare(b.name || '', 'ar');
+}
+
+function WorkStatusBadge({ emp }: { emp: Employee }) {
+  const ws = getWorkStatus(emp);
+  if (ws === 'ABSCONDED_RESIGNED') {
+    return (
+      <span className='inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'>
+        هروب / استقالة
+      </span>
+    );
+  }
+  if (ws === 'SICK_LEAVE') {
+    return (
+      <span className='inline-flex items-center rounded-full border border-amber-300/70 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'>
+        مريض / حادث
+      </span>
+    );
+  }
+  if (ws === 'DOC_ISSUE') {
+    return (
+      <span className='inline-flex items-center rounded-full border border-rose-300/70 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'>
+        مشكلة رخصة / إقامة
+      </span>
+    );
+  }
+  return null;
+}
+
+function DepartmentPill({ role }: { role?: string }) {
+  const r = (role || 'DRIVER').toUpperCase();
+  if (r === 'OWNER' || r === 'MANAGEMENT') {
+    return (
+      <span className='inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300'>
+        إدارة
+      </span>
+    );
+  }
+  if (r === 'SUPERVISOR') {
+    return (
+      <span className='inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300'>
+        مشرف
+      </span>
+    );
+  }
+  if (r === 'ACCOUNTANT') {
+    return (
+      <span className='inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'>
+        حسابات
+      </span>
+    );
+  }
+  if (r === 'MECHANIC') {
+    return (
+      <span className='inline-flex items-center rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-[11px] font-bold text-orange-700 dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-300'>
+        ميكانيكي
+      </span>
+    );
+  }
+  if (r === 'CLEANER' || r === 'WORKER') {
+    return (
+      <span className='inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'>
+        كلينر
+      </span>
+    );
+  }
+  return (
+    <span className='inline-flex items-center rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground'>
+      مندوب
+    </span>
+  );
+}
+
+function EmployeeAvatar({ emp }: { emp: Employee }) {
+  const [imgErr, setImgErr] = useState(false);
+  return (
+    <div className='bg-muted relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/80'>
+      {emp.personal_image && !imgErr ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={emp.personal_image}
+          alt={emp.name}
+          referrerPolicy='no-referrer'
+          className='size-full object-cover'
+          onError={() => setImgErr(true)}
+        />
+      ) : (
+        <span className='text-xs font-extrabold text-muted-foreground'>
+          {(emp.name || 'م').slice(0, 2)}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export default function EmployeesPage() {
-  const queryClient = useQueryClient();
+  const { dir } = useLocale();
   const router = useRouter();
-  const { t, dir } = useLocale();
+  const queryClient = useQueryClient();
 
-  const handleNavigateToEmployee = (empId: string) => {
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem('employees_scroll_y', window.scrollY.toString());
-    }
-    router.push(`/dashboard/employees/${empId}`);
-  };
-
-  const [search] = usePageSearch('ابحث في الموظفين بالاسم، الجوال، أو الهوية...');
+  const [search] = usePageSearch('ابحث بالاسم، رقم المفتاح، الهوية، الجوال، اللوحة، أو المعرف...');
   const [selectedDept, setSelectedDept] = useState<DepartmentFilter>('ALL');
   const [selectedBranch, setSelectedBranch] = useState<string>('ALL');
-  const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<WorkStatusFilter>('ALL');
+
   const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
-
-  // Modal for quick role & permission assignment
   const [permissionTarget, setPermissionTarget] = useState<Employee | null>(null);
-  const [modalJobRole, setModalJobRole] = useState('DRIVER');
-  const [modalRoleId, setModalRoleId] = useState('');
-
-  const canDelete = !getAdminUser()?.branch_id;
+  const [modalJobRole, setModalJobRole] = useState<string>('DRIVER');
+  const [modalRoleId, setModalRoleId] = useState<string>('');
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   const { data, isLoading } = useOfflineQuery<PaginatedResponse<Employee>>({
-    queryKey: ['employees', page],
-    queryFn: () =>
-      employeeApi.getAll({ page, limit: 500, sort_by: 'key_number', order: 'asc' }),
-    cacheKey: `employees_page_${page}`
+    queryKey: ['employees', 1],
+    queryFn: () => employeeApi.getAll({ page: 1, limit: 500, sort_by: 'key_number', order: 'asc' }),
+    cacheKey: 'employees_page_1'
   });
 
-  // Fetch available system roles
-  const { data: rolesData } = useOfflineQuery({
+  const { data: rolesData } = useOfflineQuery<Role[]>({
     queryKey: ['roles-list'],
     queryFn: () => roleApi.getAll(),
     cacheKey: 'roles_all'
   });
-  const rolesList: Role[] = rolesData || [];
+  const rolesList = rolesData || [];
 
-  // Fetch branches
-  const { data: branchesData } = useOfflineQuery({
+  const { data: branchesData } = useOfflineQuery<Branch[]>({
     queryKey: ['branches-list'],
     queryFn: () => branchApi.getAll(),
     cacheKey: 'branches_all'
   });
-  const branchesList: Branch[] = branchesData || [];
+  const branchesList = branchesData || [];
 
   const branchMap = useMemo(() => {
-    const map = new Map<string, string>();
-    map.set('0b52c83c-4a37-4950-8040-fcb00fa718b3', 'الفرع الأول');
-    map.set('33b1e65f-074c-4c51-af38-32e13c1fb9a6', 'الفرع الثاني');
-    branchesList.forEach((b) => {
-      if (b.id && b.name) {
-        map.set(b.id, b.name);
-      }
-    });
-    return map;
+    const m = new Map<string, string>();
+    branchesList.forEach((b) => m.set(b.id, b.name));
+    return m;
   }, [branchesList]);
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => employeeApi.delete(id),
     onSuccess: () => {
-      toast.success('تم حذف الموظف بنجاح');
+      clearOfflineMemoryCache();
       queryClient.invalidateQueries({ queryKey: ['employees'] });
+      queryClient.invalidateQueries({ queryKey: ['all-employees-cache'] });
+      queryClient.invalidateQueries({ queryKey: ['all-employees-manual-entry'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      toast.success('تم أرشفة الموظف مع الاحتفاظ بجميع طلباته وسجلاته');
       setDeleteTarget(null);
     },
-    onError: () => {
-      toast.error('حدث خطأ أثناء حذف الموظف');
-    }
+    onError: () => toast.error('فشل في حذف الموظف')
   });
 
   const updateRoleMutation = useMutation({
     mutationFn: async ({
-      empId,
+      emp,
       jobRole,
       roleId
     }: {
-      empId: string;
+      emp: Employee;
       jobRole: string;
       roleId: string;
     }) => {
-      const selectedRole = rolesList.find((r) => r.id === roleId);
-      const perms = selectedRole?.permissions;
-      return employeeApi.update(empId, {
+      const matchedRole = rolesList.find((r) => r.id === roleId);
+      const perms = matchedRole
+        ? Array.isArray(matchedRole.permissions)
+          ? JSON.stringify(matchedRole.permissions)
+          : String(matchedRole.permissions || '[]')
+        : '[]';
+
+      return employeeApi.update(emp.id, {
+        name: emp.name,
+        national_id: emp.national_id,
+        phone: emp.phone || emp.employee_number || '',
         job_role: jobRole,
         role_id: roleId || undefined,
-        role_name: selectedRole?.name || undefined,
-        permissions: Array.isArray(perms) ? JSON.stringify(perms) : (perms as any) || undefined
-      });
+        role_name: matchedRole?.name || '',
+        clear_role: !roleId,
+        permissions: perms
+      } as Partial<Employee>);
     },
     onSuccess: () => {
-      toast.success('تم تحديث القسم والصلاحيات بنجاح!');
+      clearOfflineMemoryCache();
       queryClient.invalidateQueries({ queryKey: ['employees'] });
+      toast.success('تم تحديث القسم والصلاحيات بنجاح');
       setPermissionTarget(null);
     },
-    onError: (err: any) => {
-      toast.error(err?.response?.data?.error || 'حدث خطأ أثناء تحديث الصلاحيات');
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: { error?: string } } };
+      toast.error(e.response?.data?.error || 'فشل في تحديث الصلاحيات');
     }
   });
 
-  const allEmployees = data?.data ?? [];
+  const allEmployees = useMemo(() => data?.data || [], [data]);
 
-  // Restore scroll position when returning from employee details
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const savedScroll = sessionStorage.getItem('employees_scroll_y');
-    if (savedScroll && allEmployees.length > 0) {
-      const y = parseInt(savedScroll, 10);
-      const timer = setTimeout(() => {
-        window.scrollTo({ top: y, behavior: 'instant' });
-      }, 50);
-      return () => clearTimeout(timer);
-    }
-  }, [allEmployees.length]);
-
-  const isAbscondedOrResigned = (emp: Employee) =>
-    String((emp as { work_status?: string }).work_status || '').toUpperCase() ===
-    'ABSCONDED_RESIGNED';
-
-  const getWorkStatusBadge = (emp: Employee) => {
-    const ws = String((emp as { work_status?: string }).work_status || 'ACTIVE').toUpperCase();
-    if (ws === 'ABSCONDED_RESIGNED') {
-      return (
-        <span className='inline-flex items-center rounded-md border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'>
-          هروب / استقالة
-        </span>
-      );
-    }
-    if (ws === 'SICK_LEAVE') {
-      return (
-        <span className='inline-flex items-center rounded-md border border-amber-300/70 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'>
-          مريض / حادث
-        </span>
-      );
-    }
-    if (ws === 'DOC_ISSUE') {
-      return (
-        <span className='inline-flex items-center rounded-md border border-rose-300/70 bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'>
-          مشكلة رخصة / إقامة
-        </span>
-      );
-    }
-    return null;
-  };
-
-  // Countable employees (exclude هروب / استقالة from totals unless actively searching)
+  // Exclude هروب / استقالة from totals unless user is actively searching
   const countableEmployees = useMemo(
     () => (search.trim() ? allEmployees : allEmployees.filter((e) => !isAbscondedOrResigned(e))),
     [allEmployees, search]
   );
 
-  // Branch counts for filter
-  const branchCounts = useMemo(() => {
-    const counts: Record<string, number> = {
-      ALL: countableEmployees.length,
-      '0b52c83c-4a37-4950-8040-fcb00fa718b3': 0,
-      '33b1e65f-074c-4c51-af38-32e13c1fb9a6': 0
+  const summary = useMemo(() => {
+    let activeDrivers = 0;
+    let unavailable = 0;
+    let support = 0;
+    countableEmployees.forEach((emp) => {
+      const r = (emp.job_role || 'DRIVER').toUpperCase();
+      const ws = getWorkStatus(emp);
+      if (SUPPORT_ROLES.has(r)) {
+        support++;
+      } else if (r === 'DRIVER' || !r) {
+        if (ws === 'SICK_LEAVE' || ws === 'DOC_ISSUE') unavailable++;
+        else if (ws === 'ACTIVE' || ws === '') activeDrivers++;
+      }
+    });
+    return {
+      total: countableEmployees.length,
+      activeDrivers,
+      unavailable,
+      support
     };
+  }, [countableEmployees]);
+
+  const branchCounts = useMemo(() => {
+    const counts: Record<string, number> = { ALL: countableEmployees.length };
     countableEmployees.forEach((emp) => {
       const bId = emp.branch?.id || emp.branch_id || 'unassigned';
       counts[bId] = (counts[bId] || 0) + 1;
@@ -254,9 +362,8 @@ export default function EmployeesPage() {
     return counts;
   }, [countableEmployees]);
 
-  // Department counts
   const deptCounts = useMemo(() => {
-    const counts = {
+    const counts: Record<DepartmentFilter, number> = {
       ALL: countableEmployees.length,
       DRIVER: 0,
       SUPERVISOR: 0,
@@ -277,107 +384,68 @@ export default function EmployeesPage() {
     return counts;
   }, [countableEmployees]);
 
-  // Helper to compare key numbers numerically (e.g. 1, 2, ... 10, 11) with empty keys last
-  const compareKeys = (a?: string | null, b?: string | null): number => {
-    const cleanA = (a || '').trim();
-    const cleanB = (b || '').trim();
-
-    if (!cleanA && !cleanB) return 0;
-    if (!cleanA) return 1;
-    if (!cleanB) return -1;
-
-    const numA = parseInt(cleanA.replace(/\D/g, ''), 10);
-    const numB = parseInt(cleanB.replace(/\D/g, ''), 10);
-
-    const hasNumA = !isNaN(numA);
-    const hasNumB = !isNaN(numB);
-
-    if (hasNumA && hasNumB) {
-      if (numA !== numB) {
-        return numA - numB;
-      }
-      return cleanA.localeCompare(cleanB, undefined, { numeric: true, sensitivity: 'base' });
-    }
-
-    if (hasNumA && !hasNumB) return -1;
-    if (!hasNumA && hasNumB) return 1;
-
-    return cleanA.localeCompare(cleanB, undefined, { numeric: true, sensitivity: 'base' });
-  };
-
-  const sortEmployeesByKey = (a: Employee, b: Employee): number => {
-    // Always push هروب / استقالة to the very bottom of every list
-    const aOut = isAbscondedOrResigned(a);
-    const bOut = isAbscondedOrResigned(b);
-    if (aOut !== bOut) return aOut ? 1 : -1;
-    const keyComp = compareKeys(a.key_number, b.key_number);
-    if (keyComp !== 0) return keyComp;
-    return (a.name || '').localeCompare(b.name || '', 'ar');
-  };
-
-  // Filter employees by selected department and branch
   const filteredEmployees = useMemo(() => {
     const list = allEmployees.filter((emp) => {
-      // Branch filter
       if (selectedBranch !== 'ALL') {
         const bId = emp.branch?.id || emp.branch_id || 'unassigned';
         if (bId !== selectedBranch) return false;
       }
 
-      // Department filter
-      if (selectedDept === 'ALL') return true;
       const r = (emp.job_role || 'DRIVER').toUpperCase();
-      if (selectedDept === 'SUPERVISOR') return r === 'SUPERVISOR';
-      if (selectedDept === 'MECHANIC') return r === 'MECHANIC';
-      if (selectedDept === 'CLEANER') return r === 'CLEANER' || r === 'WORKER';
-      if (selectedDept === 'ACCOUNTANT') return r === 'ACCOUNTANT';
-      if (selectedDept === 'OWNER') return r === 'OWNER' || r === 'MANAGEMENT';
-      if (selectedDept === 'DRIVER')
-        return (
-          r === 'DRIVER' ||
-          ![
-            'SUPERVISOR',
-            'MECHANIC',
-            'CLEANER',
-            'WORKER',
-            'ACCOUNTANT',
-            'OWNER',
-            'MANAGEMENT'
-          ].includes(r)
+      if (selectedDept !== 'ALL') {
+        if (selectedDept === 'DRIVER') {
+          if (
+            ['SUPERVISOR', 'MECHANIC', 'CLEANER', 'WORKER', 'ACCOUNTANT', 'OWNER', 'MANAGEMENT'].includes(
+              r
+            )
+          ) {
+            return false;
+          }
+        } else if (selectedDept === 'CLEANER') {
+          if (r !== 'CLEANER' && r !== 'WORKER') return false;
+        } else if (selectedDept === 'OWNER') {
+          if (r !== 'OWNER' && r !== 'MANAGEMENT') return false;
+        } else if (r !== selectedDept) {
+          return false;
+        }
+      }
+
+      const ws = getWorkStatus(emp);
+      if (statusFilter === 'ACTIVE' && ws !== 'ACTIVE' && ws !== '') return false;
+      if (statusFilter === 'UNAVAILABLE' && ws !== 'SICK_LEAVE' && ws !== 'DOC_ISSUE') return false;
+      if (statusFilter === 'ABSCONDED_RESIGNED' && ws !== 'ABSCONDED_RESIGNED') return false;
+
+      if (search.trim()) {
+        return smartMatch(
+          search,
+          emp.name,
+          emp.phone,
+          emp.employee_number,
+          emp.national_id,
+          emp.application_id,
+          emp.key_number,
+          emp.motorcycle_number
         );
+      }
+
       return true;
     });
 
-    const searched = search.trim()
-      ? list.filter((emp) =>
-          smartMatch(
-            search,
-            emp.name,
-            emp.phone,
-            emp.employee_number,
-            emp.national_id,
-            emp.application_id,
-            emp.key_number,
-            emp.motorcycle_number
-          )
-        )
-      : list;
+    return list.sort(sortEmployeesByKey);
+  }, [allEmployees, selectedBranch, selectedDept, statusFilter, search]);
 
-    return searched.sort(sortEmployeesByKey);
-  }, [allEmployees, selectedDept, selectedBranch, search]);
-
-  // Group filtered employees by branch, with Supervisors / Mechanics / Cleaners in their own bottom card
   const branchGroups = useMemo<BranchGroup[]>(() => {
     const map = new Map<string, BranchGroup>();
-    const supportRoles = new Set(['SUPERVISOR', 'MECHANIC', 'CLEANER', 'WORKER']);
 
     filteredEmployees.forEach((emp) => {
-      const roleUpper = (emp.job_role || 'DRIVER').toUpperCase();
-      if (supportRoles.has(roleUpper)) {
+      const r = (emp.job_role || 'DRIVER').toUpperCase();
+      if (SUPPORT_ROLES.has(r)) {
         if (!map.has('support_staff')) {
           map.set('support_staff', {
             id: 'support_staff',
             name: 'المشرفين والميكانيكية والكلينر',
+            subtitle: 'طاقم الإشراف والصيانة والخدمات',
+            isSupport: true,
             employees: []
           });
         }
@@ -386,23 +454,16 @@ export default function EmployeesPage() {
       }
 
       const branchId = emp.branch?.id || emp.branch_id || 'unassigned';
-      let branchName = emp.branch?.name || branchMap.get(branchId);
-      if (!branchName) {
-        if (branchId === 'unassigned') {
-          branchName = 'بدون فرع / الإدارة العامة';
-        } else if (branchId === '0b52c83c-4a37-4950-8040-fcb00fa718b3') {
-          branchName = 'الفرع الأول';
-        } else if (branchId === '33b1e65f-074c-4c51-af38-32e13c1fb9a6') {
-          branchName = 'الفرع الثاني';
-        } else {
-          branchName = 'الفرع الرئيسي';
-        }
-      }
+      const branchName =
+        emp.branch?.name ||
+        branchMap.get(branchId) ||
+        (branchId === 'unassigned' ? 'بدون فرع / الإدارة العامة' : 'الفرع الرئيسي');
 
       if (!map.has(branchId)) {
         map.set(branchId, {
           id: branchId,
           name: branchName,
+          subtitle: branchId === 'unassigned' ? 'غير مسندين لفرع محدد' : `مناديب وموظفو ${branchName}`,
           employees: []
         });
       }
@@ -419,22 +480,21 @@ export default function EmployeesPage() {
     return Array.from(map.values())
       .map((g) => ({
         ...g,
-        employees:
-          g.id === 'support_staff'
-            ? [...g.employees].sort((a, b) => {
-                const aOut = isAbscondedOrResigned(a);
-                const bOut = isAbscondedOrResigned(b);
-                if (aOut !== bOut) return aOut ? 1 : -1;
-                const ra = roleOrder[(a.job_role || '').toUpperCase()] ?? 9;
-                const rb = roleOrder[(b.job_role || '').toUpperCase()] ?? 9;
-                if (ra !== rb) return ra - rb;
-                return (a.name || '').localeCompare(b.name || '', 'ar');
-              })
-            : [...g.employees].sort(sortEmployeesByKey)
+        employees: g.isSupport
+          ? [...g.employees].sort((a, b) => {
+              const aOut = isAbscondedOrResigned(a);
+              const bOut = isAbscondedOrResigned(b);
+              if (aOut !== bOut) return aOut ? 1 : -1;
+              const ra = roleOrder[(a.job_role || '').toUpperCase()] ?? 9;
+              const rb = roleOrder[(b.job_role || '').toUpperCase()] ?? 9;
+              if (ra !== rb) return ra - rb;
+              return (a.name || '').localeCompare(b.name || '', 'ar');
+            })
+          : [...g.employees].sort(sortEmployeesByKey)
       }))
       .sort((a, b) => {
-        if (a.id === 'support_staff') return 1;
-        if (b.id === 'support_staff') return -1;
+        if (a.isSupport) return 1;
+        if (b.isSupport) return -1;
         if (a.id === 'unassigned') return 1;
         if (b.id === 'unassigned') return -1;
         if (a.name.includes('الأول')) return -1;
@@ -443,17 +503,15 @@ export default function EmployeesPage() {
       });
   }, [filteredEmployees, branchMap]);
 
-  const [openBranchIds, setOpenBranchIds] = useState<string[]>([]);
-  const [hasInitializedBranches, setHasInitializedBranches] = useState(false);
-
   useEffect(() => {
-    if (branchGroups.length > 0 && !hasInitializedBranches) {
-      setOpenBranchIds(branchGroups.map((g) => g.id));
-      setHasInitializedBranches(true);
-    }
-  }, [branchGroups, hasInitializedBranches]);
+    if (search.trim()) setCollapsedGroups({});
+  }, [search]);
 
-  const openPermissionModal = (emp: Employee) => {
+  const toggleGroup = (id: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const openPermissionSheet = (emp: Employee) => {
     setPermissionTarget(emp);
     setModalJobRole(emp.job_role || 'DRIVER');
     setModalRoleId(emp.role_id || '');
@@ -461,11 +519,14 @@ export default function EmployeesPage() {
 
   return (
     <PageContainer
-      pageTitle={t('Employees')}
+      pageTitle='الموظفون والمناديب'
       pageHeaderAction={
         <Link
           href='/dashboard/employees/new'
-          className={cn(buttonVariants({ variant: 'brand', size: 'default' }), 'gap-1.5 font-bold')}
+          className={cn(
+            buttonVariants({ variant: 'brand', size: 'default' }),
+            'h-10 gap-1.5 rounded-xl font-bold'
+          )}
         >
           <Icons.add className='size-4' />
           إضافة موظف
@@ -473,416 +534,575 @@ export default function EmployeesPage() {
       }
     >
       <div className='flex flex-col gap-4' dir={dir}>
-        {/* Compact Single-Row Filter Toolbar (Search is in Header) */}
-        <div className='flex flex-wrap items-center justify-between gap-2.5'>
-          <div className='grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center'>
+        {/* Compact 4-KPI Summary Strip */}
+        <div className='grid grid-cols-2 gap-2.5 lg:grid-cols-4'>
+          <button
+            type='button'
+            onClick={() => {
+              setSelectedDept('ALL');
+              setStatusFilter('ALL');
+            }}
+            className={cn(
+              'cursor-pointer rounded-xl border bg-card px-4 py-3 text-right transition-colors',
+              selectedDept === 'ALL' && statusFilter === 'ALL'
+                ? 'border-foreground/30'
+                : 'border-border/70 hover:bg-muted/30'
+            )}
+          >
+            <p className='text-muted-foreground text-xs'>إجمالي الموظفين</p>
+            <div className='mt-1 flex items-baseline justify-between'>
+              <span className='tabular-nums text-2xl font-bold'>{summary.total}</span>
+              <Users className='text-muted-foreground/60 size-4' />
+            </div>
+          </button>
+
+          <button
+            type='button'
+            onClick={() => {
+              setSelectedDept('DRIVER');
+              setStatusFilter('ACTIVE');
+            }}
+            className={cn(
+              'cursor-pointer rounded-xl border px-4 py-3 text-right transition-colors',
+              selectedDept === 'DRIVER' && statusFilter === 'ACTIVE'
+                ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30'
+                : 'border-emerald-200/70 bg-emerald-50/30 hover:bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/15'
+            )}
+          >
+            <p className='text-xs font-medium text-emerald-700 dark:text-emerald-400'>
+              مناديب قوة أساسية
+            </p>
+            <div className='mt-1 flex items-baseline justify-between'>
+              <span className='tabular-nums text-2xl font-bold text-emerald-700 dark:text-emerald-300'>
+                {summary.activeDrivers}
+              </span>
+              <Bike className='size-4 text-emerald-600/70' />
+            </div>
+          </button>
+
+          <button
+            type='button'
+            onClick={() => {
+              setSelectedDept('ALL');
+              setStatusFilter(statusFilter === 'UNAVAILABLE' ? 'ALL' : 'UNAVAILABLE');
+            }}
+            className={cn(
+              'cursor-pointer rounded-xl border px-4 py-3 text-right transition-colors',
+              statusFilter === 'UNAVAILABLE'
+                ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/35'
+                : 'border-amber-200/70 bg-amber-50/30 hover:bg-amber-50/50 dark:border-amber-900/40 dark:bg-amber-950/15'
+            )}
+          >
+            <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>
+              مريض / مشكلة أوراق
+            </p>
+            <div className='mt-1 flex items-baseline justify-between'>
+              <span className='tabular-nums text-2xl font-bold text-amber-700 dark:text-amber-300'>
+                {summary.unavailable}
+              </span>
+              <Icons.alertCircle className='size-4 text-amber-600/70' />
+            </div>
+          </button>
+
+          <button
+            type='button'
+            onClick={() => {
+              setSelectedDept('ALL');
+              setStatusFilter('ALL');
+              setCollapsedGroups({});
+            }}
+            className='cursor-pointer rounded-xl border border-border/70 bg-card px-4 py-3 text-right transition-colors hover:bg-muted/30'
+          >
+            <p className='text-muted-foreground text-xs'>الإشراف والصيانة والكلينر</p>
+            <div className='mt-1 flex items-baseline justify-between'>
+              <span className='tabular-nums text-2xl font-bold'>{summary.support}</span>
+              <Wrench className='text-muted-foreground/60 size-4' />
+            </div>
+          </button>
+        </div>
+
+        {/* Single-Row Clean Filters (Search is in Header) */}
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center'>
             <select
               aria-label='القسم'
               value={selectedDept}
               onChange={(e) => setSelectedDept(e.target.value as DepartmentFilter)}
-              className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+              className='h-10 rounded-xl border border-input bg-card px-3 text-base font-semibold text-foreground outline-none focus:border-ring md:h-9 md:text-xs'
             >
               <option value='ALL'>كل الأقسام ({deptCounts.ALL})</option>
               <option value='DRIVER'>المناديب ({deptCounts.DRIVER})</option>
               <option value='SUPERVISOR'>المشرفين ({deptCounts.SUPERVISOR})</option>
-              <option value='ACCOUNTANT'>الحسابات ({deptCounts.ACCOUNTANT})</option>
-              <option value='OWNER'>الإدارة ({deptCounts.OWNER})</option>
               <option value='MECHANIC'>ميكانيكي ({deptCounts.MECHANIC})</option>
               <option value='CLEANER'>كلينر ({deptCounts.CLEANER})</option>
+              <option value='ACCOUNTANT'>الحسابات ({deptCounts.ACCOUNTANT})</option>
+              <option value='OWNER'>الإدارة ({deptCounts.OWNER})</option>
             </select>
 
             <select
               aria-label='الفرع'
               value={selectedBranch}
               onChange={(e) => setSelectedBranch(e.target.value)}
-              className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+              className='h-10 rounded-xl border border-input bg-card px-3 text-base font-semibold text-foreground outline-none focus:border-ring md:h-9 md:text-xs'
             >
               <option value='ALL'>كل الفروع ({branchCounts['ALL'] || 0})</option>
-              <option value='0b52c83c-4a37-4950-8040-fcb00fa718b3'>
-                الفرع الأول ({branchCounts['0b52c83c-4a37-4950-8040-fcb00fa718b3'] || 0})
-              </option>
-              <option value='33b1e65f-074c-4c51-af38-32e13c1fb9a6'>
-                الفرع الثاني ({branchCounts['33b1e65f-074c-4c51-af38-32e13c1fb9a6'] || 0})
-              </option>
-              {branchesList
-                .filter(
-                  (b) =>
-                    b.id !== '0b52c83c-4a37-4950-8040-fcb00fa718b3' &&
-                    b.id !== '33b1e65f-074c-4c51-af38-32e13c1fb9a6'
-                )
-                .map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} ({branchCounts[b.id] || 0})
-                  </option>
-                ))}
+              {branchesList.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} ({branchCounts[b.id] || 0})
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label='الحالة الميدانية'
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as WorkStatusFilter)}
+              className='h-10 rounded-xl border border-input bg-card px-3 text-base font-semibold text-foreground outline-none focus:border-ring md:h-9 md:text-xs'
+            >
+              <option value='ALL'>كل الحالات</option>
+              <option value='ACTIVE'>نشط (قوة أساسية)</option>
+              <option value='UNAVAILABLE'>مريض / مشكلة أوراق</option>
+              <option value='ABSCONDED_RESIGNED'>هروب / استقالة</option>
             </select>
           </div>
 
-          <span className='inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground'>
-            <Users className='size-3.5 text-foreground' />
-            <span className='font-mono tabular-nums text-foreground'>
-              {filteredEmployees.length}
-            </span>
-            <span>موظف</span>
-          </span>
+          {(selectedDept !== 'ALL' || selectedBranch !== 'ALL' || statusFilter !== 'ALL') && (
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              className='h-9 text-xs font-bold text-muted-foreground'
+              onClick={() => {
+                setSelectedDept('ALL');
+                setSelectedBranch('ALL');
+                setStatusFilter('ALL');
+              }}
+            >
+              إعادة ضبط الفلاتر
+            </Button>
+          )}
         </div>
 
+        {/* Loading / Empty / Grouped Sections */}
         {isLoading ? (
-          <Card className='text-muted-foreground p-12 text-center text-sm shadow-xs'>
-            <Icons.spinner className='text-primary mx-auto mb-3 size-7 animate-spin' />
-            جاري تحميل موظفي الشركة وتصنيفهم حسب الأقسام...
-          </Card>
-        ) : filteredEmployees.length === 0 ? (
-          <Card className='p-12 text-center shadow-xs'>
-            <div className='bg-muted text-muted-foreground mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl'>
-              <Icons.userCheck className='size-7' />
-            </div>
-            <CardTitle className='text-lg font-bold'>لا يوجد موظفين في هذا القسم</CardTitle>
-            <CardDescription className='mx-auto mt-1.5 max-w-xs text-xs'>
-              {search
-                ? 'لا توجد نتائج مطابقة لبحثك، جرّب كلمات بحث أخرى.'
-                : 'لا يوجد موظفون مسجلون حالياً في هذا القسم المحدد.'}
-            </CardDescription>
-          </Card>
+          <TableSkeleton rows={8} />
+        ) : branchGroups.length === 0 ? (
+          <div className='flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card py-14 text-center'>
+            <Users className='text-muted-foreground/40 mb-2 size-8' />
+            <p className='text-sm font-bold text-muted-foreground'>لا يوجد موظفون مطابقون للفلتر</p>
+          </div>
         ) : (
-          <Accordion
-            multiple
-            value={openBranchIds}
-            onValueChange={(val: any) => setOpenBranchIds(Array.isArray(val) ? val : [val])}
-            className='flex flex-col gap-4 w-full'
-          >
+          <div className='flex flex-col gap-4'>
             {branchGroups.map((group) => {
-              const isUnassigned = group.id === 'unassigned';
+              const isCollapsed = Boolean(collapsedGroups[group.id]);
+              const visibleCount = search.trim()
+                ? group.employees.length
+                : group.employees.filter((e) => !isAbscondedOrResigned(e)).length;
 
               return (
-                <AccordionItem
+                <section
                   key={group.id}
-                  value={group.id}
-                  className='border rounded-2xl bg-card shadow-xs overflow-hidden transition-all'
+                  className='overflow-hidden rounded-2xl border border-border/80 bg-card'
                 >
-                  <AccordionTrigger className='px-5 py-4 hover:no-underline hover:bg-muted/40 transition-colors'>
-                    <div className='flex items-center justify-between gap-3 w-full pl-3'>
-                      <div className='flex items-center gap-3 min-w-0'>
-                        <div
-                          className={cn(
-                            'flex size-10 shrink-0 items-center justify-center rounded-xl',
-                            isUnassigned
-                              ? 'bg-muted text-muted-foreground'
-                              : 'bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/25 dark:text-[#f5f5f5]'
-                          )}
-                        >
-                          <Building2 className='size-5' />
-                        </div>
-                        <div className='text-right min-w-0'>
-                          <h3 className='font-bold text-base text-foreground flex items-center gap-2'>
-                            <span>{group.name}</span>
-                          </h3>
-                          <p className='text-xs text-muted-foreground mt-0.5'>
-                            {group.id === 'support_staff'
-                              ? 'المشرفين والميكانيكية وعمال النظافة'
-                              : isUnassigned
-                                ? 'الموظفون غير المسندين لفرع محدد'
-                                : `قائمة موظفي ${group.name}`}
-                          </p>
-                        </div>
+                  {/* Clean Group Header */}
+                  <button
+                    type='button'
+                    onClick={() => toggleGroup(group.id)}
+                    className='flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-right transition-colors hover:bg-muted/30'
+                  >
+                    <div className='flex min-w-0 items-center gap-3'>
+                      <div
+                        className={cn(
+                          'flex size-9 shrink-0 items-center justify-center rounded-xl',
+                          group.isSupport
+                            ? 'bg-orange-500/12 text-orange-600 dark:text-orange-400'
+                            : 'bg-primary/10 text-primary'
+                        )}
+                      >
+                        {group.isSupport ? (
+                          <Wrench className='size-4' />
+                        ) : (
+                          <Building2 className='size-4' />
+                        )}
                       </div>
-
-                      <div className='flex items-center gap-2 shrink-0'>
-                        <Badge
-                          variant='secondary'
-                          className='font-mono font-bold text-xs gap-1.5 px-3 py-1 bg-muted/80'
-                        >
-                          <Users className='size-3.5 text-primary' />
-                          <span>
-                            {search.trim()
-                              ? group.employees.length
-                              : group.employees.filter((e) => !isAbscondedOrResigned(e)).length}{' '}
-                            موظف
-                          </span>
-                        </Badge>
+                      <div className='min-w-0'>
+                        <h2 className='truncate text-sm font-extrabold text-foreground md:text-base'>
+                          {group.name}
+                        </h2>
+                        <p className='truncate text-xs text-muted-foreground'>{group.subtitle}</p>
                       </div>
                     </div>
-                  </AccordionTrigger>
 
-                  <AccordionContent className='pt-0 pb-0 border-t bg-card'>
-                    {/* Desktop Table for this branch */}
-                    <div className='hidden md:block overflow-x-auto'>
-                      <Table>
-                        <TableHeader>
-                          <TableRow className='bg-muted/30 hover:bg-muted/30'>
-                            <TableHead className='text-center w-12 text-xs'>#</TableHead>
-                            <TableHead className='text-right text-xs min-w-[200px]'>
-                              الموظف
-                            </TableHead>
-                            <TableHead className='text-center text-xs'>الفرع</TableHead>
-                            <TableHead className='text-center text-xs'>القسم والوظيفة</TableHead>
-                            <TableHead className='text-center text-xs'>الهوية الوطنية</TableHead>
-                            <TableHead className='text-center text-xs'>المعرف</TableHead>
-                            <TableHead className='text-center text-xs'>الصلاحيات</TableHead>
-                            <TableHead className='text-center text-xs'>المفتاح / المركبة</TableHead>
-                            <TableHead className='text-center text-xs'>الوردية</TableHead>
-                            <TableHead className='text-center text-xs'>الإجراءات</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {group.employees.map((emp, idx) => {
-                            const phoneNum = emp.phone || emp.employee_number || '';
-                            const waUrl = getWhatsAppURL(phoneNum, `السلام عليكم ${emp.name} `);
-                            return (
-                              <TableRow
-                                key={emp.id}
-                                className='group cursor-pointer hover:bg-primary/5 transition-colors'
-                                onClick={() => handleNavigateToEmployee(emp.id)}
-                              >
-                                <TableCell className='text-center text-muted-foreground font-mono text-xs w-12'>
-                                  {idx + 1}
-                                </TableCell>
+                    <div className='flex shrink-0 items-center gap-2'>
+                      <Badge
+                        variant='secondary'
+                        className='tabular-nums rounded-full px-2.5 py-0.5 text-xs font-bold'
+                      >
+                        {visibleCount} موظف
+                      </Badge>
+                      <ChevronDown
+                        className={cn(
+                          'size-4 text-muted-foreground transition-transform duration-200',
+                          isCollapsed && 'rotate-180'
+                        )}
+                      />
+                    </div>
+                  </button>
 
-                                <TableCell className='text-right min-w-[200px]'>
-                                  <div className='flex items-center justify-start gap-3'>
-                                    <EmployeeAvatar emp={emp} />
-                                    <div className='min-w-0 text-right'>
-                                      <div className='flex flex-wrap items-center gap-1.5'>
-                                        <span className='font-bold text-sm text-foreground group-hover:text-primary transition-colors'>
-                                          {emp.name}
-                                        </span>
-                                        {getWorkStatusBadge(emp)}
-                                      </div>
-                                      {phoneNum && (
-                                        <span
-                                          className='text-muted-foreground block text-xs font-mono'
-                                          dir='ltr'
-                                        >
-                                          {phoneNum}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                </TableCell>
+                  {!isCollapsed && (
+                    <div className='border-t border-border/60'>
+                      {/* Desktop Clean 6-Column Table */}
+                      <div className='hidden overflow-x-auto md:block'>
+                        <Table>
+                          <TableHeader>
+                            <TableRow className='bg-muted/35 hover:bg-muted/35'>
+                              <TableHead className='w-[76px] text-center text-xs font-bold'>
+                                المفتاح
+                              </TableHead>
+                              <TableHead className='min-w-[230px] text-right text-xs font-bold'>
+                                الموظف
+                              </TableHead>
+                              <TableHead className='text-right text-xs font-bold'>
+                                {group.isSupport ? 'الوظيفة والصلاحية' : 'التطبيق والمعرف'}
+                              </TableHead>
+                              <TableHead className='text-center text-xs font-bold'>
+                                المركبة
+                              </TableHead>
+                              <TableHead className='text-center text-xs font-bold'>
+                                الوردية
+                              </TableHead>
+                              <TableHead className='w-[150px] text-end text-xs font-bold'>
+                                إجراءات
+                              </TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {group.employees.map((emp, idx) => {
+                              const phoneNum = emp.phone || emp.employee_number || '';
+                              const waUrl = getWhatsAppURL(phoneNum, `السلام عليكم ${emp.name} `);
+                              const appVis = getAppVisual(emp.application_type, emp.application_id);
+                              const isOut = isAbscondedOrResigned(emp);
+                              const matchedRole = rolesList.find((r) => r.id === emp.role_id);
 
-                                <TableCell className='text-center'>
-                                  <BranchBadge
-                                    branchId={emp.branch?.id || emp.branch_id}
-                                    branchName={
-                                      emp.branch?.name ||
-                                      branchMap.get(emp.branch?.id || emp.branch_id || '')
-                                    }
-                                  />
-                                </TableCell>
-
-                                <TableCell className='text-center'>
-                                  <DepartmentBadge role={emp.job_role} />
-                                </TableCell>
-
-                                <TableCell className='text-center font-mono tabular-nums text-xs font-semibold'>
-                                  {emp.national_id || '—'}
-                                </TableCell>
-
-                                <TableCell className='text-center'>
-                                  {emp.application_id ? (
-                                    <div className='inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/60 border border-border/60 text-xs font-mono font-bold text-foreground'>
-                                      <span className='size-1.5 rounded-full bg-primary' />
-                                      <span>{emp.application_id}</span>
-                                      {emp.application_type && (
-                                        <span className='text-[10px] text-muted-foreground uppercase font-sans'>
-                                          ({emp.application_type})
-                                        </span>
-                                      )}
-                                    </div>
-                                  ) : (
-                                    <span className='text-muted-foreground text-xs'>—</span>
+                              return (
+                                <TableRow
+                                  key={emp.id}
+                                  onClick={() => router.push(`/dashboard/employees/${emp.id}`)}
+                                  className={cn(
+                                    'cursor-pointer transition-colors hover:bg-muted/30',
+                                    isOut && 'opacity-65'
                                   )}
-                                </TableCell>
-
-                                <TableCell className='text-center'>
-                                  <RoleBadge emp={emp} rolesList={rolesList} />
-                                </TableCell>
-
-                                <TableCell className='text-center font-mono tabular-nums text-xs font-medium'>
-                                  {emp.key_number || emp.motorcycle_number ? (
-                                    <div className='flex flex-col items-center justify-center gap-1'>
-                                      {emp.key_number && (
-                                        <span className='inline-flex items-center gap-1 font-bold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-md text-[11px]'>
-                                          مفتاح {emp.key_number}
-                                        </span>
-                                      )}
-                                      {emp.motorcycle_number && (
-                                        <span className='text-muted-foreground text-[11px] font-semibold'>
-                                          {emp.motorcycle_number}
-                                        </span>
-                                      )}
-                                    </div>
-                                  ) : (
-                                    <span className='text-muted-foreground'>—</span>
-                                  )}
-                                </TableCell>
-
-                                <TableCell className='text-center'>
-                                  <Badge
-                                    variant='secondary'
-                                    className={cn(
-                                      'text-[11px] font-bold',
-                                      emp.shift === 'evening' || emp.shift === 'night'
-                                        ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
-                                        : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                                    )}
-                                  >
-                                    {emp.shift === 'evening' || emp.shift === 'night'
-                                      ? 'ليل (مساء)'
-                                      : 'صبح (صباح)'}
-                                  </Badge>
-                                </TableCell>
-
-                                <TableCell
-                                  className='text-center'
-                                  onClick={(e) => e.stopPropagation()}
                                 >
-                                  <div className='flex items-center justify-center gap-1'>
-                                    {/* زر إدارة الصلاحيات والقسم */}
-                                    <Button
-                                      variant='outline'
-                                      size='sm'
-                                      onClick={() => openPermissionModal(emp)}
-                                      className='gap-1 text-xs h-7 px-2 border-primary/30 text-primary hover:bg-primary/10'
-                                      title='تعديل القسم والصلاحيات'
-                                    >
-                                      <ShieldCheck className='size-3.5' />
-                                      الصلاحية
-                                    </Button>
-
-                                    {waUrl && (
-                                      <IconLink
-                                        href={waUrl}
-                                        label='واتساب'
-                                        className='text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 dark:text-emerald-400'
-                                      >
-                                        <Icons.whatsapp className='size-4' />
-                                      </IconLink>
+                                  <TableCell className='text-center'>
+                                    {emp.key_number ? (
+                                      <span className='tabular-nums inline-flex rounded-lg border border-[#e15200]/25 bg-[#e15200]/10 px-2 py-0.5 font-mono text-xs font-extrabold text-[#e15200] dark:text-[#ff8d4c]'>
+                                        #{emp.key_number}
+                                      </span>
+                                    ) : (
+                                      <span className='tabular-nums font-mono text-xs text-muted-foreground'>
+                                        {idx + 1}
+                                      </span>
                                     )}
-                                    <IconLink
-                                      href={`/dashboard/employees/${emp.id}/card`}
-                                      label='بطاقة الموظف'
+                                  </TableCell>
+
+                                  <TableCell>
+                                    <div className='flex items-center gap-3'>
+                                      <EmployeeAvatar emp={emp} />
+                                      <div className='min-w-0'>
+                                        <div className='flex flex-wrap items-center gap-1.5'>
+                                          <span className='truncate text-sm font-bold text-foreground'>
+                                            {emp.name}
+                                          </span>
+                                          <WorkStatusBadge emp={emp} />
+                                        </div>
+                                        <div className='mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground'>
+                                          {phoneNum && (
+                                            <span className='font-mono' dir='ltr'>
+                                              {phoneNum}
+                                            </span>
+                                          )}
+                                          {emp.national_id && (
+                                            <span className='font-mono opacity-80'>
+                                              · {emp.national_id}
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </TableCell>
+
+                                  <TableCell>
+                                    {group.isSupport ||
+                                    (emp.job_role && emp.job_role.toUpperCase() !== 'DRIVER') ? (
+                                      <div className='flex flex-wrap items-center gap-1.5'>
+                                        <DepartmentPill role={emp.job_role} />
+                                        {(matchedRole || emp.role_name) && (
+                                          <span className='inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary'>
+                                            <ShieldCheck className='size-3' />
+                                            {matchedRole?.display_name || emp.role_name}
+                                          </span>
+                                        )}
+                                      </div>
+                                    ) : emp.application_id || appVis.label ? (
+                                      <div className='flex items-center gap-2'>
+                                        {appVis.logo ? (
+                                          // eslint-disable-next-line @next/next/no-img-element
+                                          <img
+                                            src={appVis.logo}
+                                            alt={appVis.label}
+                                            className='size-5 shrink-0 rounded-md bg-white object-contain p-0.5 shadow-2xs'
+                                          />
+                                        ) : null}
+                                        <div className='min-w-0'>
+                                          <span className='block text-xs font-bold text-foreground'>
+                                            {appVis.label || 'تطبيق'}
+                                          </span>
+                                          {emp.application_id && (
+                                            <span className='block font-mono text-[11px] text-muted-foreground'>
+                                              {emp.application_id}
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <span className='text-xs text-muted-foreground'>—</span>
+                                    )}
+                                  </TableCell>
+
+                                  <TableCell className='text-center'>
+                                    {emp.motorcycle_number ? (
+                                      <span className='inline-flex items-center gap-1 rounded-lg bg-muted/60 px-2 py-1 font-mono text-xs font-semibold text-foreground'>
+                                        <Bike className='size-3 text-muted-foreground' />
+                                        {emp.motorcycle_number}
+                                      </span>
+                                    ) : (
+                                      <span className='text-xs text-muted-foreground'>—</span>
+                                    )}
+                                  </TableCell>
+
+                                  <TableCell className='text-center'>
+                                    <span
+                                      className={cn(
+                                        'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+                                        emp.shift === 'evening' || emp.shift === 'night'
+                                          ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                                          : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                                      )}
                                     >
-                                      <Icons.printer className='size-4' />
-                                    </IconLink>
-                                    <IconLink
-                                      href={`/dashboard/employees/${emp.id}/edit`}
-                                      label='تعديل'
-                                    >
-                                      <Icons.edit className='size-4' />
-                                    </IconLink>
-                                    {canDelete && (
-                                      <Button
-                                        variant='ghost'
-                                        size='icon-sm'
+                                      {emp.shift === 'evening' || emp.shift === 'night'
+                                        ? 'مسائي'
+                                        : 'صباحي'}
+                                    </span>
+                                  </TableCell>
+
+                                  <TableCell
+                                    className='text-end'
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <div className='inline-flex items-center justify-end gap-1'>
+                                      {waUrl && (
+                                        <a
+                                          href={waUrl}
+                                          target='_blank'
+                                          rel='noopener noreferrer'
+                                          title='واتساب'
+                                          className='flex size-8 items-center justify-center rounded-lg text-emerald-600 transition-colors hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40'
+                                        >
+                                          <Icons.whatsapp className='size-4' />
+                                        </a>
+                                      )}
+                                      <Link
+                                        href={`/dashboard/employees/${emp.id}/edit`}
+                                        title='تعديل الموظف'
+                                        className='flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+                                      >
+                                        <Edit2 className='size-3.5' />
+                                      </Link>
+                                      <button
+                                        type='button'
+                                        onClick={() => openPermissionSheet(emp)}
+                                        title='القسم والصلاحيات'
+                                        className='flex size-8 cursor-pointer items-center justify-center rounded-lg text-primary transition-colors hover:bg-primary/10'
+                                      >
+                                        <ShieldCheck className='size-4' />
+                                      </button>
+                                      <button
+                                        type='button'
                                         onClick={() => setDeleteTarget(emp)}
-                                        aria-label='حذف'
-                                        title='حذف'
-                                        className='text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
+                                        title='أرشفة الموظف'
+                                        className='flex size-8 cursor-pointer items-center justify-center rounded-lg text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40'
                                       >
-                                        <Icons.trash className='size-4' />
-                                      </Button>
-                                    )}
-                                  </div>
-                                </TableCell>
-                              </TableRow>
-                            );
-                          })}
-                        </TableBody>
-                      </Table>
-                    </div>
+                                        <Trash2 className='size-3.5' />
+                                      </button>
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
+                          </TableBody>
+                        </Table>
+                      </div>
 
-                    {/* Mobile cards for this branch */}
-                    <div className='p-3 space-y-2.5 md:hidden'>
-                      {group.employees.map((emp, idx) => (
-                        <EmployeeMobileCard
-                          key={emp.id}
-                          emp={emp}
-                          rowNum={idx + 1}
-                          canDelete={canDelete}
-                          rolesList={rolesList}
-                          branchMap={branchMap}
-                          onDelete={() => setDeleteTarget(emp)}
-                          onAssignPermissions={() => openPermissionModal(emp)}
-                        />
-                      ))}
+                      {/* Mobile Cards (< md) */}
+                      <div className='divide-y divide-border/60 md:hidden'>
+                        {group.employees.map((emp) => {
+                          const phoneNum = emp.phone || emp.employee_number || '';
+                          const waUrl = getWhatsAppURL(phoneNum, `السلام عليكم ${emp.name} `);
+                          const appVis = getAppVisual(emp.application_type, emp.application_id);
+                          const isOut = isAbscondedOrResigned(emp);
+
+                          return (
+                            <div
+                              key={`m-${emp.id}`}
+                              onClick={() => router.push(`/dashboard/employees/${emp.id}`)}
+                              className={cn(
+                                'flex flex-col gap-2.5 p-3.5 active:bg-muted/40',
+                                isOut && 'opacity-70'
+                              )}
+                            >
+                              <div className='flex items-start justify-between gap-2'>
+                                <div className='flex min-w-0 items-center gap-2.5'>
+                                  <EmployeeAvatar emp={emp} />
+                                  <div className='min-w-0'>
+                                    <p className='truncate text-sm font-bold text-foreground'>
+                                      {emp.name}
+                                    </p>
+                                    <p className='truncate font-mono text-xs text-muted-foreground'>
+                                      {phoneNum || emp.national_id || '—'}
+                                    </p>
+                                  </div>
+                                </div>
+                                {emp.key_number ? (
+                                  <span className='shrink-0 rounded-lg border border-[#e15200]/25 bg-[#e15200]/10 px-2 py-0.5 font-mono text-xs font-extrabold text-[#e15200] dark:text-[#ff8d4c]'>
+                                    #{emp.key_number}
+                                  </span>
+                                ) : (
+                                  <DepartmentPill role={emp.job_role} />
+                                )}
+                              </div>
+
+                              <div className='flex flex-wrap items-center gap-1.5 text-xs'>
+                                <WorkStatusBadge emp={emp} />
+                                {appVis.label && (
+                                  <span className='inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold'>
+                                    {appVis.label}
+                                    {emp.application_id ? ` · ${emp.application_id}` : ''}
+                                  </span>
+                                )}
+                                {emp.motorcycle_number && (
+                                  <span className='inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] font-semibold'>
+                                    <Bike className='size-3' />
+                                    {emp.motorcycle_number}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div
+                                className='flex items-center gap-2 pt-1'
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <Link
+                                  href={`/dashboard/employees/${emp.id}/edit`}
+                                  className={cn(
+                                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                                    'min-h-10 flex-1 gap-1.5 rounded-xl text-xs font-bold'
+                                  )}
+                                >
+                                  <Edit2 className='size-3.5' />
+                                  تعديل
+                                </Link>
+                                <Button
+                                  type='button'
+                                  variant='outline'
+                                  size='sm'
+                                  onClick={() => openPermissionSheet(emp)}
+                                  className='min-h-10 flex-1 gap-1.5 rounded-xl text-xs font-bold'
+                                >
+                                  <ShieldCheck className='size-3.5 text-primary' />
+                                  الصلاحية
+                                </Button>
+                                {waUrl && (
+                                  <a
+                                    href={waUrl}
+                                    target='_blank'
+                                    rel='noopener noreferrer'
+                                    className='flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400'
+                                    title='واتساب'
+                                  >
+                                    <Icons.whatsapp className='size-4' />
+                                  </a>
+                                )}
+                                <Button
+                                  type='button'
+                                  variant='outline'
+                                  size='sm'
+                                  onClick={() => setDeleteTarget(emp)}
+                                  className='min-h-10 min-w-10 rounded-xl border-rose-200 px-0 text-rose-600 dark:border-rose-900 dark:text-rose-400'
+                                  title='أرشفة'
+                                >
+                                  <Trash2 className='size-4' />
+                                </Button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </AccordionContent>
-                </AccordionItem>
+                  )}
+                </section>
               );
             })}
-          </Accordion>
+          </div>
         )}
+      </div>
 
-        {/* Modal ربط الموظف بصلاحيات وأقسام العمل */}
-        <Dialog
-          open={!!permissionTarget}
-          onOpenChange={(open) => !open && setPermissionTarget(null)}
+      {/* Left-sliding Sheet for Department & Permissions */}
+      <Sheet open={!!permissionTarget} onOpenChange={(open) => !open && setPermissionTarget(null)}>
+        <SheetContent
+          side='left'
+          showCloseButton={false}
+          className='flex w-full flex-col sm:max-w-md'
+          dir={dir}
         >
-          <DialogContent className='sm:max-w-md' dir='rtl'>
-            <DialogHeader>
-              <DialogTitle className='flex items-center gap-2 text-base font-bold'>
-                <ShieldCheck className='size-5 text-primary' />
-                ربط الموظف بالقسم والصلاحيات
-              </DialogTitle>
-              <DialogDescription className='text-xs'>
-                تحديد قسم العمل وتعيين الصلاحيات الإدارية للموظف: <b>{permissionTarget?.name}</b>
-              </DialogDescription>
-            </DialogHeader>
+          <SheetHeader className='border-b border-border/60 pb-4 text-right'>
+            <SheetTitle>{permissionTarget?.name}</SheetTitle>
+            <SheetDescription>تحديد القسم الوظيفي وصلاحيات النظام</SheetDescription>
+          </SheetHeader>
 
-            <div className='space-y-4 py-2'>
-              <div className='space-y-2'>
-                <Label htmlFor='modal_role' className='text-xs font-bold'>
-                  قسم العمل / المسمى الوظيفي
-                </Label>
-                <select
-                  id='modal_role'
-                  value={modalJobRole}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setModalJobRole(val);
-                    if (val === 'SUPERVISOR') {
-                      const matched = rolesList.find((r) => r.name === 'SUPERVISOR');
-                      if (matched) setModalRoleId(matched.id);
-                    } else if (val === 'ACCOUNTANT') {
-                      const matched = rolesList.find((r) => r.name === 'ACCOUNTANT');
-                      if (matched) setModalRoleId(matched.id);
-                    } else if (val === 'OWNER') {
-                      const matched = rolesList.find(
-                        (r) => r.name === 'OWNER' || r.name === 'SUPER_ADMIN'
-                      );
-                      if (matched) setModalRoleId(matched.id);
-                    } else {
-                      setModalRoleId('');
-                    }
-                  }}
-                  className='w-full h-10 px-3 rounded-xl border border-input bg-background text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20'
-                >
-                  <option value='DRIVER'>مندوب توصيل</option>
-                  <option value='SUPERVISOR'>مشرف وردية / ميداني</option>
-                  <option value='MECHANIC'>ميكانيكي</option>
-                  <option value='CLEANER'>كلينر (عامل نظافة)</option>
-                  <option value='ACCOUNTANT'>حسابات / إدارة مالية</option>
-                  <option value='OWNER'>مالك المؤسسة</option>
-                </select>
-              </div>
+          <div className='flex-1 space-y-5 overflow-y-auto py-5'>
+            <div className='space-y-2'>
+              <Label className='text-xs font-bold text-muted-foreground'>القسم / الوظيفة</Label>
+              <select
+                value={modalJobRole}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setModalJobRole(val);
+                  if (val === 'DRIVER' || val === 'CLEANER' || val === 'MECHANIC') {
+                    setModalRoleId('');
+                  }
+                }}
+                className='h-11 w-full rounded-xl border border-input bg-background px-3 text-base font-semibold md:text-sm'
+              >
+                <option value='DRIVER'>مندوب توصيل (سائق)</option>
+                <option value='SUPERVISOR'>مشرف وردية / ميداني</option>
+                <option value='MECHANIC'>ميكانيكي</option>
+                <option value='CLEANER'>كلينر (عامل نظافة)</option>
+                <option value='ACCOUNTANT'>حسابات / إدارة مالية</option>
+                <option value='OWNER'>مالك المؤسسة</option>
+              </select>
+            </div>
 
-              {modalJobRole !== 'DRIVER' &&
+            {modalJobRole !== 'DRIVER' &&
               modalJobRole !== 'CLEANER' &&
-              modalJobRole !== 'MECHANIC' ? (
-                <div className='space-y-2 p-3.5 rounded-xl border border-primary/20 bg-primary/5'>
-                  <Label
-                    htmlFor='modal_system_role'
-                    className='text-xs font-bold flex items-center gap-1.5'
-                  >
-                    <Key className='size-3.5 text-primary' />
-                    صلاحيات دور النظام (Role)
+              modalJobRole !== 'MECHANIC' && (
+                <div className='space-y-2'>
+                  <Label className='text-xs font-bold text-muted-foreground'>
+                    الدور الإداري المخصص
                   </Label>
                   <select
-                    id='modal_system_role'
                     value={modalRoleId}
                     onChange={(e) => setModalRoleId(e.target.value)}
-                    className='w-full h-10 px-3 rounded-xl border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20'
+                    className='h-11 w-full rounded-xl border border-input bg-background px-3 text-base font-semibold md:text-sm'
                   >
                     <option value=''>-- بدون دور إداري خاص --</option>
                     {rolesList.map((r) => (
@@ -891,361 +1111,67 @@ export default function EmployeesPage() {
                       </option>
                     ))}
                   </select>
-                  {modalRoleId && (
-                    <p className='text-[11px] text-muted-foreground mt-1'>
-                      سيتم منح الموظف صلاحيات:{' '}
-                      {rolesList.find((r) => r.id === modalRoleId)?.display_name}
-                    </p>
-                  )}
                 </div>
-              ) : (
-                <p className='text-xs text-muted-foreground bg-muted/40 p-2.5 rounded-lg'>
-                  وظيفة المندوب وعامل النظافة لا تتطلب صلاحيات وصول إدارية للوحة التحكم.
-                </p>
               )}
-            </div>
+          </div>
 
-            <DialogFooter className='gap-2 sm:gap-0'>
-              <Button variant='outline' size='sm' onClick={() => setPermissionTarget(null)}>
-                إلغاء
-              </Button>
-              <Button
-                size='sm'
-                disabled={updateRoleMutation.isPending}
-                onClick={() => {
-                  if (permissionTarget) {
-                    updateRoleMutation.mutate({
-                      empId: permissionTarget.id,
-                      jobRole: modalJobRole,
-                      roleId: modalRoleId
-                    });
-                  }
-                }}
-                className='font-bold gap-1.5'
-              >
-                {updateRoleMutation.isPending && (
-                  <Icons.spinner className='size-3.5 animate-spin' />
-                )}
-                حفظ التعديلات
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+          <SheetFooter className='flex-row gap-2 border-t border-border/60 pt-4'>
+            <Button
+              type='button'
+              variant='outline'
+              className='min-h-11 flex-1'
+              onClick={() => setPermissionTarget(null)}
+            >
+              إلغاء
+            </Button>
+            <Button
+              type='button'
+              className='min-h-11 flex-1 font-bold'
+              disabled={updateRoleMutation.isPending}
+              onClick={() => {
+                if (permissionTarget) {
+                  updateRoleMutation.mutate({
+                    emp: permissionTarget,
+                    jobRole: modalJobRole,
+                    roleId: modalRoleId
+                  });
+                }
+              }}
+            >
+              {updateRoleMutation.isPending ? (
+                <Icons.spinner className='me-1.5 size-4 animate-spin' />
+              ) : null}
+              حفظ التعديلات
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
-        {/* حوار تأكيد الحذف */}
-        <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-          <DialogContent className='sm:max-w-md' dir='rtl'>
-            <DialogHeader>
-              <DialogTitle className='text-base font-bold text-destructive'>
-                تأكيد حذف الموظف
-              </DialogTitle>
-              <DialogDescription className='text-xs'>
-                هل أنت متأكد من حذف الموظف <b>{deleteTarget?.name}</b>؟ هذا الإجراء لا يمكن التراجع
-                عنه.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className='gap-2 sm:gap-0'>
-              <Button variant='outline' size='sm' onClick={() => setDeleteTarget(null)}>
-                إلغاء
-              </Button>
-              <Button
-                variant='destructive'
-                size='sm'
-                disabled={deleteMutation.isPending}
-                onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
-                className='font-bold gap-1.5'
-              >
-                {deleteMutation.isPending && <Icons.spinner className='size-3.5 animate-spin' />}
-                حذف الموظف
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+      {/* Archive / Delete Confirmation Dialog */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent dir={dir}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>تأكيد أرشفة الموظف</AlertDialogTitle>
+            <AlertDialogDescription>
+              هل أنت متأكد من أرشفة الموظف <strong className='text-foreground'>{deleteTarget?.name}</strong>؟
+              ستبقى جميع طلباته ومخالفاته وسجلاته محفوظة ويمكن استرجاعه في أي وقت من صفحة الأرشيف.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className='gap-2'>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>إلغاء</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteMutation.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+              }}
+              className='bg-rose-600 text-white hover:bg-rose-700'
+            >
+              {deleteMutation.isPending ? 'جاري الأرشفة...' : 'نعم، أرشف الموظف'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageContainer>
-  );
-}
-
-function DepartmentBadge({ role }: { role?: string }) {
-  const r = (role || 'DRIVER').toUpperCase();
-  if (r === 'OWNER' || r === 'MANAGEMENT') {
-    return (
-      <Badge className='font-bold text-[11px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800 gap-1'>
-        مالك المؤسسة
-      </Badge>
-    );
-  }
-  if (r === 'SUPERVISOR') {
-    return (
-      <Badge className='font-bold text-[11px] bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-800 gap-1'>
-        مشرف وردية
-      </Badge>
-    );
-  }
-  if (r === 'ACCOUNTANT') {
-    return (
-      <Badge className='font-bold text-[11px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 gap-1'>
-        حسابات
-      </Badge>
-    );
-  }
-  if (r === 'MECHANIC') {
-    return (
-      <Badge className='font-bold text-[11px] bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-300 dark:border-orange-800 gap-1'>
-        ميكانيكي
-      </Badge>
-    );
-  }
-  if (r === 'CLEANER' || r === 'WORKER') {
-    return (
-      <Badge className='font-bold text-[11px] bg-slate-500/15 text-slate-700 dark:text-slate-400 border-slate-300 dark:border-slate-800 gap-1'>
-        كلينر
-      </Badge>
-    );
-  }
-  return (
-    <Badge className='font-bold text-[11px] bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-300 dark:border-sky-800 gap-1'>
-      مندوب
-    </Badge>
-  );
-}
-
-function RoleBadge({ emp, rolesList }: { emp: Employee; rolesList: Role[] }) {
-  if (emp.role_id || emp.role_name) {
-    const matched = rolesList.find((r) => r.id === emp.role_id);
-    const title = matched?.display_name || emp.role_name || 'صلاحيات إدارية';
-    return (
-      <Badge
-        variant='outline'
-        className='font-bold text-[10px] bg-primary/10 border-primary/30 text-primary gap-1'
-      >
-        <ShieldCheck className='size-3 text-primary' />
-        {title}
-      </Badge>
-    );
-  }
-  return <span className='text-muted-foreground text-xs font-mono'>—</span>;
-}
-
-function EmployeeAvatar({ emp }: { emp: Employee }) {
-  const [imgErr, setImgErr] = useState(false);
-  return (
-    <div className='bg-muted relative size-9 shrink-0 overflow-hidden rounded-xl border border-border shadow-2xs flex items-center justify-center'>
-      {emp.personal_image && !imgErr ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={emp.personal_image}
-          alt={emp.name}
-          referrerPolicy='no-referrer'
-          className='size-full object-cover'
-          onError={() => setImgErr(true)}
-        />
-      ) : (
-        <Icons.user className='text-muted-foreground size-5' />
-      )}
-    </div>
-  );
-}
-
-function IconLink({
-  href,
-  label,
-  children,
-  className
-}: {
-  href: string;
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <Link
-      href={href}
-      aria-label={label}
-      title={label}
-      className={cn(
-        buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
-        'text-muted-foreground',
-        className
-      )}
-    >
-      {children}
-    </Link>
-  );
-}
-
-function BranchBadge({
-  branchId,
-  branchName
-}: {
-  branchId?: string | null;
-  branchName?: string | null;
-}) {
-  let name = branchName;
-  if (!name) {
-    if (branchId === '0b52c83c-4a37-4950-8040-fcb00fa718b3') name = 'الفرع الأول';
-    else if (branchId === '33b1e65f-074c-4c51-af38-32e13c1fb9a6') name = 'الفرع الثاني';
-    else if (!branchId || branchId === 'unassigned') name = 'بدون فرع';
-    else name = 'الفرع الرئيسي';
-  }
-
-  const isFirst = name.includes('الأول') || branchId === '0b52c83c-4a37-4950-8040-fcb00fa718b3';
-  const isSecond = name.includes('الثاني') || branchId === '33b1e65f-074c-4c51-af38-32e13c1fb9a6';
-
-  return (
-    <Badge
-      variant='outline'
-      className={cn(
-        'font-bold text-[11px] gap-1 shrink-0',
-        isFirst
-          ? 'border-blue-400/40 bg-blue-500/10 text-blue-700 dark:text-blue-300'
-          : isSecond
-            ? 'border-purple-400/40 bg-purple-500/10 text-purple-700 dark:text-purple-300'
-            : 'border-muted text-muted-foreground'
-      )}
-    >
-      <Building2 className='size-3 shrink-0' />
-      <span>{name}</span>
-    </Badge>
-  );
-}
-
-function EmployeeMobileCard({
-  emp,
-  rowNum,
-  onDelete,
-  onAssignPermissions,
-  canDelete,
-  rolesList,
-  branchMap
-}: {
-  emp: Employee;
-  rowNum: number;
-  onDelete: () => void;
-  onAssignPermissions: () => void;
-  canDelete: boolean;
-  rolesList: Role[];
-  branchMap?: Map<string, string>;
-}) {
-  const router = useRouter();
-  const phoneNum = emp.phone || emp.employee_number || '';
-  const waUrl = getWhatsAppURL(phoneNum, `السلام عليكم يا ${emp.name} `);
-
-  return (
-    <Card
-      className='cursor-pointer p-3.5 hover:bg-primary/5 transition-colors border shadow-2xs'
-      onClick={() => {
-        if (typeof window !== 'undefined') {
-          sessionStorage.setItem('employees_scroll_y', window.scrollY.toString());
-        }
-        router.push(`/dashboard/employees/${emp.id}`);
-      }}
-    >
-      <div className='flex items-start gap-3'>
-        <span className='text-muted-foreground font-mono text-xs pt-2.5 w-5 shrink-0 text-center'>
-          {rowNum}
-        </span>
-        <EmployeeAvatar emp={emp} />
-        <div className='min-w-0 flex-1'>
-          <div className='flex items-start justify-between gap-2'>
-            <div className='min-w-0'>
-              <p className='truncate text-sm font-bold leading-tight'>{emp.name}</p>
-              <div className='flex items-center gap-1.5 mt-1 flex-wrap'>
-                <BranchBadge
-                  branchId={emp.branch?.id || emp.branch_id}
-                  branchName={
-                    emp.branch?.name ||
-                    (branchMap ? branchMap.get(emp.branch?.id || emp.branch_id || '') : undefined)
-                  }
-                />
-                <DepartmentBadge role={emp.job_role} />
-                <RoleBadge emp={emp} rolesList={rolesList} />
-              </div>
-            </div>
-          </div>
-          <div className='mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground'>
-            <span className='font-mono tabular-nums font-bold text-foreground'>
-              {emp.national_id}
-            </span>
-            {emp.application_id && (
-              <span className='inline-flex items-center gap-1 font-mono text-xs font-bold bg-muted/60 px-2 py-0.5 rounded border border-border/60 text-foreground'>
-                <span className='text-[10px] text-muted-foreground font-sans'>المعرف:</span>
-                {emp.application_id}
-                {emp.application_type && (
-                  <span className='text-[10px] text-muted-foreground uppercase font-sans'>
-                    ({emp.application_type})
-                  </span>
-                )}
-              </span>
-            )}
-            {phoneNum && (
-              <span className='font-mono tabular-nums text-foreground/90' dir='ltr'>
-                {phoneNum}
-              </span>
-            )}
-            {(emp.key_number || emp.motorcycle_number) && (
-              <span className='inline-flex items-center gap-1 font-mono text-xs font-bold bg-muted/60 px-2 py-0.5 rounded border border-border/60 text-foreground'>
-                {emp.key_number && (
-                  <span className='text-primary font-bold'>مفتاح {emp.key_number}</span>
-                )}
-                {emp.motorcycle_number && (
-                  <span className={emp.key_number ? 'text-muted-foreground text-[11px]' : ''}>
-                    {emp.motorcycle_number}
-                  </span>
-                )}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className='mt-3 flex flex-wrap gap-2 pt-2 border-t' onClick={(e) => e.stopPropagation()}>
-        <Button
-          variant='outline'
-          size='sm'
-          onClick={onAssignPermissions}
-          className='gap-1 text-xs h-7 border-primary/30 text-primary hover:bg-primary/10'
-        >
-          <ShieldCheck className='size-3.5' />
-          الصلاحيات والقسم
-        </Button>
-        {waUrl && (
-          <a
-            href={waUrl}
-            target='_blank'
-            rel='noopener noreferrer'
-            className={cn(buttonVariants({ size: 'sm' }), 'gap-1.5 text-xs h-7')}
-          >
-            <Icons.whatsapp className='size-3.5' />
-            واتساب
-          </a>
-        )}
-        <Link
-          href={`/dashboard/employees/${emp.id}/card`}
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5 text-xs h-7')}
-        >
-          <Icons.printer className='size-3.5' />
-          بطاقة
-        </Link>
-        <Link
-          href={`/dashboard/employees/${emp.id}/edit`}
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5 text-xs h-7')}
-        >
-          <Icons.edit className='size-3.5' />
-          تعديل
-        </Link>
-        {canDelete && (
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={() => onDelete()}
-            className='gap-1.5 text-xs text-destructive hover:bg-destructive/10 h-7'
-          >
-            <Trash2 className='size-3.5' />
-            حذف
-          </Button>
-        )}
-      </div>
-    </Card>
   );
 }
