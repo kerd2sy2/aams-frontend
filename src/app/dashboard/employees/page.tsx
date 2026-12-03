@@ -552,154 +552,86 @@ export default function EmployeesPage() {
         </Link>
       }
     >
-      <div className='flex flex-col gap-4' dir={dir}>
-        {/* Compact 4-KPI Summary Strip */}
-        <div className='grid grid-cols-2 gap-2.5 lg:grid-cols-4'>
-          <button
-            type='button'
-            onClick={() => {
-              setSelectedDept('ALL');
-              setStatusFilter('ALL');
-            }}
-            className={cn(
-              'cursor-pointer rounded-xl border bg-card px-4 py-3 text-right transition-colors',
-              selectedDept === 'ALL' && statusFilter === 'ALL'
-                ? 'border-foreground/30'
-                : 'border-border/70 hover:bg-muted/30'
-            )}
-          >
-            <p className='text-muted-foreground text-xs'>إجمالي الموظفين</p>
-            <div className='mt-1 flex items-baseline justify-between'>
-              <span className='tabular-nums text-2xl font-bold'>{summary.total}</span>
-              <Users className='text-muted-foreground/60 size-4' />
-            </div>
-          </button>
-
-          <button
-            type='button'
-            onClick={() => {
-              setSelectedDept('DRIVER');
-              setStatusFilter('ACTIVE');
-            }}
-            className={cn(
-              'cursor-pointer rounded-xl border px-4 py-3 text-right transition-colors',
-              selectedDept === 'DRIVER' && statusFilter === 'ACTIVE'
-                ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30'
-                : 'border-emerald-200/70 bg-emerald-50/30 hover:bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/15'
-            )}
-          >
-            <p className='text-xs font-medium text-emerald-700 dark:text-emerald-400'>
-              مناديب قوة أساسية
-            </p>
-            <div className='mt-1 flex items-baseline justify-between'>
-              <span className='tabular-nums text-2xl font-bold text-emerald-700 dark:text-emerald-300'>
-                {summary.activeDrivers}
-              </span>
-              <Bike className='size-4 text-emerald-600/70' />
-            </div>
-          </button>
-
-          <button
-            type='button'
-            onClick={() => {
-              setSelectedDept('ALL');
-              setStatusFilter(statusFilter === 'UNAVAILABLE' ? 'ALL' : 'UNAVAILABLE');
-            }}
-            className={cn(
-              'cursor-pointer rounded-xl border px-4 py-3 text-right transition-colors',
-              statusFilter === 'UNAVAILABLE'
-                ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/35'
-                : 'border-amber-200/70 bg-amber-50/30 hover:bg-amber-50/50 dark:border-amber-900/40 dark:bg-amber-950/15'
-            )}
-          >
-            <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>
-              مريض / مشكلة أوراق
-            </p>
-            <div className='mt-1 flex items-baseline justify-between'>
-              <span className='tabular-nums text-2xl font-bold text-amber-700 dark:text-amber-300'>
-                {summary.unavailable}
-              </span>
-              <Icons.alertCircle className='size-4 text-amber-600/70' />
-            </div>
-          </button>
-
-          <button
-            type='button'
-            onClick={() => {
-              setSelectedDept('ALL');
-              setStatusFilter('ALL');
-              setCollapsedGroups({});
-            }}
-            className='cursor-pointer rounded-xl border border-border/70 bg-card px-4 py-3 text-right transition-colors hover:bg-muted/30'
-          >
-            <p className='text-muted-foreground text-xs'>الإشراف والصيانة والكلينر</p>
-            <div className='mt-1 flex items-baseline justify-between'>
-              <span className='tabular-nums text-2xl font-bold'>{summary.support}</span>
-              <Wrench className='text-muted-foreground/60 size-4' />
-            </div>
-          </button>
-        </div>
-
-        {/* Single-Row Clean Filters (Search is in Header) */}
+      <div className='flex flex-col gap-3.5' dir={dir}>
+        {/* Minimal Single-Row Pill Filter Bar (Zero bulky cards or native selects) */}
         <div className='flex flex-wrap items-center justify-between gap-2'>
-          <div className='grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center'>
-            <select
-              aria-label='القسم'
-              value={selectedDept}
-              onChange={(e) => setSelectedDept(e.target.value as DepartmentFilter)}
-              className='h-10 rounded-xl border border-input bg-card px-3 text-base font-semibold text-foreground outline-none focus:border-ring md:h-9 md:text-xs'
-            >
-              <option value='ALL'>كل الأقسام ({deptCounts.ALL})</option>
-              <option value='DRIVER'>المناديب ({deptCounts.DRIVER})</option>
-              <option value='SUPERVISOR'>المشرفين ({deptCounts.SUPERVISOR})</option>
-              <option value='MECHANIC'>ميكانيكي ({deptCounts.MECHANIC})</option>
-              <option value='CLEANER'>كلينر ({deptCounts.CLEANER})</option>
-              <option value='ACCOUNTANT'>الحسابات ({deptCounts.ACCOUNTANT})</option>
-              <option value='OWNER'>الإدارة ({deptCounts.OWNER})</option>
-            </select>
-
-            <select
-              aria-label='الفرع'
-              value={selectedBranch}
-              onChange={(e) => setSelectedBranch(e.target.value)}
-              className='h-10 rounded-xl border border-input bg-card px-3 text-base font-semibold text-foreground outline-none focus:border-ring md:h-9 md:text-xs'
-            >
-              <option value='ALL'>كل الفروع ({branchCounts['ALL'] || 0})</option>
-              {branchesList.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({branchCounts[b.id] || 0})
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label='الحالة الميدانية'
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as WorkStatusFilter)}
-              className='h-10 rounded-xl border border-input bg-card px-3 text-base font-semibold text-foreground outline-none focus:border-ring md:h-9 md:text-xs'
-            >
-              <option value='ALL'>كل الحالات</option>
-              <option value='ACTIVE'>نشط (قوة أساسية)</option>
-              <option value='UNAVAILABLE'>مريض / مشكلة أوراق</option>
-              <option value='ABSCONDED_RESIGNED'>هروب / استقالة</option>
-            </select>
-          </div>
-
-          {(selectedDept !== 'ALL' || selectedBranch !== 'ALL' || statusFilter !== 'ALL') && (
-            <Button
+          <div className='flex flex-wrap items-center gap-1.5'>
+            <button
               type='button'
-              variant='ghost'
-              size='sm'
-              className='h-9 text-xs font-bold text-muted-foreground'
               onClick={() => {
-                setSelectedDept('ALL');
                 setSelectedBranch('ALL');
+                setSelectedDept('ALL');
                 setStatusFilter('ALL');
               }}
+              className={cn(
+                'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors',
+                selectedBranch === 'ALL' && statusFilter === 'ALL' && selectedDept === 'ALL'
+                  ? 'bg-foreground text-background'
+                  : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
+              )}
             >
-              إعادة ضبط الفلاتر
-            </Button>
-          )}
+              <span>الكل</span>
+              <span className='tabular-nums opacity-75'>{branchCounts['ALL'] || 0}</span>
+            </button>
+
+            {branchesList.map((b) => {
+              const active = selectedBranch === b.id && statusFilter === 'ALL';
+              return (
+                <button
+                  key={b.id}
+                  type='button'
+                  onClick={() => {
+                    setSelectedBranch(active ? 'ALL' : b.id);
+                    setStatusFilter('ALL');
+                  }}
+                  className={cn(
+                    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors',
+                    active
+                      ? 'bg-foreground text-background'
+                      : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
+                  )}
+                >
+                  <span>{b.name}</span>
+                  <span className='tabular-nums opacity-75'>{branchCounts[b.id] || 0}</span>
+                </button>
+              );
+            })}
+
+            {summary.unavailable > 0 && (
+              <button
+                type='button'
+                onClick={() =>
+                  setStatusFilter(statusFilter === 'UNAVAILABLE' ? 'ALL' : 'UNAVAILABLE')
+                }
+                className={cn(
+                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors',
+                  statusFilter === 'UNAVAILABLE'
+                    ? 'bg-amber-600 text-white'
+                    : 'bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
+                )}
+              >
+                <span>مريض / مشكلة أوراق</span>
+                <span className='tabular-nums'>{summary.unavailable}</span>
+              </button>
+            )}
+
+            <button
+              type='button'
+              onClick={() =>
+                setStatusFilter(
+                  statusFilter === 'ABSCONDED_RESIGNED' ? 'ALL' : 'ABSCONDED_RESIGNED'
+                )
+              }
+              className={cn(
+                'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors',
+                statusFilter === 'ABSCONDED_RESIGNED'
+                  ? 'bg-slate-700 text-white dark:bg-slate-200 dark:text-slate-900'
+                  : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
+              )}
+            >
+              <span>هروب / استقالة</span>
+            </button>
+          </div>
         </div>
 
         {/* Loading / Empty / Grouped Sections */}
@@ -712,11 +644,24 @@ export default function EmployeesPage() {
           </div>
         ) : (
           <div className='flex flex-col gap-4'>
-            {branchGroups.map((group) => {
+            {branchGroups.map((group, groupIdx) => {
               const isCollapsed = Boolean(collapsedGroups[group.id]);
               const visibleCount = search.trim()
                 ? group.employees.length
                 : group.employees.filter((e) => !isAbscondedOrResigned(e)).length;
+
+              const branchPastels = [
+                'bg-[#e0f2fe] dark:bg-sky-900/40',
+                'bg-[#dcfce7] dark:bg-emerald-900/40',
+                'bg-[#f3e8ff] dark:bg-purple-900/40',
+                'bg-[#fef3c7] dark:bg-amber-900/40'
+              ];
+              const groupIconBg =
+                group.id === 'supervisors'
+                  ? 'bg-[#e0e7ff] dark:bg-indigo-900/40'
+                  : group.id === 'maintenance_cleaners'
+                    ? 'bg-[#ffedd5] dark:bg-orange-900/40'
+                    : branchPastels[groupIdx % branchPastels.length];
 
               return (
                 <section
@@ -732,13 +677,13 @@ export default function EmployeesPage() {
                     <div className='flex min-w-0 items-center gap-3'>
                       <div
                         className={cn(
-                          'flex size-9 shrink-0 items-center justify-center rounded-xl',
-                          group.isSupport
-                            ? 'bg-orange-500/12 text-orange-600 dark:text-orange-400'
-                            : 'bg-primary/10 text-primary'
+                          'flex size-9 shrink-0 items-center justify-center rounded-xl text-[#212121] dark:text-[#f5f5f5]',
+                          groupIconBg
                         )}
                       >
-                        {group.isSupport ? (
+                        {group.id === 'supervisors' ? (
+                          <ShieldCheck className='size-4' />
+                        ) : group.id === 'maintenance_cleaners' ? (
                           <Wrench className='size-4' />
                         ) : (
                           <Building2 className='size-4' />
@@ -918,14 +863,14 @@ export default function EmployeesPage() {
                                     className='text-end'
                                     onClick={(e) => e.stopPropagation()}
                                   >
-                                    <div className='inline-flex items-center justify-end gap-1'>
+                                    <div className='inline-flex items-center justify-end gap-1.5'>
                                       {waUrl && (
                                         <a
                                           href={waUrl}
                                           target='_blank'
                                           rel='noopener noreferrer'
                                           title='واتساب'
-                                          className='flex size-8 items-center justify-center rounded-lg text-emerald-600 transition-colors hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40'
+                                          className='flex size-8 items-center justify-center rounded-lg bg-[#dcfce7] text-[#212121] transition-colors hover:bg-[#bbf7d0] dark:bg-emerald-900/40 dark:text-[#f5f5f5] dark:hover:bg-emerald-900/60'
                                         >
                                           <Icons.whatsapp className='size-4' />
                                         </a>
@@ -933,7 +878,7 @@ export default function EmployeesPage() {
                                       <Link
                                         href={`/dashboard/employees/${emp.id}/edit`}
                                         title='تعديل الموظف'
-                                        className='flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+                                        className='flex size-8 items-center justify-center rounded-lg bg-[#e0f2fe] text-[#212121] transition-colors hover:bg-[#bae6fd] dark:bg-sky-900/40 dark:text-[#f5f5f5] dark:hover:bg-sky-900/60'
                                       >
                                         <Edit2 className='size-3.5' />
                                       </Link>
@@ -941,7 +886,7 @@ export default function EmployeesPage() {
                                         type='button'
                                         onClick={() => openPermissionSheet(emp)}
                                         title='القسم والصلاحيات'
-                                        className='flex size-8 cursor-pointer items-center justify-center rounded-lg text-primary transition-colors hover:bg-primary/10'
+                                        className='flex size-8 cursor-pointer items-center justify-center rounded-lg bg-[#f3e8ff] text-[#212121] transition-colors hover:bg-[#e9d5ff] dark:bg-purple-900/40 dark:text-[#f5f5f5] dark:hover:bg-purple-900/60'
                                       >
                                         <ShieldCheck className='size-4' />
                                       </button>
@@ -949,7 +894,7 @@ export default function EmployeesPage() {
                                         type='button'
                                         onClick={() => setDeleteTarget(emp)}
                                         title='أرشفة الموظف'
-                                        className='flex size-8 cursor-pointer items-center justify-center rounded-lg text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40'
+                                        className='flex size-8 cursor-pointer items-center justify-center rounded-lg bg-[#ffe4e6] text-[#212121] transition-colors hover:bg-[#fecdd3] dark:bg-rose-900/40 dark:text-[#f5f5f5] dark:hover:bg-rose-900/60'
                                       >
                                         <Trash2 className='size-3.5' />
                                       </button>
@@ -1022,45 +967,38 @@ export default function EmployeesPage() {
                               >
                                 <Link
                                   href={`/dashboard/employees/${emp.id}/edit`}
-                                  className={cn(
-                                    buttonVariants({ variant: 'outline', size: 'sm' }),
-                                    'min-h-10 flex-1 gap-1.5 rounded-xl text-xs font-bold'
-                                  )}
+                                  className='flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#e0f2fe] text-xs font-bold text-[#212121] transition-colors hover:bg-[#bae6fd] dark:bg-sky-900/40 dark:text-[#f5f5f5]'
                                 >
                                   <Edit2 className='size-3.5' />
                                   تعديل
                                 </Link>
-                                <Button
+                                <button
                                   type='button'
-                                  variant='outline'
-                                  size='sm'
                                   onClick={() => openPermissionSheet(emp)}
-                                  className='min-h-10 flex-1 gap-1.5 rounded-xl text-xs font-bold'
+                                  className='flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#f3e8ff] text-xs font-bold text-[#212121] transition-colors hover:bg-[#e9d5ff] dark:bg-purple-900/40 dark:text-[#f5f5f5]'
                                 >
-                                  <ShieldCheck className='size-3.5 text-primary' />
+                                  <ShieldCheck className='size-3.5' />
                                   الصلاحية
-                                </Button>
+                                </button>
                                 {waUrl && (
                                   <a
                                     href={waUrl}
                                     target='_blank'
                                     rel='noopener noreferrer'
-                                    className='flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400'
+                                    className='flex min-h-10 min-w-10 items-center justify-center rounded-xl bg-[#dcfce7] text-[#212121] transition-colors hover:bg-[#bbf7d0] dark:bg-emerald-900/40 dark:text-[#f5f5f5]'
                                     title='واتساب'
                                   >
                                     <Icons.whatsapp className='size-4' />
                                   </a>
                                 )}
-                                <Button
+                                <button
                                   type='button'
-                                  variant='outline'
-                                  size='sm'
                                   onClick={() => setDeleteTarget(emp)}
-                                  className='min-h-10 min-w-10 rounded-xl border-rose-200 px-0 text-rose-600 dark:border-rose-900 dark:text-rose-400'
+                                  className='flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl bg-[#ffe4e6] text-[#212121] transition-colors hover:bg-[#fecdd3] dark:bg-rose-900/40 dark:text-[#f5f5f5]'
                                   title='أرشفة'
                                 >
                                   <Trash2 className='size-4' />
-                                </Button>
+                                </button>
                               </div>
                             </div>
                           );
