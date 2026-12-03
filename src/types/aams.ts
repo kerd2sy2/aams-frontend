@@ -483,6 +483,8 @@ export interface CustodyLog {
   amount: number;
   description: string;
   recipient_name?: string;
+  export_number?: string;
+  image_url?: string;
   admin_id?: string | null;
   admin_name: string;
   admin_username: string;
