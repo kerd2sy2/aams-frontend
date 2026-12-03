@@ -1,14 +1,18 @@
 'use client';
 
-import React, { use, useState } from 'react';
+import React, { use, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { motion } from 'motion/react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
-import { employeeApi } from '@/lib/aams/services';
+import { employeeApi, reportApi } from '@/lib/aams/services';
+import { getTodayRiyadh } from '@/lib/aams/riyadh-time';
 import { DetailSkeleton } from '@/components/aams/skeletons';
+import { CorbelCount } from '@/components/ui/corbel-sales-dashboard';
+import type { WorkSessionDetail } from '@/types/aams';
 import { toast } from 'sonner';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -34,26 +38,34 @@ import PageContainer from '@/components/layout/page-container';
 import {
   ArrowRight,
   Bike,
+  Building2,
+  Calendar,
+  CalendarCheck,
   Check,
+  Clock,
   Copy,
   Edit,
   ExternalLink,
   Eye,
   EyeOff,
   FileCheck,
+  Globe,
   IdCard,
   KeyRound,
   MessageCircle,
   Package,
   Phone,
+  Route,
+  ShieldCheck,
   Smartphone,
   Trash2,
+  TrendingUp,
   User,
   X
 } from 'lucide-react';
 
-const DASHBOARD_CARD =
-  'rounded-[22px] border border-border bg-card shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none';
+const CARD_SURFACE =
+  'rounded-[22px] border border-border bg-card shadow-[0_2px_12px_-4px_rgba(20,20,22,0.06)] dark:shadow-none';
 
 function resolveEmployeeImageUrl(rawUrl?: string, useDirectBackend = false): string {
   if (!rawUrl) return '';
@@ -128,46 +140,77 @@ function getWorkStatusMeta(wsRaw?: string) {
   if (ws === 'SICK_LEAVE') {
     return {
       label: 'مريض / حادث',
-      dot: 'bg-amber-500',
-      cls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+      dot: 'bg-amber-400',
+      pill: 'bg-amber-400/15 text-amber-200 border-amber-400/25'
     };
   }
   if (ws === 'DOC_ISSUE') {
     return {
       label: 'مشكلة رخصة / إقامة',
-      dot: 'bg-rose-500',
-      cls: 'bg-rose-500/15 text-rose-800 dark:text-rose-300'
+      dot: 'bg-rose-400',
+      pill: 'bg-rose-400/15 text-rose-200 border-rose-400/25'
     };
   }
   if (ws === 'ABSCONDED_RESIGNED') {
     return {
       label: 'هروب / استقالة',
-      dot: 'bg-slate-400',
-      cls: 'bg-muted text-muted-foreground'
+      dot: 'bg-zinc-400',
+      pill: 'bg-white/10 text-zinc-300 border-white/15'
     };
   }
   return {
-    label: 'نشط',
-    dot: 'bg-emerald-500',
-    cls: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+    label: 'نشط في الميدان',
+    dot: 'bg-emerald-400',
+    pill: 'bg-emerald-400/15 text-emerald-200 border-emerald-400/25'
   };
 }
 
-function getExpiryStatus(dateStr?: string | null) {
-  if (!dateStr) return null;
+function getExpiryMeta(dateStr?: string | null) {
+  if (!dateStr) {
+    return {
+      label: 'غير محدد',
+      daysText: 'لم يتم إدخال تاريخ الانتهاء',
+      pct: 0,
+      barCls: 'bg-muted-foreground/30',
+      badgeCls: 'bg-muted text-muted-foreground'
+    };
+  }
   const parsed = new Date(dateStr.slice(0, 10));
-  if (Number.isNaN(parsed.getTime())) return null;
+  if (Number.isNaN(parsed.getTime())) {
+    return {
+      label: 'غير محدد',
+      daysText: 'تاريخ غير صالح',
+      pct: 0,
+      barCls: 'bg-muted-foreground/30',
+      badgeCls: 'bg-muted text-muted-foreground'
+    };
+  }
   const days = Math.ceil((parsed.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
   if (days < 0) {
-    return { label: 'منتهية', cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' };
+    return {
+      label: 'منتهية',
+      daysText: `منتهية منذ ${Math.abs(days)} يوم`,
+      pct: 100,
+      barCls: 'bg-rose-500',
+      badgeCls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+    };
   }
   if (days <= 30) {
     return {
-      label: `خلال ${days} يوم`,
-      cls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+      label: 'قرب الانتهاء',
+      daysText: `متبقي ${days} يوم فقط`,
+      pct: Math.max(12, Math.round((days / 365) * 100)),
+      barCls: 'bg-amber-500',
+      badgeCls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
     };
   }
-  return { label: 'سارية', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' };
+  return {
+    label: 'سارية',
+    daysText: `متبقي ${days} يوم`,
+    pct: Math.min(100, Math.max(25, Math.round((days / 365) * 100))),
+    barCls: 'bg-emerald-500',
+    badgeCls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+  };
 }
 
 export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -175,6 +218,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
   const router = useRouter();
   const queryClient = useQueryClient();
 
+  const [activeTab, setActiveTab] = useState<'overview' | 'documents'>('overview');
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -194,6 +238,72 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
     queryFn: () => employeeApi.getById(id),
     cacheKey: `employee_${id}`
   });
+
+  const isDriver = !employee?.job_role || employee.job_role === 'DRIVER';
+
+  // Fetch current month performance for this employee
+  const monthBounds = useMemo(() => {
+    const today = getTodayRiyadh();
+    const [y, m] = today.split('-');
+    const days = new Date(Number(y), Number(m), 0).getDate();
+    return {
+      start: `${y}-${m}-01`,
+      end: `${y}-${m}-${String(days).padStart(2, '0')}`
+    };
+  }, []);
+
+  const { data: monthReportsRes } = useQuery({
+    queryKey: ['employee-month-profile-stats', id, monthBounds.start, monthBounds.end],
+    queryFn: () =>
+      reportApi.getReports({
+        employee_id: id,
+        start_date: monthBounds.start,
+        end_date: monthBounds.end,
+        limit: 100
+      }),
+    enabled: Boolean(employee?.id && isDriver),
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: false
+  });
+
+  const monthStats = useMemo(() => {
+    const sessions: WorkSessionDetail[] = Array.isArray(monthReportsRes?.data)
+      ? monthReportsRes.data
+      : [];
+    const byDate = new Map<string, { date: string; orders: number; distance: number }>();
+    let totalOrders = 0;
+    let totalDistance = 0;
+
+    sessions.forEach((s) => {
+      const orders = Number(s.orders_count || 0);
+      const dist = Number(s.distance || 0);
+      totalOrders += orders;
+      totalDistance += dist;
+      const dKey = String(s.start_time || '').slice(0, 10);
+      if (dKey) {
+        const prev = byDate.get(dKey) || { date: dKey, orders: 0, distance: 0 };
+        prev.orders += orders;
+        prev.distance += dist;
+        byDate.set(dKey, prev);
+      }
+    });
+
+    const recentDays = Array.from(byDate.values())
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-7);
+    const maxDayOrders = Math.max(1, ...recentDays.map((d) => d.orders));
+    const workDays = byDate.size;
+    const avgOrders = workDays > 0 ? Math.round(totalOrders / workDays) : 0;
+
+    return {
+      totalOrders,
+      totalDistance: Math.round(totalDistance),
+      workDays,
+      avgOrders,
+      recentDays,
+      maxDayOrders
+    };
+  }, [monthReportsRes]);
 
   const resetPasswordMutation = useMutation({
     mutationFn: (newPass: string) => employeeApi.resetPassword(id, newPass),
@@ -261,7 +371,6 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
 
   const empPhone = employee.phone || employee.employee_number || '';
   const waUrl = empPhone ? getWhatsAppURL(empPhone) : null;
-  const isDriver = !employee.job_role || employee.job_role === 'DRIVER';
 
   const roleLabel =
     employee.job_role === 'SUPERVISOR'
@@ -281,8 +390,8 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
 
   const appVis = getAppVisual(employee.application_type, employee.application_id);
   const workStatus = getWorkStatusMeta((employee as { work_status?: string }).work_status);
-  const iqamaStatus = getExpiryStatus(employee.iqama_expiration_date);
-  const licenseStatus = getExpiryStatus(employee.license_expiration_date);
+  const iqamaMeta = getExpiryMeta(employee.iqama_expiration_date);
+  const licenseMeta = getExpiryMeta(employee.license_expiration_date);
 
   const docs = [
     {
@@ -290,7 +399,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
       label: 'الهوية الوطنية / الإقامة',
       src: nationalImg,
       expiry: employee.iqama_expiration_date?.slice(0, 10) || '',
-      status: iqamaStatus
+      meta: iqamaMeta
     },
     ...(isDriver
       ? [
@@ -299,7 +408,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
             label: 'رخصة القيادة',
             src: licenseImg,
             expiry: employee.license_expiration_date?.slice(0, 10) || '',
-            status: licenseStatus
+            meta: licenseMeta
           }
         ]
       : [])
@@ -307,298 +416,639 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
 
   return (
     <PageContainer>
-      <div className='flex w-full flex-col gap-4 pb-8' dir='rtl'>
-        {/* Hero Profile Card with Integrated 4-Column Hairline KPI Strip */}
-        <section className={cn(DASHBOARD_CARD, 'overflow-hidden')}>
-          <div className='flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6'>
-            <div className='flex min-w-0 items-center gap-4'>
-              <Button
-                type='button'
-                variant='outline'
-                size='icon'
-                onClick={() => router.push('/dashboard/employees')}
-                className='size-9 shrink-0 rounded-full'
-                title='العودة للموظفين'
-              >
-                <ArrowRight className='size-4' />
-              </Button>
+      <div className='flex w-full flex-col gap-4 pb-10' dir='rtl'>
+        {/* Executive Obsidian-Header Profile Card */}
+        <motion.section
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className={cn(CARD_SURFACE, 'overflow-hidden')}
+        >
+          {/* Obsidian Top Banner */}
+          <div className='relative overflow-hidden bg-[#161618] px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7'>
+            {/* Subtle architectural texture (no neon glow) */}
+            <div
+              className='pointer-events-none absolute inset-0 opacity-[0.07]'
+              style={{
+                backgroundImage:
+                  'radial-gradient(circle at 15% 20%, #ffffff 1px, transparent 1px), radial-gradient(circle at 85% 75%, #ff8d4c 1px, transparent 1px)',
+                backgroundSize: '28px 28px'
+              }}
+            />
 
-              <button
-                type='button'
-                onClick={() => personalImg && setLightbox({ src: personalImg, alt: employee.name })}
-                className={cn(
-                  'relative flex size-16 shrink-0 items-center justify-center rounded-full border border-border bg-muted ring-4 ring-muted/60 sm:size-18',
-                  personalImg && 'cursor-pointer transition-opacity hover:opacity-90'
-                )}
-              >
-                <span className='flex size-full items-center justify-center overflow-hidden rounded-full'>
-                  {personalImg ? (
-                    <EmployeeDocImage
-                      src={personalImg}
-                      alt={employee.name}
-                      className='size-full object-cover'
-                    />
-                  ) : (
-                    <User className='size-7 text-muted-foreground' />
-                  )}
+            {/* Top Action Row */}
+            <div className='relative z-10 mb-6 flex flex-wrap items-center justify-between gap-3'>
+              <div className='flex items-center gap-2.5'>
+                <button
+                  type='button'
+                  onClick={() => router.push('/dashboard/employees')}
+                  className='flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20'
+                  title='العودة للموظفين'
+                >
+                  <ArrowRight className='size-4' />
+                </button>
+                <span className='text-xs font-semibold text-white/60'>
+                  الموظفون / الملف الشخصي
                 </span>
-                {isDriver && (
-                  <span
-                    className={cn(
-                      'absolute bottom-0.5 right-0.5 size-3.5 rounded-full ring-2 ring-card',
-                      workStatus.dot
-                    )}
-                    title={workStatus.label}
-                  />
-                )}
-              </button>
+              </div>
 
-              <div className='min-w-0 space-y-1'>
-                <div className='flex flex-wrap items-center gap-2'>
-                  <h1 className='truncate text-lg font-black tracking-tight text-foreground sm:text-xl'>
-                    {employee.name}
-                  </h1>
-                  {employee.key_number && (
-                    <span className='inline-flex items-center rounded-full bg-[#ffe2ce] px-2.5 py-0.5 font-mono text-xs font-extrabold text-[#e15200] dark:bg-[#e15200]/20 dark:text-[#ff8d4c]'>
-                      #{employee.key_number}
-                    </span>
+              <div className='flex flex-wrap items-center gap-2'>
+                {waUrl && (
+                  <a
+                    href={waUrl}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    title='مراسلة واتساب'
+                    className='flex size-9 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20'
+                  >
+                    <MessageCircle className='size-4' />
+                  </a>
+                )}
+                <button
+                  type='button'
+                  onClick={() => setPasswordSheetOpen(true)}
+                  title='كلمة مرور التطبيق'
+                  className='flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20'
+                >
+                  <KeyRound className='size-4' />
+                </button>
+                <Link
+                  href={`/dashboard/employee-orders?employeeId=${employee.id}`}
+                  className='inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 text-xs font-bold text-white transition-colors hover:bg-white/20'
+                >
+                  <Package className='size-3.5' />
+                  <span>سجل الطلبات</span>
+                </Link>
+                <Link
+                  href={`/dashboard/employees/${id}/edit`}
+                  className='inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-extrabold text-[#161618] transition-colors hover:bg-white/90'
+                >
+                  <Edit className='size-3.5' />
+                  <span>تعديل البيانات</span>
+                </Link>
+                <button
+                  type='button'
+                  onClick={() => setDeleteModalOpen(true)}
+                  title='أرشفة الموظف'
+                  className='flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/70 transition-colors hover:border-rose-400/40 hover:bg-rose-500/20 hover:text-rose-200'
+                >
+                  <Trash2 className='size-3.5' />
+                </button>
+              </div>
+            </div>
+
+            {/* Identity Row */}
+            <div className='relative z-10 flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-end'>
+              <div className='flex min-w-0 items-center gap-4 sm:gap-5'>
+                <button
+                  type='button'
+                  onClick={() =>
+                    personalImg && setLightbox({ src: personalImg, alt: employee.name })
+                  }
+                  className={cn(
+                    'relative flex size-20 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 ring-4 ring-white/10 sm:size-24',
+                    personalImg && 'cursor-pointer transition-transform hover:scale-[1.03]'
                   )}
+                >
+                  <span className='flex size-full items-center justify-center overflow-hidden rounded-full'>
+                    {personalImg ? (
+                      <EmployeeDocImage
+                        src={personalImg}
+                        alt={employee.name}
+                        className='size-full object-cover'
+                      />
+                    ) : (
+                      <User className='size-9 text-white/70' />
+                    )}
+                  </span>
                   {isDriver && (
                     <span
                       className={cn(
-                        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold',
-                        workStatus.cls
+                        'absolute right-1 bottom-1 size-4 rounded-full ring-[3px] ring-[#161618]',
+                        workStatus.dot
                       )}
-                    >
-                      <span className={cn('size-1.5 rounded-full', workStatus.dot)} />
-                      {workStatus.label}
+                      title={workStatus.label}
+                    />
+                  )}
+                </button>
+
+                <div className='min-w-0 space-y-2'>
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <h1 className='truncate text-xl font-black tracking-tight text-white sm:text-2xl'>
+                      {employee.name}
+                    </h1>
+                    {employee.key_number && (
+                      <span className='inline-flex items-center rounded-full bg-[#e15200] px-2.5 py-0.5 font-mono text-xs font-extrabold text-white'>
+                        #{employee.key_number}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className='flex flex-wrap items-center gap-2 text-xs'>
+                    {isDriver && (
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-bold',
+                          workStatus.pill
+                        )}
+                      >
+                        <span className={cn('size-1.5 rounded-full', workStatus.dot)} />
+                        {workStatus.label}
+                      </span>
+                    )}
+                    <span className='inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 font-semibold text-white/85'>
+                      {roleLabel}
                     </span>
-                  )}
-                </div>
-                <p className='truncate text-xs font-medium text-muted-foreground'>
-                  {roleLabel}
-                  {employee.branch?.name ? ` · ${employee.branch.name}` : ''}
-                  {employee.nationality ? ` · ${employee.nationality}` : ''}
-                </p>
-              </div>
-            </div>
-
-            {/* Clean Uncluttered Action Group */}
-            <div className='flex flex-wrap items-center gap-2'>
-              {waUrl && (
-                <a
-                  href={waUrl}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  title='مراسلة واتساب'
-                  className={cn(
-                    buttonVariants({ variant: 'outline', size: 'icon' }),
-                    'size-9 rounded-full'
-                  )}
-                >
-                  <MessageCircle className='size-4' />
-                </a>
-              )}
-              <Button
-                type='button'
-                variant='outline'
-                size='icon'
-                onClick={() => setPasswordSheetOpen(true)}
-                title='كلمة مرور التطبيق'
-                className='size-9 rounded-full'
-              >
-                <KeyRound className='size-4' />
-              </Button>
-              <Link
-                href={`/dashboard/employee-orders?employeeId=${employee.id}`}
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'h-9 gap-1.5 rounded-full px-3.5 text-xs font-bold'
-                )}
-              >
-                <Package className='size-3.5' />
-                <span>الطلبات</span>
-              </Link>
-              <Link
-                href={`/dashboard/employees/${id}/edit`}
-                className={cn(
-                  buttonVariants({ variant: 'brand', size: 'sm' }),
-                  'h-9 gap-1.5 rounded-full px-4 text-xs font-bold'
-                )}
-              >
-                <Edit className='size-3.5' />
-                <span>تعديل البيانات</span>
-              </Link>
-              <Button
-                type='button'
-                variant='outline'
-                size='icon'
-                onClick={() => setDeleteModalOpen(true)}
-                title='أرشفة الموظف'
-                className='size-9 rounded-full text-muted-foreground hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40'
-              >
-                <Trash2 className='size-3.5' />
-              </Button>
-            </div>
-          </div>
-
-          {lastResetPassword && (
-            <div className='mx-5 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs sm:mx-6'>
-              <div className='flex items-center gap-2'>
-                <span className='font-bold text-emerald-800 dark:text-emerald-300'>
-                  كلمة المرور الجديدة:
-                </span>
-                <span className='font-mono font-extrabold text-emerald-900 dark:text-emerald-200'>
-                  {lastResetPassword}
-                </span>
-              </div>
-              <button
-                type='button'
-                onClick={() => copyToClipboard(lastResetPassword, 'pwd')}
-                className='cursor-pointer rounded-full bg-background px-3 py-1 font-bold text-emerald-700 hover:opacity-80 dark:text-emerald-300'
-              >
-                {copiedField === 'pwd' ? 'تم النسخ' : 'نسخ'}
-              </button>
-            </div>
-          )}
-
-          {/* 4-Column Hairline Key Info Strip */}
-          <div className='grid grid-cols-1 divide-y divide-border/60 border-t border-border/60 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0 lg:divide-x-reverse'>
-            {/* 1. National ID */}
-            <button
-              type='button'
-              onClick={() => employee.national_id && copyToClipboard(employee.national_id, 'nid')}
-              className='flex cursor-pointer items-center justify-between gap-3 px-5 py-4 text-right transition-colors hover:bg-muted/30'
-            >
-              <div className='flex min-w-0 items-center gap-3'>
-                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
-                  <IdCard className='size-4' strokeWidth={2.2} />
-                </div>
-                <div className='min-w-0'>
-                  <span className='block text-[11px] font-semibold text-muted-foreground'>
-                    الهوية / الإقامة
-                  </span>
-                  <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
-                    {employee.national_id || '—'}
-                  </span>
-                </div>
-              </div>
-              {copiedField === 'nid' ? (
-                <Check className='size-4 shrink-0 text-emerald-600' />
-              ) : (
-                <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
-              )}
-            </button>
-
-            {/* 2. Phone */}
-            <button
-              type='button'
-              onClick={() => empPhone && copyToClipboard(empPhone, 'phone')}
-              className='flex cursor-pointer items-center justify-between gap-3 px-5 py-4 text-right transition-colors hover:bg-muted/30'
-            >
-              <div className='flex min-w-0 items-center gap-3'>
-                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#dcfce7] text-[#212121] dark:bg-emerald-500/20 dark:text-[#f5f5f5]'>
-                  <Phone className='size-4' strokeWidth={2.2} />
-                </div>
-                <div className='min-w-0'>
-                  <span className='block text-[11px] font-semibold text-muted-foreground'>
-                    رقم الجوال
-                  </span>
-                  <span
-                    className='block truncate font-mono text-sm font-extrabold text-foreground'
-                    dir='ltr'
-                  >
-                    {empPhone || '—'}
-                  </span>
-                </div>
-              </div>
-              {copiedField === 'phone' ? (
-                <Check className='size-4 shrink-0 text-emerald-600' />
-              ) : (
-                <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
-              )}
-            </button>
-
-            {/* 3. App & Identifier (or Branch for non-driver) */}
-            {isDriver ? (
-              <button
-                type='button'
-                onClick={() =>
-                  employee.application_id && copyToClipboard(employee.application_id, 'appid')
-                }
-                className='flex cursor-pointer items-center justify-between gap-3 px-5 py-4 text-right transition-colors hover:bg-muted/30'
-              >
-                <div className='flex min-w-0 items-center gap-3'>
-                  {appVis.logo ? (
-                    <div className='flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-white p-1.5'>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={appVis.logo}
-                        alt={appVis.label}
-                        className='size-full object-contain'
-                      />
-                    </div>
-                  ) : (
-                    <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
-                      <Smartphone className='size-4' strokeWidth={2.2} />
-                    </div>
-                  )}
-                  <div className='min-w-0'>
-                    <span className='block text-[11px] font-semibold text-muted-foreground'>
-                      {appVis.label !== '—' ? `معرّف ${appVis.label}` : 'التطبيق والمعرّف'}
-                    </span>
-                    <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
-                      {employee.application_id || appVis.label}
+                    {employee.branch?.name && (
+                      <span className='inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 font-semibold text-white/85'>
+                        <Building2 className='size-3 opacity-75' />
+                        {employee.branch.name}
+                      </span>
+                    )}
+                    <span className='inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 font-semibold text-white/85'>
+                      <Clock className='size-3 opacity-75' />
+                      وردية {shiftLabel}
                     </span>
                   </div>
                 </div>
-                {copiedField === 'appid' ? (
-                  <Check className='size-4 shrink-0 text-emerald-600' />
-                ) : (
-                  <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
-                )}
-              </button>
-            ) : (
-              <div className='flex items-center gap-3 px-5 py-4'>
-                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
-                  <User className='size-4' strokeWidth={2.2} />
-                </div>
-                <div className='min-w-0'>
-                  <span className='block text-[11px] font-semibold text-muted-foreground'>
-                    القسم والوظيفة
-                  </span>
-                  <span className='block truncate text-sm font-extrabold text-foreground'>
-                    {roleLabel}
-                  </span>
-                </div>
               </div>
-            )}
 
-            {/* 4. Vehicle & Shift */}
-            <div className='flex items-center justify-between gap-3 px-5 py-4'>
-              <div className='flex min-w-0 items-center gap-3'>
-                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
-                  <Bike className='size-4' strokeWidth={2.2} />
-                </div>
-                <div className='min-w-0'>
-                  <span className='block text-[11px] font-semibold text-muted-foreground'>
-                    {isDriver ? 'المركبة والوردية' : 'الوردية'}
-                  </span>
-                  <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
-                    {isDriver && employee.motorcycle_number
-                      ? `${employee.motorcycle_number} · ${shiftLabel}`
-                      : shiftLabel}
-                  </span>
-                </div>
+              {/* Sliding Pill Tab Switcher (exact /dashboard style on dark surface) */}
+              <div className='inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white/10 p-1'>
+                {(
+                  [
+                    { id: 'overview', label: 'نظرة عامة' },
+                    { id: 'documents', label: 'المستندات الرسمية' }
+                  ] as const
+                ).map((tab) => {
+                  const active = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type='button'
+                      onClick={() => setActiveTab(tab.id)}
+                      className={cn(
+                        'relative min-h-8 cursor-pointer rounded-full px-4 py-1 text-xs font-bold transition-colors',
+                        active ? 'text-[#161618]' : 'text-white/75 hover:text-white'
+                      )}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId='profile-view-tab-pill'
+                          transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                          className='absolute inset-0 rounded-full bg-white'
+                        />
+                      )}
+                      <span className='relative z-10'>{tab.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
-        </section>
 
-        {/* Bottom Workspace: Documents with Live Validity (7 cols) + Personal Details List (5 cols) */}
-        <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
-          {/* Official Documents Card */}
-          <section className={cn(DASHBOARD_CARD, 'p-5 lg:col-span-7')}>
+          {/* Live Performance KPI Strip (Drivers) */}
+          {isDriver && (
+            <div className='grid grid-cols-2 divide-y divide-border/60 bg-card lg:grid-cols-4 lg:divide-x lg:divide-y-0 lg:divide-x-reverse'>
+              <div className='flex items-center gap-3.5 px-5 py-4 sm:px-6'>
+                <div className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
+                  <Package className='size-4' strokeWidth={2.2} />
+                </div>
+                <div className='min-w-0'>
+                  <span className='block text-[11px] font-semibold text-muted-foreground'>
+                    طلبات الشهر الحالي
+                  </span>
+                  <div className='flex items-baseline gap-1'>
+                    <span className='font-mono text-xl font-black tabular-nums text-foreground'>
+                      <CorbelCount value={monthStats.totalOrders} duration={0.55} />
+                    </span>
+                    <span className='text-[11px] font-semibold text-muted-foreground'>طلب</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className='flex items-center gap-3.5 px-5 py-4 sm:px-6'>
+                <div className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
+                  <Route className='size-4' strokeWidth={2.2} />
+                </div>
+                <div className='min-w-0'>
+                  <span className='block text-[11px] font-semibold text-muted-foreground'>
+                    المسافة هذا الشهر
+                  </span>
+                  <div className='flex items-baseline gap-1'>
+                    <span className='font-mono text-xl font-black tabular-nums text-foreground'>
+                      <CorbelCount value={monthStats.totalDistance} duration={0.55} />
+                    </span>
+                    <span className='text-[11px] font-semibold text-muted-foreground'>كم</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className='flex items-center gap-3.5 px-5 py-4 sm:px-6'>
+                <div className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#dcfce7] text-[#212121] dark:bg-emerald-500/20 dark:text-[#f5f5f5]'>
+                  <CalendarCheck className='size-4' strokeWidth={2.2} />
+                </div>
+                <div className='min-w-0'>
+                  <span className='block text-[11px] font-semibold text-muted-foreground'>
+                    أيام العمل
+                  </span>
+                  <div className='flex items-baseline gap-1'>
+                    <span className='font-mono text-xl font-black tabular-nums text-foreground'>
+                      <CorbelCount value={monthStats.workDays} duration={0.55} />
+                    </span>
+                    <span className='text-[11px] font-semibold text-muted-foreground'>يوم</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className='flex items-center gap-3.5 px-5 py-4 sm:px-6'>
+                <div className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
+                  <TrendingUp className='size-4' strokeWidth={2.2} />
+                </div>
+                <div className='min-w-0'>
+                  <span className='block text-[11px] font-semibold text-muted-foreground'>
+                    المتوسط اليومي
+                  </span>
+                  <div className='flex items-baseline gap-1'>
+                    <span className='font-mono text-xl font-black tabular-nums text-foreground'>
+                      <CorbelCount value={monthStats.avgOrders} duration={0.55} />
+                    </span>
+                    <span className='text-[11px] font-semibold text-muted-foreground'>
+                      طلب / يوم
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </motion.section>
+
+        {lastResetPassword && (
+          <div className='flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-3 text-xs'>
+            <div className='flex items-center gap-2'>
+              <ShieldCheck className='size-4 text-emerald-600' />
+              <span className='font-bold text-emerald-800 dark:text-emerald-300'>
+                كلمة المرور الجديدة للتطبيق:
+              </span>
+              <span className='font-mono text-sm font-black text-emerald-900 dark:text-emerald-200'>
+                {lastResetPassword}
+              </span>
+            </div>
+            <button
+              type='button'
+              onClick={() => copyToClipboard(lastResetPassword, 'pwd')}
+              className='cursor-pointer rounded-full bg-background px-3.5 py-1 font-bold text-emerald-700 hover:opacity-80 dark:text-emerald-300'
+            >
+              {copiedField === 'pwd' ? 'تم النسخ' : 'نسخ'}
+            </button>
+          </div>
+        )}
+
+        {/* TAB 1: Overview Bento Workspace */}
+        {activeTab === 'overview' && (
+          <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
+            {/* Main Column (7 cols) */}
+            <div className='flex flex-col gap-4 lg:col-span-7'>
+              {/* Identity & Work Details Card */}
+              <motion.section
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+                className={cn(CARD_SURFACE, 'p-5')}
+              >
+                <div className='mb-4 flex items-center gap-2.5'>
+                  <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
+                    <IdCard className='size-4' strokeWidth={2.2} />
+                  </div>
+                  <h2 className='text-[15px] font-extrabold text-foreground'>
+                    بيانات الهوية والتشغيل
+                  </h2>
+                </div>
+
+                <div className='grid grid-cols-1 gap-x-6 divide-y divide-border/50 sm:grid-cols-2 sm:divide-y-0'>
+                  {/* National ID */}
+                  <button
+                    type='button'
+                    onClick={() =>
+                      employee.national_id && copyToClipboard(employee.national_id, 'nid')
+                    }
+                    className='flex cursor-pointer items-center justify-between gap-2 border-b border-border/50 py-3.5 text-right transition-colors hover:opacity-80'
+                  >
+                    <div className='flex min-w-0 items-center gap-2.5'>
+                      <IdCard className='size-4 shrink-0 text-muted-foreground/70' />
+                      <div className='min-w-0'>
+                        <span className='block text-[11px] font-medium text-muted-foreground'>
+                          الهوية / الإقامة
+                        </span>
+                        <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
+                          {employee.national_id || '—'}
+                        </span>
+                      </div>
+                    </div>
+                    {copiedField === 'nid' ? (
+                      <Check className='size-4 shrink-0 text-emerald-600' />
+                    ) : (
+                      <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
+                    )}
+                  </button>
+
+                  {/* Phone */}
+                  <button
+                    type='button'
+                    onClick={() => empPhone && copyToClipboard(empPhone, 'phone')}
+                    className='flex cursor-pointer items-center justify-between gap-2 border-b border-border/50 py-3.5 text-right transition-colors hover:opacity-80'
+                  >
+                    <div className='flex min-w-0 items-center gap-2.5'>
+                      <Phone className='size-4 shrink-0 text-muted-foreground/70' />
+                      <div className='min-w-0'>
+                        <span className='block text-[11px] font-medium text-muted-foreground'>
+                          رقم الجوال
+                        </span>
+                        <span
+                          className='block truncate font-mono text-sm font-extrabold text-foreground'
+                          dir='ltr'
+                        >
+                          {empPhone || '—'}
+                        </span>
+                      </div>
+                    </div>
+                    {copiedField === 'phone' ? (
+                      <Check className='size-4 shrink-0 text-emerald-600' />
+                    ) : (
+                      <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
+                    )}
+                  </button>
+
+                  {/* App & Identifier */}
+                  {isDriver && (
+                    <button
+                      type='button'
+                      onClick={() =>
+                        employee.application_id && copyToClipboard(employee.application_id, 'appid')
+                      }
+                      className='flex cursor-pointer items-center justify-between gap-2 border-b border-border/50 py-3.5 text-right transition-colors hover:opacity-80'
+                    >
+                      <div className='flex min-w-0 items-center gap-2.5'>
+                        {appVis.logo ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={appVis.logo}
+                            alt={appVis.label}
+                            className='size-6 shrink-0 rounded-lg border border-border/60 bg-white object-contain p-0.5'
+                          />
+                        ) : (
+                          <Smartphone className='size-4 shrink-0 text-muted-foreground/70' />
+                        )}
+                        <div className='min-w-0'>
+                          <span className='block text-[11px] font-medium text-muted-foreground'>
+                            التطبيق والمعرّف
+                          </span>
+                          <span className='block truncate text-sm font-extrabold text-foreground'>
+                            {appVis.label}
+                            {employee.application_id ? (
+                              <span className='ms-1.5 font-mono text-xs text-muted-foreground'>
+                                ({employee.application_id})
+                              </span>
+                            ) : null}
+                          </span>
+                        </div>
+                      </div>
+                      {copiedField === 'appid' ? (
+                        <Check className='size-4 shrink-0 text-emerald-600' />
+                      ) : (
+                        <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
+                      )}
+                    </button>
+                  )}
+
+                  {/* Vehicle */}
+                  {isDriver && (
+                    <div className='flex items-center gap-2.5 border-b border-border/50 py-3.5'>
+                      <Bike className='size-4 shrink-0 text-muted-foreground/70' />
+                      <div className='min-w-0'>
+                        <span className='block text-[11px] font-medium text-muted-foreground'>
+                          المركبة المسندة
+                        </span>
+                        <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
+                          {employee.motorcycle_number || 'بدون مركبة'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Nationality */}
+                  <div className='flex items-center gap-2.5 py-3.5'>
+                    <Globe className='size-4 shrink-0 text-muted-foreground/70' />
+                    <div className='min-w-0'>
+                      <span className='block text-[11px] font-medium text-muted-foreground'>
+                        الجنسية
+                      </span>
+                      <span className='block truncate text-sm font-extrabold text-foreground'>
+                        {employee.nationality || '—'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Date of Birth */}
+                  <div className='flex items-center gap-2.5 py-3.5'>
+                    <Calendar className='size-4 shrink-0 text-muted-foreground/70' />
+                    <div className='min-w-0'>
+                      <span className='block text-[11px] font-medium text-muted-foreground'>
+                        تاريخ الميلاد
+                      </span>
+                      <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
+                        {employee.date_of_birth?.slice(0, 10) || '—'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </motion.section>
+
+              {/* Recent 7-Day Activity Spark Bars (Drivers) */}
+              {isDriver && monthStats.recentDays.length > 0 && (
+                <motion.section
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+                  className={cn(CARD_SURFACE, 'p-5')}
+                >
+                  <div className='mb-4 flex items-center justify-between gap-2'>
+                    <div className='flex items-center gap-2.5'>
+                      <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
+                        <TrendingUp className='size-4' strokeWidth={2.2} />
+                      </div>
+                      <h2 className='text-[15px] font-extrabold text-foreground'>
+                        آخر أيام العمل هذا الشهر
+                      </h2>
+                    </div>
+                    <Link
+                      href={`/dashboard/employee-orders?employeeId=${employee.id}`}
+                      className='text-xs font-bold text-[#e15200] hover:underline dark:text-[#ff8d4c]'
+                    >
+                      عرض الكل
+                    </Link>
+                  </div>
+
+                  <div className='grid grid-cols-7 items-end gap-2 pt-2'>
+                    {monthStats.recentDays.map((day) => {
+                      const heightPct = Math.max(
+                        18,
+                        Math.round((day.orders / monthStats.maxDayOrders) * 100)
+                      );
+                      return (
+                        <div key={day.date} className='flex flex-col items-center gap-1.5'>
+                          <span className='font-mono text-[11px] font-extrabold tabular-nums text-foreground'>
+                            {day.orders}
+                          </span>
+                          <div className='flex h-20 w-full items-end justify-center rounded-xl bg-muted/50 p-1'>
+                            <div
+                              className='w-full rounded-lg bg-[#212121] transition-all dark:bg-[#f5f5f5]'
+                              style={{ height: `${heightPct}%` }}
+                            />
+                          </div>
+                          <span className='font-mono text-[10px] font-semibold text-muted-foreground'>
+                            {day.date.slice(5)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </motion.section>
+              )}
+            </div>
+
+            {/* Side Column (5 cols): Document Validity Progress + App Security */}
+            <div className='flex flex-col gap-4 lg:col-span-5'>
+              {/* Validity & Quick Preview Card */}
+              <motion.section
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+                className={cn(CARD_SURFACE, 'p-5')}
+              >
+                <div className='mb-4 flex items-center justify-between gap-2'>
+                  <div className='flex items-center gap-2.5'>
+                    <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
+                      <FileCheck className='size-4' strokeWidth={2.2} />
+                    </div>
+                    <h2 className='text-[15px] font-extrabold text-foreground'>
+                      المستندات والصلاحية
+                    </h2>
+                  </div>
+                  <button
+                    type='button'
+                    onClick={() => setActiveTab('documents')}
+                    className='cursor-pointer text-xs font-bold text-muted-foreground hover:text-foreground'
+                  >
+                    عرض الصور
+                  </button>
+                </div>
+
+                <div className='space-y-3'>
+                  {docs.map((doc) => (
+                    <div
+                      key={doc.key}
+                      className='rounded-2xl border border-border/80 bg-muted/30 p-3.5'
+                    >
+                      <div className='flex items-center justify-between gap-3'>
+                        <div className='flex min-w-0 items-center gap-3'>
+                          <button
+                            type='button'
+                            onClick={() =>
+                              doc.src && setLightbox({ src: doc.src, alt: doc.label })
+                            }
+                            className={cn(
+                              'flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-background',
+                              doc.src && 'cursor-pointer hover:opacity-85'
+                            )}
+                          >
+                            {doc.src ? (
+                              <EmployeeDocImage
+                                src={doc.src}
+                                alt={doc.label}
+                                className='size-full object-cover'
+                              />
+                            ) : (
+                              <FileCheck className='size-4 text-muted-foreground/45' />
+                            )}
+                          </button>
+                          <div className='min-w-0'>
+                            <p className='truncate text-xs font-extrabold text-foreground'>
+                              {doc.label}
+                            </p>
+                            <p className='mt-0.5 font-mono text-[11px] text-muted-foreground'>
+                              {doc.expiry || 'غير محدد'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={cn(
+                            'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                            doc.meta.badgeCls
+                          )}
+                        >
+                          {doc.meta.label}
+                        </span>
+                      </div>
+
+                      <div className='mt-3 space-y-1'>
+                        <div className='h-1.5 w-full overflow-hidden rounded-full bg-background'>
+                          <div
+                            className={cn('h-full rounded-full transition-all', doc.meta.barCls)}
+                            style={{ width: `${doc.meta.pct}%` }}
+                          />
+                        </div>
+                        <p className='text-[11px] font-medium text-muted-foreground'>
+                          {doc.meta.daysText}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </motion.section>
+
+              {/* App Access & Password Card */}
+              <motion.section
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+                className={cn(CARD_SURFACE, 'p-5')}
+              >
+                <div className='mb-3 flex items-center gap-2.5'>
+                  <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#dcfce7] text-[#212121] dark:bg-emerald-500/20 dark:text-[#f5f5f5]'>
+                    <KeyRound className='size-4' strokeWidth={2.2} />
+                  </div>
+                  <h2 className='text-[15px] font-extrabold text-foreground'>
+                    الدخول وكلمة المرور
+                  </h2>
+                </div>
+                <p className='mb-4 text-xs leading-relaxed text-muted-foreground'>
+                  يُسجّل الموظف دخوله في التطبيق برقم الهوية أو الجوال، وكلمة المرور الافتراضية هي
+                  رقم الهوية.
+                </p>
+                <Button
+                  type='button'
+                  variant='outline'
+                  onClick={() => setPasswordSheetOpen(true)}
+                  className='h-10 w-full gap-2 rounded-full text-xs font-bold'
+                >
+                  <KeyRound className='size-3.5' />
+                  <span>تعيين / إعادة تعيين كلمة المرور</span>
+                </Button>
+              </motion.section>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: Full Documents Gallery */}
+        {activeTab === 'documents' && (
+          <motion.section
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className={cn(CARD_SURFACE, 'p-5')}
+          >
             <div className='mb-4 flex items-center justify-between gap-3'>
               <div className='flex items-center gap-2.5'>
                 <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
@@ -607,11 +1057,11 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                 <h2 className='text-[15px] font-extrabold text-foreground'>المستندات الرسمية</h2>
               </div>
               <span className='text-xs font-medium text-muted-foreground'>
-                اضغط على المستند للتكبير
+                اضغط على أي مستند للتكبير بملء الشاشة
               </span>
             </div>
 
-            <div className='grid grid-cols-1 gap-3.5 sm:grid-cols-2'>
+            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
               {docs.map((doc) => (
                 <div
                   key={doc.key}
@@ -621,12 +1071,12 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                     <button
                       type='button'
                       onClick={() => setLightbox({ src: doc.src, alt: doc.label })}
-                      className='group relative flex h-48 w-full cursor-pointer items-center justify-center overflow-hidden bg-background'
+                      className='group relative flex h-64 w-full cursor-pointer items-center justify-center overflow-hidden bg-background'
                     >
                       <EmployeeDocImage
                         src={doc.src}
                         alt={doc.label}
-                        className='size-full object-contain p-2.5 transition-transform duration-200 group-hover:scale-105'
+                        className='size-full object-contain p-3 transition-transform duration-200 group-hover:scale-105'
                       />
                       <div className='absolute inset-0 flex items-center justify-center gap-1.5 bg-black/45 text-xs font-bold text-white opacity-0 transition-opacity group-hover:opacity-100'>
                         <ExternalLink className='size-4' />
@@ -634,94 +1084,33 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                       </div>
                     </button>
                   ) : (
-                    <div className='flex h-48 flex-col items-center justify-center gap-1.5 bg-background/60 text-xs text-muted-foreground'>
-                      <FileCheck className='size-6 opacity-30' />
+                    <div className='flex h-64 flex-col items-center justify-center gap-2 bg-background/60 text-xs text-muted-foreground'>
+                      <FileCheck className='size-8 opacity-30' />
                       <span>لم يتم رفع الصورة</span>
                     </div>
                   )}
 
-                  <div className='flex items-center justify-between gap-2 border-t border-border/60 px-3.5 py-3'>
-                    <div className='min-w-0'>
-                      <p className='truncate text-xs font-extrabold text-foreground'>{doc.label}</p>
-                      <p className='mt-0.5 font-mono text-[11px] text-muted-foreground'>
-                        {doc.expiry ? `ينتهي: ${doc.expiry}` : 'تاريخ الانتهاء غير محدد'}
+                  <div className='flex items-center justify-between gap-2 border-t border-border/60 px-4 py-3.5'>
+                    <div>
+                      <p className='text-sm font-extrabold text-foreground'>{doc.label}</p>
+                      <p className='mt-0.5 font-mono text-xs text-muted-foreground'>
+                        {doc.expiry ? `تاريخ الانتهاء: ${doc.expiry}` : 'تاريخ الانتهاء غير محدد'}
                       </p>
                     </div>
-                    {doc.status && (
-                      <span
-                        className={cn(
-                          'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold',
-                          doc.status.cls
-                        )}
-                      >
-                        {doc.status.label}
-                      </span>
-                    )}
+                    <span
+                      className={cn(
+                        'shrink-0 rounded-full px-3 py-1 text-xs font-bold',
+                        doc.meta.badgeCls
+                      )}
+                    >
+                      {doc.meta.label}
+                    </span>
                   </div>
                 </div>
               ))}
             </div>
-          </section>
-
-          {/* Clean Key-Value Personal & Account Card */}
-          <section className={cn(DASHBOARD_CARD, 'p-5 lg:col-span-5')}>
-            <div className='mb-3 flex items-center gap-2.5'>
-              <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
-                <User className='size-4' strokeWidth={2.2} />
-              </div>
-              <h2 className='text-[15px] font-extrabold text-foreground'>المعلومات الشخصية</h2>
-            </div>
-
-            <div className='divide-y divide-border/50 text-sm'>
-              <div className='flex items-center justify-between py-3'>
-                <span className='text-xs font-semibold text-muted-foreground'>الفرع</span>
-                <span className='text-xs font-extrabold text-foreground'>
-                  {employee.branch?.name || 'بدون فرع (عام)'}
-                </span>
-              </div>
-              <div className='flex items-center justify-between py-3'>
-                <span className='text-xs font-semibold text-muted-foreground'>الوظيفة</span>
-                <span className='text-xs font-extrabold text-foreground'>{roleLabel}</span>
-              </div>
-              <div className='flex items-center justify-between py-3'>
-                <span className='text-xs font-semibold text-muted-foreground'>الجنسية</span>
-                <span className='text-xs font-extrabold text-foreground'>
-                  {employee.nationality || '—'}
-                </span>
-              </div>
-              <div className='flex items-center justify-between py-3'>
-                <span className='text-xs font-semibold text-muted-foreground'>تاريخ الميلاد</span>
-                <span className='font-mono text-xs font-extrabold text-foreground'>
-                  {employee.date_of_birth?.slice(0, 10) || '—'}
-                </span>
-              </div>
-              <div className='flex items-center justify-between py-3'>
-                <span className='text-xs font-semibold text-muted-foreground'>الوردية</span>
-                <span className='text-xs font-extrabold text-foreground'>{shiftLabel}</span>
-              </div>
-              {isDriver && (
-                <div className='flex items-center justify-between py-3'>
-                  <span className='text-xs font-semibold text-muted-foreground'>رقم المفتاح</span>
-                  <span className='font-mono text-xs font-extrabold text-foreground'>
-                    {employee.key_number ? `#${employee.key_number}` : '—'}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className='mt-4 border-t border-border/60 pt-4'>
-              <Button
-                type='button'
-                variant='outline'
-                onClick={() => setPasswordSheetOpen(true)}
-                className='h-10 w-full gap-2 rounded-full text-xs font-bold'
-              >
-                <KeyRound className='size-3.5' />
-                <span>تعيين / إعادة تعيين كلمة مرور التطبيق</span>
-              </Button>
-            </div>
-          </section>
-        </div>
+          </motion.section>
+        )}
       </div>
 
       {/* Left-Sliding Sheet for Password Reset */}
