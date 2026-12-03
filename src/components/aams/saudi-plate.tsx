@@ -50,10 +50,12 @@ export function SaudiPlate({
       aria-label={plate || `${englishDigits} ${rawLetters}`.trim() || 'Saudi license plate'}
     >
       <div
-        className='flex overflow-hidden rounded-[12px] border-2 border-[#111827] bg-[#111827] p-[1px] shadow-sm dark:shadow-[0_6px_14px_rgba(0,0,0,0.45)]'
+        className='flex shrink-0 overflow-hidden rounded-[12px] border-2 border-[#111827] bg-[#111827] p-[1px] shadow-sm dark:shadow-[0_6px_14px_rgba(0,0,0,0.45)]'
         style={{
           width: 340,
+          minWidth: 340,
           height: 158,
+          minHeight: 158,
           transform: `scale(${cfg.scale})`,
           transformOrigin: 'center center'
         }}
