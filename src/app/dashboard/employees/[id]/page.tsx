@@ -7,7 +7,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
 import { employeeApi } from '@/lib/aams/services';
 import { DetailSkeleton } from '@/components/aams/skeletons';
-import { QRCodeImage } from '@/components/aams/employee-codes';
 import { toast } from 'sonner';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,26 +33,18 @@ import { getWhatsAppURL, cn } from '@/lib/utils';
 import PageContainer from '@/components/layout/page-container';
 import {
   ArrowRight,
-  Bike,
-  Building2,
   Calendar,
   Check,
-  Clock,
   Copy,
   Edit,
   ExternalLink,
   Eye,
   EyeOff,
   FileCheck,
-  IdCard,
-  Key,
   KeyRound,
   Lock,
   MessageCircle,
   Package,
-  Phone,
-  Printer,
-  QrCode,
   Trash2,
   User,
   X
@@ -560,46 +551,40 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
 
           {/* Side Column (4 cols) */}
           <div className='flex flex-col gap-4 lg:col-span-4'>
-            {/* QR & Card Print */}
+            {/* Identity & Dates Summary */}
             <section className='rounded-[20px] border border-border/60 bg-card p-5'>
-              <div className='mb-4 flex items-center gap-3'>
+              <div className='mb-3 flex items-center gap-3'>
                 <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e0f2fe] text-[#212121] dark:bg-sky-900/40 dark:text-[#f5f5f5]'>
-                  <QrCode className='size-4' />
+                  <Calendar className='size-4' />
                 </div>
-                <h2 className='text-sm font-extrabold text-foreground'>البطاقة والباركود</h2>
+                <h2 className='text-sm font-extrabold text-foreground'>تفاصيل إضافية</h2>
               </div>
 
-              <div className='flex flex-col items-center gap-4 text-center'>
-                <div className='rounded-2xl border border-border/60 bg-white p-3'>
-                  <QRCodeImage value={employee.id} size={136} />
+              <div className='divide-y divide-border/50 text-sm'>
+                <div className='flex items-center justify-between py-2.5'>
+                  <span className='text-xs text-muted-foreground'>الجنسية</span>
+                  <span className='font-bold text-foreground'>{employee.nationality || '—'}</span>
                 </div>
-
-                <div className='grid w-full grid-cols-2 gap-2'>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    onClick={() => copyToClipboard(employee.id, 'uuid')}
-                    className='h-10 gap-1.5 rounded-full text-xs font-bold'
-                  >
-                    {copiedField === 'uuid' ? (
-                      <Check className='size-3.5 text-emerald-600' />
-                    ) : (
-                      <Copy className='size-3.5' />
-                    )}
-                    <span>نسخ المعرّف</span>
-                  </Button>
-                  <Link
-                    href={`/dashboard/employees/${id}/card`}
-                    className={cn(
-                      buttonVariants({ variant: 'outline', size: 'sm' }),
-                      'h-10 gap-1.5 rounded-full text-xs font-bold'
-                    )}
-                  >
-                    <Printer className='size-3.5' />
-                    <span>طباعة البطاقة</span>
-                  </Link>
+                <div className='flex items-center justify-between py-2.5'>
+                  <span className='text-xs text-muted-foreground'>تاريخ الميلاد</span>
+                  <span className='font-mono text-xs font-bold text-foreground'>
+                    {employee.date_of_birth?.slice(0, 10) || '—'}
+                  </span>
                 </div>
+                <div className='flex items-center justify-between py-2.5'>
+                  <span className='text-xs text-muted-foreground'>انتهاء الإقامة</span>
+                  <span className='font-mono text-xs font-bold text-foreground'>
+                    {employee.iqama_expiration_date?.slice(0, 10) || '—'}
+                  </span>
+                </div>
+                {isDriver && (
+                  <div className='flex items-center justify-between py-2.5'>
+                    <span className='text-xs text-muted-foreground'>انتهاء الرخصة</span>
+                    <span className='font-mono text-xs font-bold text-foreground'>
+                      {employee.license_expiration_date?.slice(0, 10) || '—'}
+                    </span>
+                  </div>
+                )}
               </div>
             </section>
 

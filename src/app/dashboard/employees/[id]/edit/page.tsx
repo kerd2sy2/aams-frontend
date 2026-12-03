@@ -1,6 +1,6 @@
 'use client';
 
-import React, { use, useState, useEffect, useMemo } from 'react';
+import React, { use, useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
@@ -19,26 +19,37 @@ import { targetWebApi } from '@/lib/aams/target-api';
 import { ApplicationIdentifierSelect } from '@/components/aams/application-identifier-select';
 import { VehicleSearchSelect } from '@/components/aams/vehicle-search-select';
 import type { IdentifierPerformance } from '@/types/target';
-import { ImageUploader } from '@/components/aams/image-uploader';
 import { FormSkeleton } from '@/components/aams/skeletons';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
 import PageContainer from '@/components/layout/page-container';
 import { cn } from '@/lib/utils';
 import {
   ArrowRight,
   Bike,
+  Camera,
   Car,
+  FileCheck,
   FileText,
   Gauge,
   Loader2,
   PlusCircle,
   Save,
   ShieldCheck,
+  Trash2,
+  Upload,
   User,
-  Wrench
+  Wrench,
+  X
 } from 'lucide-react';
 
 const employeeSchema = z.object({
@@ -53,14 +64,243 @@ const employeeSchema = z.object({
 type EmployeeFormValues = z.infer<typeof employeeSchema>;
 type WorkStatusValue = 'ACTIVE' | 'SICK_LEAVE' | 'DOC_ISSUE' | 'ABSCONDED_RESIGNED';
 
-const SELECT_CLASS =
-  'h-10 w-full rounded-xl border border-input bg-background px-3 text-base font-medium text-foreground outline-none transition-colors focus:border-ring md:text-sm';
+const JOB_ROLE_OPTIONS = [
+  { value: 'DRIVER', label: 'مندوب توصيل (سائق)' },
+  { value: 'SUPERVISOR', label: 'مشرف وردية / ميداني' },
+  { value: 'MECHANIC', label: 'ميكانيكي' },
+  { value: 'CLEANER', label: 'كلينر (عامل نظافة)' },
+  { value: 'ACCOUNTANT', label: 'حسابات / إدارة مالية' },
+  { value: 'OWNER', label: 'مالك المؤسسة' }
+] as const;
+
+const SHIFT_OPTIONS = [
+  { value: 'morning', label: 'صباحي' },
+  { value: 'evening', label: 'مسائي' },
+  { value: 'night', label: 'ليلي متأخر' }
+] as const;
+
+const APP_TYPE_OPTIONS = [
+  { value: 'ninja', label: 'نينجا (Ninja)' },
+  { value: 'keeta', label: 'كيتا (Keeta)' },
+  { value: 'toyou', label: 'تويو (ToYou)' },
+  { value: 'hungerstation', label: 'هنقرستيشن (HungerStation)' },
+  { value: 'jahez', label: 'جاهز (Jahez)' },
+  { value: 'mrsool', label: 'مرسول (Mrsool)' },
+  { value: 'shgardi', label: 'شقردي (Shgardi)' },
+  { value: 'other', label: 'أخرى / عام' }
+] as const;
+
+const WORK_STATUS_OPTIONS: Array<{
+  value: WorkStatusValue;
+  label: string;
+  dot: string;
+  activeCls: string;
+}> = [
+  {
+    value: 'ACTIVE',
+    label: 'نشط (قوة أساسية)',
+    dot: 'bg-emerald-500',
+    activeCls: 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+  },
+  {
+    value: 'SICK_LEAVE',
+    label: 'مريض / حادث',
+    dot: 'bg-amber-500',
+    activeCls: 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+  },
+  {
+    value: 'DOC_ISSUE',
+    label: 'مشكلة رخصة / إقامة',
+    dot: 'bg-rose-500',
+    activeCls: 'border-rose-500 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+  },
+  {
+    value: 'ABSCONDED_RESIGNED',
+    label: 'هروب / استقالة',
+    dot: 'bg-slate-500',
+    activeCls: 'border-slate-500 bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
+  }
+];
+
+function resolvePreviewUrl(rawUrl?: string, useDirectBackend = false): string {
+  if (!rawUrl) return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) return trimmed;
+
+  const backendBase = (
+    process.env.NEXT_PUBLIC_BACKEND_URL ||
+    process.env.NEXT_PUBLIC_API_URL?.replace(/\/api\/v1\/?$/, '') ||
+    'https://api.kerd2sy.com'
+  ).replace(/\/+$/, '');
+
+  const uploadsMatch = trimmed.match(/(?:\/api\/v1)?(\/uploads\/[^\s?#]+)/i);
+  if (uploadsMatch && uploadsMatch[1]) {
+    const cleanPath = uploadsMatch[1];
+    return useDirectBackend ? `${backendBase}${cleanPath}` : cleanPath;
+  }
+
+  if (trimmed.startsWith('uploads/')) {
+    const cleanPath = `/${trimmed}`;
+    return useDirectBackend ? `${backendBase}${cleanPath}` : cleanPath;
+  }
+
+  return trimmed;
+}
+
+function PreviewImage({
+  src,
+  alt,
+  className
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+}) {
+  const [fallback, setFallback] = useState(false);
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={resolvePreviewUrl(src, fallback)}
+      alt={alt}
+      referrerPolicy='no-referrer'
+      onError={() => {
+        if (!fallback) setFallback(true);
+      }}
+      className={className}
+    />
+  );
+}
+
+function CompactDocumentRow({
+  label,
+  hint,
+  value,
+  category,
+  onChange,
+  onPreview
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  category: 'national_id' | 'license' | 'passport' | 'registration';
+  onChange: (url: string) => void;
+  onPreview: (src: string, alt: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('يرجى اختيار صورة صالحة (PNG, JPG, WEBP)');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('حجم الصورة يجب أن لا يتجاوز 5 ميجابايت');
+      return;
+    }
+
+    try {
+      setUploading(true);
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const base64 = reader.result as string;
+        try {
+          const uploadedUrl = await employeeApi.uploadImage(file, category);
+          onChange(uploadedUrl || base64);
+          toast.success(`تم رفع ${label}`);
+        } catch {
+          onChange(base64);
+        } finally {
+          setUploading(false);
+          if (inputRef.current) inputRef.current.value = '';
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch {
+      toast.error('فشل رفع الصورة');
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className='flex items-center justify-between gap-3 py-3'>
+      <input
+        ref={inputRef}
+        type='file'
+        accept='image/*'
+        className='hidden'
+        onChange={handleFile}
+      />
+
+      <div className='flex min-w-0 items-center gap-3'>
+        <button
+          type='button'
+          onClick={() => (value ? onPreview(value, label) : inputRef.current?.click())}
+          className='flex size-12 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-muted/30 transition-colors hover:border-foreground/30'
+          title={value ? 'اضغط للتكبير' : 'اضغط للرفع'}
+        >
+          {uploading ? (
+            <Loader2 className='size-4 animate-spin text-muted-foreground' />
+          ) : value ? (
+            <PreviewImage src={value} alt={label} className='size-full object-cover' />
+          ) : (
+            <FileCheck className='size-4 text-muted-foreground/60' />
+          )}
+        </button>
+
+        <div className='min-w-0'>
+          <p className='truncate text-xs font-bold text-foreground'>{label}</p>
+          <p className='truncate text-[11px] text-muted-foreground'>
+            {value ? (
+              <span className='text-emerald-600 dark:text-emerald-400'>مرفوع · اضغط للمعاينة</span>
+            ) : (
+              hint || 'غير مرفوع'
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div className='flex shrink-0 items-center gap-1'>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          disabled={uploading}
+          onClick={() => inputRef.current?.click()}
+          className='h-8 gap-1 rounded-full px-3 text-[11px] font-bold'
+        >
+          <Upload className='size-3' />
+          <span>{value ? 'تغيير' : 'رفع'}</span>
+        </Button>
+        {value && (
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon'
+            onClick={() => onChange('')}
+            className='size-8 rounded-full text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40'
+            title='حذف الصورة'
+          >
+            <Trash2 className='size-3.5' />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function EditEmployeePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const queryClient = useQueryClient();
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
   const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
 
   const [personalImage, setPersonalImage] = useState('');
   const [nationalIdImage, setNationalIdImage] = useState('');
@@ -125,6 +365,39 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   } = useForm<EmployeeFormValues>({
     resolver: zodResolver(employeeSchema)
   });
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('يرجى اختيار صورة صالحة');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('حجم الصورة يجب أن لا يتجاوز 5 ميجابايت');
+      return;
+    }
+    try {
+      setUploadingAvatar(true);
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const base64 = reader.result as string;
+        try {
+          const url = await employeeApi.uploadImage(file, 'personal');
+          setPersonalImage(url || base64);
+          toast.success('تم تحديث الصورة الشخصية');
+        } catch {
+          setPersonalImage(base64);
+        } finally {
+          setUploadingAvatar(false);
+          if (avatarInputRef.current) avatarInputRef.current.value = '';
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch {
+      setUploadingAvatar(false);
+    }
+  };
 
   const handleScanDocument = async (url: string, docType: 'iqama' | 'license') => {
     if (!url || scanningDoc) return;
@@ -319,6 +592,18 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
     ? vehiclesList.find((veh) => veh.plate_number === selectedVehiclePlate)
     : null;
 
+  const jobRoleLabel =
+    JOB_ROLE_OPTIONS.find((o) => o.value === jobRole)?.label || 'مندوب توصيل (سائق)';
+  const branchLabel =
+    (branches || []).find((b) => b.id === branchId)?.name || 'بدون فرع (عام)';
+  const shiftLabel = SHIFT_OPTIONS.find((o) => o.value === shift)?.label || 'صباحي';
+  const appTypeLabel =
+    APP_TYPE_OPTIONS.find((o) => o.value === applicationType)?.label || 'نينجا (Ninja)';
+  const adminRoleObj = rolesList.find((r) => r.id === selectedRoleId);
+  const adminRoleLabel = adminRoleObj
+    ? `${adminRoleObj.display_name} (${adminRoleObj.name})`
+    : 'بدون دور إداري خاص';
+
   return (
     <PageContainer>
       <form
@@ -326,7 +611,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         className='flex w-full flex-col gap-4 pb-10'
         dir='rtl'
       >
-        {/* Clean Single-Row Top Header */}
+        {/* Clean Header Bar */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex min-w-0 items-center gap-3'>
             <Button
@@ -334,8 +619,8 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               variant='outline'
               size='icon'
               onClick={() => router.push(`/dashboard/employees/${id}`)}
-              className='size-10 shrink-0 rounded-xl'
-              title='العودة'
+              className='size-10 shrink-0 rounded-full'
+              title='العودة لملف الموظف'
             >
               <ArrowRight className='size-4' />
             </Button>
@@ -344,7 +629,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                 تعديل بيانات {employee?.name || 'الموظف'}
               </h1>
               <p className='text-xs text-muted-foreground'>
-                تحديث البيانات الشخصية، الحالة الميدانية، المركبة، والمستندات
+                البيانات الشخصية، الحالة الميدانية، المركبة، والمستندات
               </p>
             </div>
           </div>
@@ -355,7 +640,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               variant='outline'
               onClick={() => router.push(`/dashboard/employees/${id}`)}
               disabled={saving}
-              className='h-10 rounded-xl px-4 text-xs font-bold'
+              className='h-9 rounded-full px-4 text-xs font-bold'
             >
               إلغاء
             </Button>
@@ -363,598 +648,651 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               type='submit'
               variant='brand'
               disabled={saving}
-              className='h-10 gap-1.5 rounded-xl px-5 text-xs font-bold'
+              className='h-9 gap-1.5 rounded-full px-5 text-xs font-bold'
             >
-              {saving ? <Loader2 className='size-4 animate-spin' /> : <Save className='size-4' />}
+              {saving ? <Loader2 className='size-3.5 animate-spin' /> : <Save className='size-3.5' />}
               <span>{saving ? 'جاري الحفظ...' : 'حفظ التعديلات'}</span>
             </Button>
           </div>
         </div>
 
-        {/* Section 1: Personal & Job Information */}
-        <section className='rounded-[20px] border border-border/60 bg-card p-5'>
-          <div className='mb-4 flex items-center gap-3'>
-            <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e0f2fe] text-[#212121] dark:bg-sky-900/40 dark:text-[#f5f5f5]'>
-              <User className='size-4' />
-            </div>
-            <div>
-              <h2 className='text-sm font-extrabold text-foreground'>البيانات الأساسية والوظيفة</h2>
-              <p className='text-[11px] text-muted-foreground'>
-                الاسم، الهوية، الجوال، القسم، الفرع، وتواريخ المستندات
-              </p>
-            </div>
-          </div>
-
-          <div className='space-y-4'>
-            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-              <div className='space-y-1.5'>
-                <Label htmlFor='name' className='text-xs font-bold text-muted-foreground'>
-                  اسم الموظف
-                </Label>
-                <Input
-                  id='name'
-                  {...register('name')}
-                  className='h-10 rounded-xl text-base md:text-sm'
-                />
-                {errors.name && <p className='text-xs text-destructive'>{errors.name.message}</p>}
-              </div>
-
-              <div className='space-y-1.5'>
-                <Label htmlFor='national_id' className='text-xs font-bold text-muted-foreground'>
-                  رقم الهوية / الإقامة
-                </Label>
-                <Input
-                  id='national_id'
-                  dir='ltr'
-                  {...register('national_id')}
-                  className='h-10 rounded-xl text-right font-mono text-base md:text-sm'
-                />
-                {errors.national_id && (
-                  <p className='text-xs text-destructive'>{errors.national_id.message}</p>
-                )}
-              </div>
-
-              <div className='space-y-1.5'>
-                <Label htmlFor='employee_number' className='text-xs font-bold text-muted-foreground'>
-                  رقم الجوال
-                </Label>
-                <Input
-                  id='employee_number'
-                  dir='ltr'
-                  {...register('employee_number')}
-                  className='h-10 rounded-xl text-right font-mono text-base md:text-sm'
-                />
-              </div>
-
-              <div className='space-y-1.5'>
-                <Label htmlFor='job_role' className='text-xs font-bold text-muted-foreground'>
-                  الوظيفة
-                </Label>
-                <select
-                  id='job_role'
-                  value={jobRole}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setJobRole(val);
-                    if (val === 'SUPERVISOR') {
-                      const matched = rolesList.find((r) => r.name === 'SUPERVISOR');
-                      if (matched) setSelectedRoleId(matched.id);
-                    } else if (val === 'ACCOUNTANT') {
-                      const matched = rolesList.find((r) => r.name === 'ACCOUNTANT');
-                      if (matched) setSelectedRoleId(matched.id);
-                    } else if (val === 'OWNER') {
-                      const matched = rolesList.find(
-                        (r) => r.name === 'OWNER' || r.name === 'SUPER_ADMIN'
-                      );
-                      if (matched) setSelectedRoleId(matched.id);
-                    } else {
-                      setSelectedRoleId('');
-                    }
-                  }}
-                  className={SELECT_CLASS}
-                >
-                  <option value='DRIVER'>مندوب توصيل (سائق)</option>
-                  <option value='SUPERVISOR'>مشرف وردية / ميداني</option>
-                  <option value='MECHANIC'>ميكانيكي</option>
-                  <option value='CLEANER'>كلينر (عامل نظافة)</option>
-                  <option value='ACCOUNTANT'>حسابات / إدارة مالية</option>
-                  <option value='OWNER'>مالك المؤسسة</option>
-                </select>
-              </div>
-
-              <div className='space-y-1.5'>
-                <Label htmlFor='branch_id' className='text-xs font-bold text-muted-foreground'>
-                  الفرع التابع له
-                </Label>
-                <select
-                  id='branch_id'
-                  value={branchId}
-                  onChange={(e) => setBranchId(e.target.value)}
-                  className={SELECT_CLASS}
-                >
-                  <option value=''>-- بدون فرع (عام) --</option>
-                  {(branches || []).map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className='space-y-1.5'>
-                <Label htmlFor='nationality' className='text-xs font-bold text-muted-foreground'>
-                  الجنسية
-                </Label>
-                <Input
-                  id='nationality'
-                  placeholder='بنجلاديش / باكستان / مصري / سعودي'
-                  value={nationality}
-                  onChange={(e) => setNationality(e.target.value)}
-                  className='h-10 rounded-xl text-base md:text-sm'
-                />
-              </div>
-
-              <div className='space-y-1.5'>
-                <Label htmlFor='date_of_birth' className='text-xs font-bold text-muted-foreground'>
-                  تاريخ الميلاد
-                </Label>
-                <Input
-                  id='date_of_birth'
-                  type='date'
-                  value={dateOfBirth}
-                  onChange={(e) => setDateOfBirth(e.target.value)}
-                  className='h-10 rounded-xl font-mono text-base md:text-sm'
-                />
-              </div>
-
-              <div className='space-y-1.5'>
-                <Label
-                  htmlFor='iqama_expiration_date'
-                  className='text-xs font-bold text-muted-foreground'
-                >
-                  انتهاء الإقامة / الهوية
-                </Label>
-                <Input
-                  id='iqama_expiration_date'
-                  type='date'
-                  value={iqamaExpirationDate}
-                  onChange={(e) => setIqamaExpirationDate(e.target.value)}
-                  className='h-10 rounded-xl font-mono text-base md:text-sm'
-                />
-              </div>
-
-              <div className='space-y-1.5'>
-                <Label
-                  htmlFor='license_expiration_date'
-                  className='text-xs font-bold text-muted-foreground'
-                >
-                  انتهاء الرخصة
-                </Label>
-                <Input
-                  id='license_expiration_date'
-                  type='date'
-                  value={licenseExpirationDate}
-                  onChange={(e) => setLicenseExpirationDate(e.target.value)}
-                  className='h-10 rounded-xl font-mono text-base md:text-sm'
-                />
-              </div>
-            </div>
-
-            {/* Admin Role Permissions (only for Supervisor / Accountant / Owner) */}
-            {jobRole !== 'DRIVER' && jobRole !== 'CLEANER' && jobRole !== 'MECHANIC' && (
-              <div className='rounded-xl border border-border/80 bg-muted/30 p-4'>
-                <div className='grid grid-cols-1 gap-3 md:grid-cols-2'>
-                  <div className='space-y-1.5'>
-                    <Label htmlFor='role_select' className='text-xs font-bold text-foreground'>
-                      الدور الإداري وصلاحيات النظام
-                    </Label>
-                    <select
-                      id='role_select'
-                      value={selectedRoleId}
-                      onChange={(e) => setSelectedRoleId(e.target.value)}
-                      className={SELECT_CLASS}
-                    >
-                      <option value=''>-- بدون دور إداري خاص --</option>
-                      {rolesList.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.display_name} ({r.name})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {selectedRoleId && (
-                    <div className='flex flex-col justify-center rounded-xl border border-border/60 bg-background px-3.5 py-2 text-xs'>
-                      <span className='font-bold text-foreground'>الصلاحيات الممنوحة:</span>
-                      <span className='mt-0.5 line-clamp-2 text-muted-foreground'>
-                        {rolesList
-                          .find((r) => r.id === selectedRoleId)
-                          ?.permissions?.join('، ') || 'كامل الصلاحيات'}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Section 2: Field Status & Operations (Drivers only) */}
-        {isDriver && (
-          <section className='rounded-[20px] border border-border/60 bg-card p-5'>
-            <div className='mb-4 flex items-center gap-3'>
-              <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#dcfce7] text-[#212121] dark:bg-emerald-900/40 dark:text-[#f5f5f5]'>
-                <ShieldCheck className='size-4' />
-              </div>
-              <div>
-                <h2 className='text-sm font-extrabold text-foreground'>الحالة الميدانية والتشغيل</h2>
-                <p className='text-[11px] text-muted-foreground'>
-                  حالة المندوب في الميدان، رقم المفتاح، الوردية، والتطبيق والمعرّف
-                </p>
-              </div>
-            </div>
-
-            <div className='space-y-5'>
-              {/* 4-option Work Status Selector */}
-              <div className='space-y-2'>
-                <Label className='text-xs font-bold text-muted-foreground'>الحالة الميدانية</Label>
-                <div className='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4'>
-                  {(
-                    [
-                      {
-                        value: 'ACTIVE',
-                        label: 'نشط (قوة أساسية)',
-                        desc: 'يظهر في الميدان والحضور',
-                        activeClass:
-                          'border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
-                      },
-                      {
-                        value: 'SICK_LEAVE',
-                        label: 'مريض / حادث',
-                        desc: 'مستبعد مؤقتاً من الميدان',
-                        activeClass:
-                          'border-amber-500 bg-amber-500/10 text-amber-800 dark:text-amber-300'
-                      },
-                      {
-                        value: 'DOC_ISSUE',
-                        label: 'مشكلة رخصة / إقامة',
-                        desc: 'مستبعد حتى حل المشكلة',
-                        activeClass:
-                          'border-rose-500 bg-rose-500/10 text-rose-800 dark:text-rose-300'
-                      },
-                      {
-                        value: 'ABSCONDED_RESIGNED',
-                        label: 'هروب / استقالة',
-                        desc: 'في آخر القائمة مع حفظ سجلاته',
-                        activeClass:
-                          'border-slate-500 bg-slate-500/15 text-slate-800 dark:text-slate-200'
-                      }
-                    ] as const
-                  ).map((opt) => {
-                    const selected = workStatus === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type='button'
-                        onClick={() => setWorkStatus(opt.value)}
-                        className={cn(
-                          'flex min-h-[58px] cursor-pointer flex-col items-start justify-center rounded-xl border px-3.5 py-2 text-start transition-colors',
-                          selected
-                            ? opt.activeClass
-                            : 'border-border bg-background text-foreground hover:bg-muted/40'
-                        )}
-                      >
-                        <span className='text-xs font-extrabold'>{opt.label}</span>
-                        <span className='mt-0.5 text-[11px] opacity-75'>{opt.desc}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
-                <div className='space-y-1.5'>
-                  <Label htmlFor='key_number' className='text-xs font-bold text-muted-foreground'>
-                    رقم المفتاح
-                  </Label>
-                  <Input
-                    id='key_number'
-                    dir='ltr'
-                    {...register('key_number')}
-                    className='h-10 rounded-xl text-right font-mono text-base font-bold md:text-sm'
-                  />
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label htmlFor='shift' className='text-xs font-bold text-muted-foreground'>
-                    الوردية (الشفت)
-                  </Label>
-                  <select
-                    id='shift'
-                    value={shift}
-                    onChange={(e) => setShift(e.target.value)}
-                    className={SELECT_CLASS}
-                  >
-                    <option value='morning'>صباحي</option>
-                    <option value='evening'>مسائي</option>
-                    <option value='night'>ليلي متأخر</option>
-                  </select>
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label
-                    htmlFor='application_type'
-                    className='text-xs font-bold text-muted-foreground'
-                  >
-                    التطبيق
-                  </Label>
-                  <select
-                    id='application_type'
-                    value={applicationType}
-                    onChange={(e) => setApplicationType(e.target.value)}
-                    className={SELECT_CLASS}
-                  >
-                    <option value='ninja'>نينجا (Ninja)</option>
-                    <option value='keeta'>كيتا (Keeta)</option>
-                    <option value='toyou'>تويو (ToYou)</option>
-                    <option value='hungerstation'>هنقرستيشن (HungerStation)</option>
-                    <option value='jahez'>جاهز (Jahez)</option>
-                    <option value='mrsool'>مرسول (Mrsool)</option>
-                    <option value='shgardi'>شقردي (Shgardi)</option>
-                    <option value='other'>أخرى / عام</option>
-                  </select>
-                </div>
-              </div>
-
-              <ApplicationIdentifierSelect
-                value={applicationIdVal}
-                currentEmployeeId={id}
-                onChange={(val, item) => {
-                  setApplicationIdVal(val);
-                  setValue('application_id', val);
-                  setSelectedIdentifier(item || null);
-                }}
-                onApplicationTypeChange={(type) => setApplicationType(type)}
-              />
-            </div>
-          </section>
-        )}
-
-        {/* Section 3: Assigned Vehicle (Drivers only) */}
-        {isDriver && (
-          <section className='rounded-[20px] border border-border/60 bg-card p-5'>
-            <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
-              <div className='flex items-center gap-3'>
-                <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ffedd5] text-[#212121] dark:bg-orange-900/40 dark:text-[#f5f5f5]'>
-                  <Bike className='size-4' />
+        {/* Organized 2-Column Dashboard Grid */}
+        <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
+          {/* Main Column (8 cols) */}
+          <div className='flex flex-col gap-4 lg:col-span-8'>
+            {/* Card 1: Personal, Job & Expiry Dates */}
+            <section className='rounded-[20px] border border-border/60 bg-card p-5'>
+              <div className='mb-5 flex items-center gap-3'>
+                <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e0f2fe] text-[#212121] dark:bg-sky-900/40 dark:text-[#f5f5f5]'>
+                  <User className='size-4' />
                 </div>
                 <div>
-                  <h2 className='text-sm font-extrabold text-foreground'>المركبة / الدباب</h2>
+                  <h2 className='text-sm font-extrabold text-foreground'>
+                    البيانات الأساسية والوظيفة
+                  </h2>
                   <p className='text-[11px] text-muted-foreground'>
-                    اختيار من أسطول المركبات أو إدخال رقم لوحة يدوياً
+                    الهوية، التواصل، الوظيفة، الفرع، وتواريخ الصلاحية
                   </p>
                 </div>
               </div>
 
-              <div className='flex items-center gap-3'>
-                <button
-                  type='button'
-                  onClick={() => {
-                    setIsManualVehicle(!isManualVehicle);
-                    if (!isManualVehicle) setSelectedVehiclePlate('');
-                  }}
-                  className='cursor-pointer text-xs font-bold text-primary hover:underline'
-                >
-                  {isManualVehicle ? 'اختيار من الأسطول' : '+ إدخال لوحة يدوياً'}
-                </button>
-                <Link
-                  href='/dashboard/vehicles'
-                  target='_blank'
-                  className='inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground'
-                >
-                  <PlusCircle className='size-3.5' />
-                  الأسطول
-                </Link>
-              </div>
-            </div>
-
-            <div className='space-y-3'>
-              {!isManualVehicle ? (
-                <>
-                  <VehicleSearchSelect
-                    vehicles={vehiclesList}
-                    value={selectedVehiclePlate}
-                    loading={isVehiclesLoading}
-                    onChange={(plate, matched) => {
-                      setSelectedVehiclePlate(plate);
-                      setValue('motorcycle_number', plate);
-                      if (!plate) {
-                        setValue('key_number', '');
-                        setVehicleRegistrationImage('');
-                      } else if (matched) {
-                        if (matched.key_number) setValue('key_number', matched.key_number);
-                        setVehicleType(
-                          matched.type === 'CAR' || matched.vehicle_type === 'car'
-                            ? 'car'
-                            : 'motorcycle'
-                        );
-                        if (matched.registration_image) {
-                          setVehicleRegistrationImage(matched.registration_image);
-                        }
-                      }
-                    }}
-                  />
-
-                  {selectedVehicleObj && (
-                    <div className='flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 px-4 py-3 text-xs'>
-                      <div className='flex items-center gap-2.5'>
-                        <div className='flex size-8 items-center justify-center rounded-lg bg-[#e0f2fe] text-[#212121] dark:bg-sky-900/40 dark:text-[#f5f5f5]'>
-                          {selectedVehicleObj.type === 'CAR' ? (
-                            <Car className='size-4' />
-                          ) : (
-                            <Bike className='size-4' />
-                          )}
-                        </div>
-                        <div>
-                          <p className='font-bold text-foreground'>
-                            {selectedVehicleObj.type === 'CAR' ? 'سيارة' : 'دباب'} ·{' '}
-                            <span className='font-mono'>{selectedVehicleObj.plate_number}</span>
-                          </p>
-                          <p className='text-[11px] text-muted-foreground'>
-                            {selectedVehicleObj.make} {selectedVehicleObj.model}{' '}
-                            {selectedVehicleObj.year ? `(${selectedVehicleObj.year})` : ''}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className='flex items-center gap-3'>
-                        <span className='inline-flex items-center gap-1 rounded-lg border border-border/70 bg-background px-2.5 py-1 font-mono font-bold'>
-                          <Gauge className='size-3.5 text-muted-foreground' />
-                          {selectedVehicleObj.current_km.toLocaleString('en-US')} كم
-                        </span>
-                        <span className='inline-flex items-center gap-1 rounded-lg border border-border/70 bg-background px-2.5 py-1 font-bold'>
-                          <Wrench className='size-3.5 text-muted-foreground' />
-                          {selectedVehicleObj.oil_interval_km &&
-                          selectedVehicleObj.current_km -
-                            (selectedVehicleObj.last_oil_change_km || 0) >=
-                            selectedVehicleObj.oil_interval_km ? (
-                            <span className='text-rose-600 dark:text-rose-400'>يحتاج زيت</span>
-                          ) : (
-                            <span className='text-emerald-600 dark:text-emerald-400'>الزيت سليم</span>
-                          )}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </>
-              ) : (
+              <div className='space-y-5'>
                 <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
                   <div className='space-y-1.5'>
-                    <Label
-                      htmlFor='vehicle_type'
-                      className='text-xs font-bold text-muted-foreground'
-                    >
-                      نوع المركبة
+                    <Label htmlFor='name' className='text-xs font-bold text-muted-foreground'>
+                      الاسم الكامل
                     </Label>
-                    <select
-                      id='vehicle_type'
-                      value={vehicleType}
-                      onChange={(e) => setVehicleType(e.target.value)}
-                      className={SELECT_CLASS}
-                    >
-                      <option value='motorcycle'>دراجة نارية (دباب)</option>
-                      <option value='car'>سيارة</option>
-                    </select>
+                    <Input
+                      id='name'
+                      {...register('name')}
+                      className='h-10 rounded-xl text-base md:text-sm'
+                    />
+                    {errors.name && (
+                      <p className='text-xs text-destructive'>{errors.name.message}</p>
+                    )}
+                  </div>
+
+                  <div className='space-y-1.5'>
+                    <Label htmlFor='national_id' className='text-xs font-bold text-muted-foreground'>
+                      رقم الهوية / الإقامة
+                    </Label>
+                    <Input
+                      id='national_id'
+                      dir='ltr'
+                      {...register('national_id')}
+                      className='h-10 rounded-xl text-right font-mono text-base md:text-sm'
+                    />
+                    {errors.national_id && (
+                      <p className='text-xs text-destructive'>{errors.national_id.message}</p>
+                    )}
                   </div>
 
                   <div className='space-y-1.5'>
                     <Label
-                      htmlFor='motorcycle_number'
+                      htmlFor='employee_number'
                       className='text-xs font-bold text-muted-foreground'
                     >
-                      {vehicleType === 'car' ? 'رقم لوحة السيارة' : 'رقم لوحة الدباب'}
+                      رقم الجوال
                     </Label>
                     <Input
-                      id='motorcycle_number'
-                      placeholder='مثال: 2565 أو 1234 أ ب ج'
-                      {...register('motorcycle_number')}
+                      id='employee_number'
+                      dir='ltr'
+                      {...register('employee_number')}
+                      className='h-10 rounded-xl text-right font-mono text-base md:text-sm'
+                    />
+                  </div>
+
+                  <div className='space-y-1.5'>
+                    <Label htmlFor='nationality' className='text-xs font-bold text-muted-foreground'>
+                      الجنسية
+                    </Label>
+                    <Input
+                      id='nationality'
+                      placeholder='مثال: باكستان / بنجلاديش / مصري'
+                      value={nationality}
+                      onChange={(e) => setNationality(e.target.value)}
                       className='h-10 rounded-xl text-base md:text-sm'
                     />
                   </div>
+
+                  <div className='space-y-1.5'>
+                    <Label className='text-xs font-bold text-muted-foreground'>الوظيفة</Label>
+                    <Select
+                      value={jobRole}
+                      onValueChange={(val) => {
+                        const next = val || 'DRIVER';
+                        setJobRole(next);
+                        if (next === 'SUPERVISOR') {
+                          const matched = rolesList.find((r) => r.name === 'SUPERVISOR');
+                          if (matched) setSelectedRoleId(matched.id);
+                        } else if (next === 'ACCOUNTANT') {
+                          const matched = rolesList.find((r) => r.name === 'ACCOUNTANT');
+                          if (matched) setSelectedRoleId(matched.id);
+                        } else if (next === 'OWNER') {
+                          const matched = rolesList.find(
+                            (r) => r.name === 'OWNER' || r.name === 'SUPER_ADMIN'
+                          );
+                          if (matched) setSelectedRoleId(matched.id);
+                        } else {
+                          setSelectedRoleId('');
+                        }
+                      }}
+                    >
+                      <SelectTrigger className='h-10 w-full rounded-xl'>
+                        <SelectValue>{jobRoleLabel}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {JOB_ROLE_OPTIONS.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className='space-y-1.5'>
+                    <Label className='text-xs font-bold text-muted-foreground'>الفرع</Label>
+                    <Select
+                      value={branchId || '__none__'}
+                      onValueChange={(val) => setBranchId(val === '__none__' || !val ? '' : val)}
+                    >
+                      <SelectTrigger className='h-10 w-full rounded-xl'>
+                        <SelectValue>{branchLabel}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value='__none__'>بدون فرع (عام)</SelectItem>
+                        {(branches || []).map((b) => (
+                          <SelectItem key={b.id} value={b.id}>
+                            {b.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-              )}
-            </div>
-          </section>
-        )}
 
-        {/* Section 4: Documents & Photos */}
-        <section className='rounded-[20px] border border-border/60 bg-card p-5'>
-          <div className='mb-4 flex items-center gap-3'>
-            <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f3e8ff] text-[#212121] dark:bg-purple-900/40 dark:text-[#f5f5f5]'>
-              <FileText className='size-4' />
-            </div>
-            <div>
-              <h2 className='text-sm font-extrabold text-foreground'>المستندات والصور</h2>
-              <p className='text-[11px] text-muted-foreground'>
-                رفع صورة الهوية أو الرخصة يستخرج التواريخ والبيانات تلقائياً
-              </p>
-            </div>
-          </div>
+                {/* Admin Role Permissions (only for Supervisor / Accountant / Owner) */}
+                {jobRole !== 'DRIVER' && jobRole !== 'CLEANER' && jobRole !== 'MECHANIC' && (
+                  <div className='rounded-2xl border border-border/60 bg-muted/25 p-4'>
+                    <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+                      <div className='space-y-1.5'>
+                        <Label className='text-xs font-bold text-foreground'>
+                          الدور الإداري وصلاحيات النظام
+                        </Label>
+                        <Select
+                          value={selectedRoleId || '__none__'}
+                          onValueChange={(val) =>
+                            setSelectedRoleId(val === '__none__' || !val ? '' : val)
+                          }
+                        >
+                          <SelectTrigger className='h-10 w-full rounded-xl bg-background'>
+                            <SelectValue>{adminRoleLabel}</SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value='__none__'>بدون دور إداري خاص</SelectItem>
+                            {rolesList.map((r) => (
+                              <SelectItem key={r.id} value={r.id}>
+                                {r.display_name} ({r.name})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      {adminRoleObj && (
+                        <div className='flex flex-col justify-center rounded-xl border border-border/60 bg-background px-3.5 py-2 text-xs'>
+                          <span className='font-bold text-foreground'>الصلاحيات الممنوحة:</span>
+                          <span className='mt-0.5 line-clamp-2 text-muted-foreground'>
+                            {adminRoleObj.permissions?.join('، ') || 'كامل الصلاحيات'}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
 
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-            <ImageUploader
-              label='الصورة الشخصية'
-              value={personalImage}
-              onChange={setPersonalImage}
-              category='personal'
-              description='صورة الموظف'
-            />
+                {/* Dates Row */}
+                <div className='border-t border-border/60 pt-4'>
+                  <div className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
+                    <div className='space-y-1.5'>
+                      <Label
+                        htmlFor='date_of_birth'
+                        className='text-xs font-bold text-muted-foreground'
+                      >
+                        تاريخ الميلاد
+                      </Label>
+                      <Input
+                        id='date_of_birth'
+                        type='date'
+                        value={dateOfBirth}
+                        onChange={(e) => setDateOfBirth(e.target.value)}
+                        className='h-10 rounded-xl font-mono text-base md:text-sm'
+                      />
+                    </div>
 
-            <ImageUploader
-              label='الهوية / الإقامة'
-              value={nationalIdImage}
-              onChange={(url) => {
-                setNationalIdImage(url);
-                if (url) handleScanDocument(url, 'iqama');
-              }}
-              category='national_id'
-              description={scanningDoc ? 'جارٍ القراءة...' : 'تستخرج البيانات تلقائياً'}
-            />
+                    <div className='space-y-1.5'>
+                      <Label
+                        htmlFor='iqama_expiration_date'
+                        className='text-xs font-bold text-muted-foreground'
+                      >
+                        انتهاء الإقامة / الهوية
+                      </Label>
+                      <Input
+                        id='iqama_expiration_date'
+                        type='date'
+                        value={iqamaExpirationDate}
+                        onChange={(e) => setIqamaExpirationDate(e.target.value)}
+                        className='h-10 rounded-xl font-mono text-base md:text-sm'
+                      />
+                    </div>
 
-            <ImageUploader
-              label='جواز السفر'
-              value={passportImage}
-              onChange={setPassportImage}
-              category='passport'
-              description='صورة الجواز'
-            />
+                    <div className='space-y-1.5'>
+                      <Label
+                        htmlFor='license_expiration_date'
+                        className='text-xs font-bold text-muted-foreground'
+                      >
+                        انتهاء الرخصة
+                      </Label>
+                      <Input
+                        id='license_expiration_date'
+                        type='date'
+                        value={licenseExpirationDate}
+                        onChange={(e) => setLicenseExpirationDate(e.target.value)}
+                        className='h-10 rounded-xl font-mono text-base md:text-sm'
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
 
+            {/* Card 2: Field Status, App & Vehicle (Drivers only) */}
             {isDriver && (
-              <>
-                <ImageUploader
-                  label='رخصة القيادة'
-                  value={drivingLicenseImage}
-                  onChange={(url) => {
-                    setDrivingLicenseImage(url);
-                    if (url) handleScanDocument(url, 'license');
-                  }}
-                  category='license'
-                  description={scanningDoc ? 'جارٍ القراءة...' : 'تستخرج البيانات تلقائياً'}
-                />
+              <section className='rounded-[20px] border border-border/60 bg-card p-5'>
+                <div className='mb-5 flex items-center gap-3'>
+                  <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#dcfce7] text-[#212121] dark:bg-emerald-900/40 dark:text-[#f5f5f5]'>
+                    <ShieldCheck className='size-4' />
+                  </div>
+                  <div>
+                    <h2 className='text-sm font-extrabold text-foreground'>التشغيل والمركبة</h2>
+                    <p className='text-[11px] text-muted-foreground'>
+                      الحالة الميدانية، الوردية، معرّف التطبيق، والمركبة المسندة
+                    </p>
+                  </div>
+                </div>
 
-                <ImageUploader
-                  label='استمارة المركبة'
-                  value={vehicleRegistrationImage}
-                  onChange={setVehicleRegistrationImage}
-                  category='registration'
-                  description='رخصة السير'
-                />
-              </>
+                <div className='space-y-5'>
+                  {/* Work Status Compact Segmented Pills */}
+                  <div className='space-y-2'>
+                    <Label className='text-xs font-bold text-muted-foreground'>
+                      الحالة الميدانية
+                    </Label>
+                    <div className='grid grid-cols-2 gap-2 sm:grid-cols-4'>
+                      {WORK_STATUS_OPTIONS.map((opt) => {
+                        const selected = workStatus === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type='button'
+                            onClick={() => setWorkStatus(opt.value)}
+                            className={cn(
+                              'flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-xs font-bold transition-colors',
+                              selected
+                                ? opt.activeCls
+                                : 'border-border/70 bg-background text-muted-foreground hover:bg-muted/40 hover:text-foreground'
+                            )}
+                          >
+                            <span className={cn('size-2 shrink-0 rounded-full', opt.dot)} />
+                            <span className='truncate'>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Key, Shift, App */}
+                  <div className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
+                    <div className='space-y-1.5'>
+                      <Label
+                        htmlFor='key_number'
+                        className='text-xs font-bold text-muted-foreground'
+                      >
+                        رقم المفتاح
+                      </Label>
+                      <Input
+                        id='key_number'
+                        dir='ltr'
+                        {...register('key_number')}
+                        className='h-10 rounded-xl text-right font-mono text-base font-bold md:text-sm'
+                      />
+                    </div>
+
+                    <div className='space-y-1.5'>
+                      <Label className='text-xs font-bold text-muted-foreground'>الوردية</Label>
+                      <Select value={shift} onValueChange={(val) => setShift(val || 'morning')}>
+                        <SelectTrigger className='h-10 w-full rounded-xl'>
+                          <SelectValue>{shiftLabel}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {SHIFT_OPTIONS.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className='space-y-1.5'>
+                      <Label className='text-xs font-bold text-muted-foreground'>التطبيق</Label>
+                      <Select
+                        value={applicationType}
+                        onValueChange={(val) => setApplicationType(val || 'ninja')}
+                      >
+                        <SelectTrigger className='h-10 w-full rounded-xl'>
+                          <SelectValue>{appTypeLabel}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {APP_TYPE_OPTIONS.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  {/* Identifier */}
+                  <ApplicationIdentifierSelect
+                    value={applicationIdVal}
+                    currentEmployeeId={id}
+                    onChange={(val, item) => {
+                      setApplicationIdVal(val);
+                      setValue('application_id', val);
+                      setSelectedIdentifier(item || null);
+                    }}
+                    onApplicationTypeChange={(type) => setApplicationType(type)}
+                  />
+
+                  {/* Vehicle Sub-section */}
+                  <div className='space-y-3 border-t border-border/60 pt-4'>
+                    <div className='flex flex-wrap items-center justify-between gap-2'>
+                      <Label className='text-xs font-bold text-foreground'>المركبة / الدباب</Label>
+                      <div className='flex items-center gap-3'>
+                        <button
+                          type='button'
+                          onClick={() => {
+                            setIsManualVehicle(!isManualVehicle);
+                            if (!isManualVehicle) setSelectedVehiclePlate('');
+                          }}
+                          className='cursor-pointer text-xs font-bold text-primary hover:underline'
+                        >
+                          {isManualVehicle ? 'اختيار من الأسطول' : '+ إدخال لوحة يدوياً'}
+                        </button>
+                        <Link
+                          href='/dashboard/vehicles'
+                          target='_blank'
+                          className='inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground'
+                        >
+                          <PlusCircle className='size-3.5' />
+                          الأسطول
+                        </Link>
+                      </div>
+                    </div>
+
+                    {!isManualVehicle ? (
+                      <>
+                        <VehicleSearchSelect
+                          vehicles={vehiclesList}
+                          value={selectedVehiclePlate}
+                          loading={isVehiclesLoading}
+                          onChange={(plate, matched) => {
+                            setSelectedVehiclePlate(plate);
+                            setValue('motorcycle_number', plate);
+                            if (!plate) {
+                              setValue('key_number', '');
+                              setVehicleRegistrationImage('');
+                            } else if (matched) {
+                              if (matched.key_number) setValue('key_number', matched.key_number);
+                              setVehicleType(
+                                matched.type === 'CAR' || matched.vehicle_type === 'car'
+                                  ? 'car'
+                                  : 'motorcycle'
+                              );
+                              if (matched.registration_image) {
+                                setVehicleRegistrationImage(matched.registration_image);
+                              }
+                            }
+                          }}
+                        />
+
+                        {selectedVehicleObj && (
+                          <div className='flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5 text-xs'>
+                            <div className='flex items-center gap-2.5'>
+                              <div className='flex size-8 items-center justify-center rounded-full bg-[#ffedd5] text-[#212121] dark:bg-orange-900/40 dark:text-[#f5f5f5]'>
+                                {selectedVehicleObj.type === 'CAR' ? (
+                                  <Car className='size-3.5' />
+                                ) : (
+                                  <Bike className='size-3.5' />
+                                )}
+                              </div>
+                              <div>
+                                <span className='font-bold text-foreground'>
+                                  {selectedVehicleObj.type === 'CAR' ? 'سيارة' : 'دباب'} ·{' '}
+                                  <span className='font-mono'>{selectedVehicleObj.plate_number}</span>
+                                </span>
+                                {(selectedVehicleObj.make || selectedVehicleObj.model) && (
+                                  <span className='ms-2 text-[11px] text-muted-foreground'>
+                                    {selectedVehicleObj.make} {selectedVehicleObj.model}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className='flex items-center gap-2'>
+                              <span className='inline-flex items-center gap-1 font-mono font-bold text-muted-foreground'>
+                                <Gauge className='size-3.5' />
+                                {selectedVehicleObj.current_km.toLocaleString('en-US')} كم
+                              </span>
+                              <span className='text-border'>|</span>
+                              <span className='inline-flex items-center gap-1 font-bold'>
+                                <Wrench className='size-3.5 text-muted-foreground' />
+                                {selectedVehicleObj.oil_interval_km &&
+                                selectedVehicleObj.current_km -
+                                  (selectedVehicleObj.last_oil_change_km || 0) >=
+                                  selectedVehicleObj.oil_interval_km ? (
+                                  <span className='text-rose-600 dark:text-rose-400'>يحتاج زيت</span>
+                                ) : (
+                                  <span className='text-emerald-600 dark:text-emerald-400'>
+                                    الزيت سليم
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+                        <div className='space-y-1.5'>
+                          <Label className='text-xs font-bold text-muted-foreground'>
+                            نوع المركبة
+                          </Label>
+                          <Select
+                            value={vehicleType}
+                            onValueChange={(val) => setVehicleType(val || 'motorcycle')}
+                          >
+                            <SelectTrigger className='h-10 w-full rounded-xl'>
+                              <SelectValue>
+                                {vehicleType === 'car' ? 'سيارة' : 'دراجة نارية (دباب)'}
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value='motorcycle'>دراجة نارية (دباب)</SelectItem>
+                              <SelectItem value='car'>سيارة</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className='space-y-1.5'>
+                          <Label
+                            htmlFor='motorcycle_number'
+                            className='text-xs font-bold text-muted-foreground'
+                          >
+                            {vehicleType === 'car' ? 'رقم لوحة السيارة' : 'رقم لوحة الدباب'}
+                          </Label>
+                          <Input
+                            id='motorcycle_number'
+                            placeholder='مثال: 2565 أو 1234 أ ب ج'
+                            {...register('motorcycle_number')}
+                            className='h-10 rounded-xl text-base md:text-sm'
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </section>
             )}
           </div>
-        </section>
 
-        {/* Bottom Save Bar */}
-        <div className='flex items-center justify-end gap-2.5'>
-          <Button
-            type='button'
-            variant='outline'
-            onClick={() => router.push(`/dashboard/employees/${id}`)}
-            disabled={saving}
-            className='h-11 rounded-xl px-5 font-bold'
-          >
-            إلغاء
-          </Button>
-          <Button
-            type='submit'
-            variant='brand'
-            disabled={saving}
-            className='h-11 gap-2 rounded-xl px-6 font-bold'
-          >
-            {saving ? <Loader2 className='size-4 animate-spin' /> : <Save className='size-4' />}
-            <span>{saving ? 'جاري الحفظ...' : 'حفظ التعديلات'}</span>
-          </Button>
+          {/* Side Column (4 cols): Compact Avatar & Documents Manager */}
+          <div className='flex flex-col gap-4 lg:sticky lg:top-4 lg:col-span-4'>
+            <section className='rounded-[20px] border border-border/60 bg-card p-5'>
+              <div className='mb-4 flex items-center gap-3'>
+                <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f3e8ff] text-[#212121] dark:bg-purple-900/40 dark:text-[#f5f5f5]'>
+                  <FileText className='size-4' />
+                </div>
+                <div>
+                  <h2 className='text-sm font-extrabold text-foreground'>الصورة والمستندات</h2>
+                  <p className='text-[11px] text-muted-foreground'>
+                    رفع الهوية أو الرخصة يستخرج البيانات تلقائياً
+                  </p>
+                </div>
+              </div>
+
+              {/* Personal Avatar Row */}
+              <div className='flex items-center gap-3.5 border-b border-border/60 pb-4'>
+                <input
+                  ref={avatarInputRef}
+                  type='file'
+                  accept='image/*'
+                  className='hidden'
+                  onChange={handleAvatarUpload}
+                />
+                <button
+                  type='button'
+                  onClick={() =>
+                    personalImage
+                      ? setLightbox({ src: personalImage, alt: 'الصورة الشخصية' })
+                      : avatarInputRef.current?.click()
+                  }
+                  className='flex size-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-border bg-muted'
+                >
+                  {uploadingAvatar ? (
+                    <Loader2 className='size-5 animate-spin text-muted-foreground' />
+                  ) : personalImage ? (
+                    <PreviewImage
+                      src={personalImage}
+                      alt='الصورة الشخصية'
+                      className='size-full object-cover'
+                    />
+                  ) : (
+                    <User className='size-6 text-muted-foreground' />
+                  )}
+                </button>
+                <div className='min-w-0 flex-1'>
+                  <p className='text-xs font-bold text-foreground'>الصورة الشخصية</p>
+                  <p className='mt-0.5 text-[11px] text-muted-foreground'>PNG أو JPG حتى 5MB</p>
+                  <div className='mt-2 flex items-center gap-1.5'>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      disabled={uploadingAvatar}
+                      onClick={() => avatarInputRef.current?.click()}
+                      className='h-7 gap-1 rounded-full px-3 text-[11px] font-bold'
+                    >
+                      <Camera className='size-3' />
+                      <span>{personalImage ? 'تغيير' : 'رفع صورة'}</span>
+                    </Button>
+                    {personalImage && (
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='sm'
+                        onClick={() => setPersonalImage('')}
+                        className='h-7 rounded-full px-2.5 text-[11px] text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40'
+                      >
+                        حذف
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Compact Document Rows */}
+              <div className='divide-y divide-border/50 pt-1'>
+                <CompactDocumentRow
+                  label='الهوية / الإقامة'
+                  hint={scanningDoc ? 'جارٍ قراءة البيانات...' : 'تستخرج البيانات تلقائياً'}
+                  value={nationalIdImage}
+                  category='national_id'
+                  onChange={(url) => {
+                    setNationalIdImage(url);
+                    if (url) handleScanDocument(url, 'iqama');
+                  }}
+                  onPreview={(src, alt) => setLightbox({ src, alt })}
+                />
+
+                <CompactDocumentRow
+                  label='جواز السفر'
+                  hint='صورة الجواز'
+                  value={passportImage}
+                  category='passport'
+                  onChange={setPassportImage}
+                  onPreview={(src, alt) => setLightbox({ src, alt })}
+                />
+
+                {isDriver && (
+                  <>
+                    <CompactDocumentRow
+                      label='رخصة القيادة'
+                      hint={scanningDoc ? 'جارٍ قراءة البيانات...' : 'تستخرج تاريخ الانتهاء'}
+                      value={drivingLicenseImage}
+                      category='license'
+                      onChange={(url) => {
+                        setDrivingLicenseImage(url);
+                        if (url) handleScanDocument(url, 'license');
+                      }}
+                      onPreview={(src, alt) => setLightbox({ src, alt })}
+                    />
+
+                    <CompactDocumentRow
+                      label='استمارة المركبة'
+                      hint='رخصة السير'
+                      value={vehicleRegistrationImage}
+                      category='registration'
+                      onChange={setVehicleRegistrationImage}
+                      onPreview={(src, alt) => setLightbox({ src, alt })}
+                    />
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
         </div>
       </form>
+
+      {/* Lightbox */}
+      {lightbox && (
+        <div
+          onClick={() => setLightbox(null)}
+          className='fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs'
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className='relative max-h-[90vh] max-w-4xl overflow-hidden rounded-2xl bg-card p-3'
+          >
+            <div className='mb-2 flex items-center justify-between gap-4 px-1'>
+              <span className='text-sm font-bold text-foreground'>{lightbox.alt}</span>
+              <button
+                type='button'
+                onClick={() => setLightbox(null)}
+                className='flex size-8 cursor-pointer items-center justify-center rounded-lg bg-muted text-foreground hover:bg-muted/80'
+              >
+                <X className='size-4' />
+              </button>
+            </div>
+            <PreviewImage
+              src={lightbox.src}
+              alt={lightbox.alt}
+              className='max-h-[78vh] w-auto rounded-xl object-contain'
+            />
+          </div>
+        </div>
+      )}
     </PageContainer>
   );
 }
