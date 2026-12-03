@@ -510,9 +510,12 @@ export const roleApi = {
 
 // Inventory API
 export const inventoryApi = {
-  getItems: async (type?: string) => {
+  getItems: async (type?: string, branchId?: string) => {
+    const params: Record<string, string> = {};
+    if (type) params.type = type;
+    if (branchId) params.branch_id = branchId;
     const res = await apiClient.get<InventoryItem[]>('/inventory/items', {
-      params: type ? { type } : undefined
+      params: Object.keys(params).length ? params : undefined
     });
     return res.data;
   },
@@ -534,6 +537,7 @@ export const inventoryApi = {
     quantity: number;
     min_alert?: number;
     notes?: string;
+    branch_id?: string;
   }) => {
     const res = await apiClient.post<InventoryItem>('/inventory/items', data);
     return res.data;
@@ -546,7 +550,13 @@ export const inventoryApi = {
     const res = await apiClient.delete(`/inventory/items/${id}`);
     return res.data;
   },
-  addStock: async (data: { item_id: string; type: string; quantity: number; notes?: string }) => {
+  addStock: async (data: {
+    item_id: string;
+    type: string;
+    quantity: number;
+    notes?: string;
+    branch_id?: string;
+  }) => {
     const res = await apiClient.post<InventoryTransaction>('/inventory/add-stock', data);
     return res.data;
   },
@@ -556,6 +566,7 @@ export const inventoryApi = {
     quantity: number;
     employee_id?: string;
     notes?: string;
+    branch_id?: string;
   }) => {
     const res = await apiClient.post<InventoryTransaction>('/inventory/remove-stock', data);
     return res.data;
@@ -573,7 +584,13 @@ export const inventoryApi = {
     const res = await apiClient.post<any>('/inventory/dispense-oil', data);
     return res.data;
   },
-  getTransactions: async (params?: { item_id?: string; page?: number; limit?: number }) => {
+  getTransactions: async (params?: {
+    item_id?: string;
+    branch_id?: string;
+    type?: string;
+    page?: number;
+    limit?: number;
+  }) => {
     const res = await apiClient.get<{
       data: InventoryTransaction[];
       total: number;
@@ -583,7 +600,16 @@ export const inventoryApi = {
     }>('/inventory/transactions', { params });
     return res.data;
   },
-  getPurchases: async (params?: { search?: string; page?: number; limit?: number }) => {
+  deleteTransaction: async (id: string) => {
+    const res = await apiClient.delete<{ message: string }>(`/inventory/transactions/${id}`);
+    return res.data;
+  },
+  getPurchases: async (params?: {
+    search?: string;
+    branch_id?: string;
+    page?: number;
+    limit?: number;
+  }) => {
     const res = await apiClient.get<{
       data: PurchaseInvoice[];
       total: number;
@@ -606,6 +632,7 @@ export const inventoryApi = {
     tax_rate?: number;
     tax_amount?: number;
     total_amount?: number;
+    branch_id?: string;
     notes?: string;
     items: {
       item_id: string;

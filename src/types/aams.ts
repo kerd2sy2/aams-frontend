@@ -328,6 +328,8 @@ export interface InventoryTransaction {
   quantity: number;
   employee_id?: string | null;
   employee?: Employee | null;
+  branch_id?: string | null;
+  invoice_id?: string | null;
   notes: string;
   created_at: string;
 }
