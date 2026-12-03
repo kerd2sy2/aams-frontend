@@ -319,7 +319,7 @@ export function WorkShiftHub({ initialTab: _initialTab }: { initialTab?: 'start'
 
                 {/* Supervisor Quick-Pick Drivers Grid */}
                 {isLoadingDrivers ? (
-                  <WorkHubCardsGridSkeleton count={12} />
+                  <WorkHubCardsGridSkeleton count={15} />
                 ) : visibleDrivers.length === 0 ? (
                   <Card className='rounded-[20px] border-dashed'>
                     <CardContent className='flex flex-col items-center justify-center gap-2 py-12 text-center'>

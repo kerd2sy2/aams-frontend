@@ -3,6 +3,7 @@
 import React from 'react';
 import { usePathname } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Card, CardContent } from '@/components/ui/card';
 
 const BAR_HEIGHTS = [
   46, 72, 58, 84, 64, 92, 52, 76, 68, 88, 60, 42, 78, 82, 54, 70, 62, 48
@@ -130,25 +131,25 @@ export function ManualEntryPageSkeleton() {
   );
 }
 
-export function WorkHubCardsGridSkeleton({ count = 12 }: { count?: number }) {
+export function WorkHubCardsGridSkeleton({ count = 15 }: { count?: number }) {
   return (
     <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3'>
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className='flex min-h-[74px] w-full items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card p-3'
+          className='flex h-[74px] w-full items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card p-3'
         >
           <div className='flex min-w-0 flex-1 items-center gap-3'>
             <Skeleton className='size-11 shrink-0 rounded-full' />
-            <div className='min-w-0 flex-1 space-y-2'>
-              <Skeleton className='h-4 w-32 rounded-md' />
+            <div className='min-w-0 flex-1 space-y-1.5'>
+              <Skeleton className='h-4 w-36 rounded-md' />
               <div className='flex items-center gap-2'>
                 <Skeleton className='h-3 w-10 rounded-md' />
                 <Skeleton className='h-3 w-20 rounded-md' />
               </div>
             </div>
           </div>
-          <Skeleton className='h-6 w-16 shrink-0 rounded-full' />
+          <Skeleton className='h-6 w-14 shrink-0 rounded-full' />
         </div>
       ))}
     </div>
@@ -158,19 +159,23 @@ export function WorkHubCardsGridSkeleton({ count = 12 }: { count?: number }) {
 export function WorkHubPageSkeleton() {
   return (
     <div className='flex flex-col gap-4' dir='rtl'>
-      <Skeleton className='h-7 w-32 rounded-lg' />
-      <div className='flex flex-col gap-3 rounded-[20px] border border-border/80 bg-card p-4'>
-        <div className='flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center'>
-          <Skeleton className='h-11 flex-1 rounded-xl' />
-          <Skeleton className='h-11 w-full rounded-xl sm:w-32' />
-        </div>
-        <div className='flex flex-wrap items-center gap-2'>
-          <Skeleton className='h-9 w-24 rounded-full' />
-          <Skeleton className='h-9 w-28 rounded-full' />
-          <Skeleton className='h-9 w-28 rounded-full' />
-        </div>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <Skeleton className='h-7 w-32 rounded-lg' />
       </div>
-      <WorkHubCardsGridSkeleton count={12} />
+      <Card className='rounded-[20px]'>
+        <CardContent className='flex flex-col gap-3 p-4'>
+          <div className='flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center'>
+            <Skeleton className='h-11 flex-1 rounded-xl' />
+            <Skeleton className='h-11 w-full rounded-xl sm:w-[126px]' />
+          </div>
+          <div className='flex flex-wrap items-center gap-2'>
+            <Skeleton className='h-9 w-[88px] rounded-full' />
+            <Skeleton className='h-9 w-[116px] rounded-full' />
+            <Skeleton className='h-9 w-[108px] rounded-full' />
+          </div>
+        </CardContent>
+      </Card>
+      <WorkHubCardsGridSkeleton count={15} />
     </div>
   );
 }
