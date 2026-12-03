@@ -771,6 +771,19 @@ export default function ArchivePage() {
 
                             <TableCell className="text-center">
                               <div className="flex items-center justify-center gap-1.5">
+                                {item.type === 'employees' && (
+                                  <a
+                                    href={`/dashboard/employees/${item.id}`}
+                                    className={cn(
+                                      buttonVariants({ variant: 'outline', size: 'sm' }),
+                                      'h-8 text-xs font-bold gap-1'
+                                    )}
+                                    title="عرض ملف المندوب وطلباته وسجلاته"
+                                  >
+                                    <Eye className="size-3.5" />
+                                    الملف والطلبات
+                                  </a>
+                                )}
                                 <Button
                                   variant="outline"
                                   size="sm"

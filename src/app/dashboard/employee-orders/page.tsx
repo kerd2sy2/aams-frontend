@@ -63,6 +63,7 @@ interface EmployeeOrdersRow {
   total_distance_km: number;
   total_fuel_cost: number;
   target_percent: number;
+  is_archived?: boolean;
   sessions: WorkSessionDetail[];
 }
 
@@ -264,15 +265,22 @@ export default function EmployeeTotalOrdersPage() {
     for (const s of sessions) {
       const empId = s.employee_id || s.employee?.id;
       if (!empId) continue;
+      const rawSession = s as WorkSessionDetail & {
+        key_number?: string;
+        national_id?: string;
+        employee_phone?: string;
+        employee_image?: string;
+        employee_archived?: boolean;
+      };
       let row = map.get(empId);
       if (!row) {
         row = {
           employee_id: empId,
           employee_name: s.employee_name || s.employee?.name || 'مندوب',
-          key_number: s.employee?.key_number || '',
-          national_id: '',
-          phone: '',
-          personal_image: '',
+          key_number: rawSession.key_number || s.employee?.key_number || '',
+          national_id: rawSession.national_id || s.employee?.national_id || '',
+          phone: rawSession.employee_phone || s.employee?.phone || '',
+          personal_image: rawSession.employee_image || s.employee?.personal_image || '',
           branch_name: s.branch_name || '',
           application_type: s.application_type || '',
           application_id: s.application_id || '',
@@ -284,6 +292,7 @@ export default function EmployeeTotalOrdersPage() {
           total_distance_km: 0,
           total_fuel_cost: 0,
           target_percent: 0,
+          is_archived: rawSession.employee_archived ?? true,
           sessions: []
         };
         map.set(empId, row);
@@ -581,6 +590,11 @@ export default function EmployeeTotalOrdersPage() {
                                 {row.key_number && (
                                   <span className='rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground'>
                                     #{row.key_number}
+                                  </span>
+                                )}
+                                {row.is_archived && (
+                                  <span className='rounded-md border border-amber-300/70 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'>
+                                    مؤرشف
                                   </span>
                                 )}
                               </div>
