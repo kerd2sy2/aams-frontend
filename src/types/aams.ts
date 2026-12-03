@@ -96,6 +96,7 @@ export interface Employee {
   shift?: string;
   is_shift_active?: boolean;
   is_working?: boolean;
+  is_verified?: boolean;
   total_distance: number;
   last_oil_change_distance: number;
   branch_id?: string | null;

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
+  BadgeCheck,
   Bike,
   Building2,
   ChevronDown,
@@ -777,6 +778,12 @@ export default function EmployeesPage() {
                                           <span className='truncate text-sm font-bold text-foreground'>
                                             {emp.name}
                                           </span>
+                                          {emp.is_verified && (
+                                            <BadgeCheck
+                                              className='size-4 shrink-0 fill-[#1d9bf0] text-white'
+                                              aria-label='حساب موثّق'
+                                            />
+                                          )}
                                           <WorkStatusBadge emp={emp} />
                                         </div>
                                         <div className='mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground'>
@@ -928,9 +935,17 @@ export default function EmployeesPage() {
                                 <div className='flex min-w-0 items-center gap-2.5'>
                                   <EmployeeAvatar emp={emp} />
                                   <div className='min-w-0'>
-                                    <p className='truncate text-sm font-bold text-foreground'>
-                                      {emp.name}
-                                    </p>
+                                    <div className='flex items-center gap-1'>
+                                      <p className='truncate text-sm font-bold text-foreground'>
+                                        {emp.name}
+                                      </p>
+                                      {emp.is_verified && (
+                                        <BadgeCheck
+                                          className='size-4 shrink-0 fill-[#1d9bf0] text-white'
+                                          aria-label='حساب موثّق'
+                                        />
+                                      )}
+                                    </div>
                                     <p className='truncate font-mono text-xs text-muted-foreground'>
                                       {phoneNum || emp.national_id || '—'}
                                     </p>

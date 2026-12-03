@@ -35,6 +35,7 @@ import { getWhatsAppURL, cn } from '@/lib/utils';
 import PageContainer from '@/components/layout/page-container';
 import {
   ArrowRight,
+  BadgeCheck,
   Bike,
   Building2,
   Calendar,
@@ -235,6 +236,18 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
     }
   });
 
+  const toggleVerifyMutation = useMutation({
+    mutationFn: (nextVerified: boolean) =>
+      employeeApi.update(id, { is_verified: nextVerified }),
+    onSuccess: (_data, nextVerified) => {
+      clearOfflineMemoryCache();
+      queryClient.invalidateQueries({ queryKey: ['employee', id] });
+      queryClient.invalidateQueries({ queryKey: ['employees'] });
+      toast.success(nextVerified ? 'تم توثيق حساب الموظف بنجاح' : 'تم إلغاء توثيق حساب الموظف');
+    },
+    onError: () => toast.error('فشل في تحديث حالة التوثيق')
+  });
+
   const deleteMutation = useMutation({
     mutationFn: () => employeeApi.delete(id),
     onSuccess: () => {
@@ -381,6 +394,21 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                 )}
                 <button
                   type='button'
+                  disabled={toggleVerifyMutation.isPending}
+                  onClick={() => toggleVerifyMutation.mutate(!Boolean(employee.is_verified))}
+                  title={employee.is_verified ? 'إلغاء التوثيق' : 'توثيق حساب الموظف'}
+                  className={cn(
+                    'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition-colors',
+                    employee.is_verified
+                      ? 'border-white/40 bg-white text-[#1d9bf0] hover:bg-white/90'
+                      : 'border-white/25 bg-white/15 text-white hover:bg-white/25'
+                  )}
+                >
+                  <BadgeCheck className='size-4' />
+                  <span>{employee.is_verified ? 'موثّق' : 'توثيق'}</span>
+                </button>
+                <button
+                  type='button'
                   onClick={() => setPasswordSheetOpen(true)}
                   title='كلمة مرور التطبيق'
                   className='flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-white/15 text-white transition-colors hover:bg-white/25'
@@ -452,9 +480,12 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                     <h1 className='truncate text-xl font-black tracking-tight text-white sm:text-2xl'>
                       {employee.name}
                     </h1>
-                    {employee.key_number && (
-                      <span className='inline-flex items-center rounded-full border border-white/30 bg-white/20 px-2.5 py-0.5 font-mono text-xs font-extrabold text-white'>
-                        {employee.key_number}
+                    {employee.is_verified && (
+                      <span
+                        title='حساب موثّق'
+                        className='inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white text-[#1d9bf0] shadow-xs'
+                      >
+                        <BadgeCheck className='size-4 fill-[#1d9bf0] text-white' />
                       </span>
                     )}
                   </div>
