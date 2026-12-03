@@ -67,7 +67,7 @@ function filterNavGroups(admin: ReturnType<typeof getAdminUser>): NavGroup[] {
     .filter((group) => group.items.length > 0);
 }
 
-function isRouteActive(pathname: string, url: string): boolean {
+function isRouteActive(pathname: string, url: string, allUrls: string[] = []): boolean {
   if (url === '/dashboard/work') {
     return (
       pathname === '/dashboard/work' ||
@@ -75,7 +75,16 @@ function isRouteActive(pathname: string, url: string): boolean {
       pathname === '/dashboard/work/end'
     );
   }
-  return pathname === url || (url !== '/dashboard' && pathname.startsWith(`${url}/`));
+  if (pathname === url) return true;
+  if (url === '/dashboard' || !pathname.startsWith(`${url}/`)) return false;
+  const hasMoreSpecificMatch = allUrls.some(
+    (other) =>
+      other !== url &&
+      other.length > url.length &&
+      other.startsWith(`${url}/`) &&
+      (pathname === other || pathname.startsWith(`${other}/`))
+  );
+  return !hasMoreSpecificMatch;
 }
 
 export default function AppSidebar() {
@@ -117,16 +126,29 @@ export default function AppSidebar() {
     return out;
   }, [groups]);
 
+  const allNavUrls = React.useMemo(() => {
+    const urls: string[] = [];
+    for (const item of topLevelItems) {
+      if (item.url && item.url !== '#') urls.push(item.url);
+      if (item.items?.length) {
+        for (const child of item.items) {
+          if (child.url && child.url !== '#') urls.push(child.url);
+        }
+      }
+    }
+    return urls;
+  }, [topLevelItems]);
+
   const activeParentTitle = React.useMemo(() => {
     for (const group of groups) {
       for (const item of group.items) {
-        if (item.items?.some((child) => isRouteActive(pathname, child.url))) {
+        if (item.items?.some((child) => isRouteActive(pathname, child.url, allNavUrls))) {
           return item.title;
         }
       }
     }
     return null;
-  }, [groups, pathname]);
+  }, [groups, pathname, allNavUrls]);
 
   const [openDropdown, setOpenDropdown] = React.useState<string | null>(() => activeParentTitle);
 
@@ -157,6 +179,7 @@ export default function AppSidebar() {
                       key={item.title}
                       item={item}
                       pathname={pathname}
+                      allNavUrls={allNavUrls}
                       isOpen={isOpen}
                       isCollapsed={isCollapsed}
                       onOpen={() => setOpenDropdown(item.title)}
@@ -169,7 +192,7 @@ export default function AppSidebar() {
                   );
                 }
 
-                const isItemActive = isRouteActive(pathname, item.url);
+                const isItemActive = isRouteActive(pathname, item.url, allNavUrls);
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
@@ -223,6 +246,7 @@ export default function AppSidebar() {
 const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
   item,
   pathname,
+  allNavUrls,
   isOpen,
   isCollapsed,
   onOpen,
@@ -232,6 +256,7 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
 }: {
   item: NavItem;
   pathname: string;
+  allNavUrls: string[];
   isOpen: boolean;
   isCollapsed: boolean;
   onOpen: () => void;
@@ -242,8 +267,8 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
   const children = item.items!;
   const [firstChild, ...restChildren] = children;
   const FirstIcon = firstChild.icon ? Icons[firstChild.icon] : Icon;
-  const isFirstActive = isRouteActive(pathname, firstChild.url);
-  const hasActiveChild = children.some((c) => isRouteActive(pathname, c.url));
+  const isFirstActive = isRouteActive(pathname, firstChild.url, allNavUrls);
+  const hasActiveChild = children.some((c) => isRouteActive(pathname, c.url, allNavUrls));
 
   const highlightMain = isCollapsed
     ? isFirstActive || (hasActiveChild && !isOpen)
@@ -333,7 +358,7 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
                 <div className='mt-0.5 flex flex-col gap-0.5'>
                   {restChildren.map((child) => {
                     const ChildIcon = child.icon ? Icons[child.icon] : Icon;
-                    const isChildActive = isRouteActive(pathname, child.url);
+                    const isChildActive = isRouteActive(pathname, child.url, allNavUrls);
 
                     return (
                       <SidebarMenuButton
@@ -365,7 +390,7 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
                   <SidebarMenuSubItem key={child.title}>
                     <SidebarMenuSubButton
                       render={<Link href={child.url} aria-label={t(child.title)} />}
-                      isActive={isRouteActive(pathname, child.url)}
+                      isActive={isRouteActive(pathname, child.url, allNavUrls)}
                       tabIndex={isOpen ? 0 : -1}
                       className='rounded-lg transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground data-[active=true]:bg-foreground/[0.08] data-[active=true]:font-bold data-[active=true]:text-foreground'
                     >
