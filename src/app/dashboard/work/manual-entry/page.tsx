@@ -582,10 +582,12 @@ export default function ManualOrdersEntryPage() {
   const filteredEmployees = useMemo(() => {
     const q = headerSearch.trim();
     if (!q) {
-      // Show only drivers by default; supervisors/others appear only when explicitly searched
+      // Show only ACTIVE drivers by default; sick/doc-issue or supervisors appear only when explicitly searched
       return allEmployees.filter((e) => {
         const role = String(e.job_role || '').toUpperCase();
-        return !role || role === 'DRIVER';
+        if (role && role !== 'DRIVER') return false;
+        const ws = String((e as { work_status?: string }).work_status || 'ACTIVE').toUpperCase();
+        return ws === '' || ws === 'ACTIVE';
       });
     }
     return allEmployees.filter((e) =>

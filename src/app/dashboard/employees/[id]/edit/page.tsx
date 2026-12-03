@@ -70,6 +70,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   const [branchId, setBranchId] = useState('');
   const [applicationType, setApplicationType] = useState('ninja');
   const [jobRole, setJobRole] = useState('DRIVER');
+  const [workStatus, setWorkStatus] = useState<'ACTIVE' | 'SICK_LEAVE' | 'DOC_ISSUE'>('ACTIVE');
   const [iqamaExpirationDate, setIqamaExpirationDate] = useState('');
   const [licenseExpirationDate, setLicenseExpirationDate] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
@@ -196,6 +197,10 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         application_id: employee.application_id || ''
       });
       setJobRole(employee.job_role || 'DRIVER');
+      const rawWS = String((employee as any).work_status || 'ACTIVE').toUpperCase();
+      setWorkStatus(
+        rawWS === 'SICK_LEAVE' || rawWS === 'DOC_ISSUE' ? rawWS : 'ACTIVE'
+      );
       setApplicationType(employee.application_type || 'ninja');
       setIqamaExpirationDate(
         employee.iqama_expiration_date ? employee.iqama_expiration_date.slice(0, 10) : ''
@@ -241,6 +246,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         ...values,
         phone: values.employee_number || '',
         job_role: jobRole,
+        work_status: workStatus,
         branch_id: branchId || undefined,
         clear_branch: !branchId,
         iqama_expiration_date: iqamaExpirationDate || undefined,
@@ -292,6 +298,10 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
       await queryClient.invalidateQueries({ queryKey: ['employees'] });
       await queryClient.invalidateQueries({ queryKey: ['employee', id] });
       await queryClient.invalidateQueries({ queryKey: ['employee-reports', id] });
+      await queryClient.invalidateQueries({ queryKey: ['all-employees-cache'] });
+      await queryClient.invalidateQueries({ queryKey: ['all-employees-manual-entry'] });
+      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
+      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       router.push(`/dashboard/employees/${id}`);
     } catch (err: any) {
       toast.error(err.response?.data?.message || err.message || 'حدث خطأ أثناء التحديث');
@@ -517,6 +527,62 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
 
               {isDriver ? (
                 <>
+                  {/* الحالة الميدانية (قوة أساسية / مريض / مشكلة رخصة وإقامة) */}
+                  <div className='rounded-2xl border border-border/70 bg-muted/25 p-4 space-y-2.5'>
+                    <div className='flex flex-col gap-0.5'>
+                      <Label className='text-sm font-bold text-foreground'>
+                        الحالة الميدانية للمندوب
+                      </Label>
+                      <p className='text-xs text-muted-foreground'>
+                        المناديب بحالة «مريض / حادث» أو «مشكلة رخصة / إقامة» يتم استبعادهم تلقائياً من قوائم الخروج للميدان والحضور والإدخال اليدوي.
+                      </p>
+                    </div>
+                    <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
+                      {(
+                        [
+                          {
+                            value: 'ACTIVE',
+                            label: 'نشط (قوة أساسية)',
+                            desc: 'يظهر في الميدان والحضور',
+                            activeClass:
+                              'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/30'
+                          },
+                          {
+                            value: 'SICK_LEAVE',
+                            label: 'مريض / حادث',
+                            desc: 'مستبعد مؤقتاً من الميدان',
+                            activeClass:
+                              'border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/30'
+                          },
+                          {
+                            value: 'DOC_ISSUE',
+                            label: 'مشكلة رخصة / إقامة',
+                            desc: 'مستبعد حتى حل المشكلة',
+                            activeClass:
+                              'border-rose-500 bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/30'
+                          }
+                        ] as const
+                      ).map((opt) => {
+                        const selected = workStatus === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type='button'
+                            onClick={() => setWorkStatus(opt.value)}
+                            className={`flex min-h-[60px] cursor-pointer flex-col items-start justify-center rounded-xl border px-3.5 py-2.5 text-start transition-all ${
+                              selected
+                                ? opt.activeClass
+                                : 'border-border bg-background text-foreground hover:bg-muted/50'
+                            }`}
+                          >
+                            <span className='text-xs font-extrabold'>{opt.label}</span>
+                            <span className='mt-0.5 text-[11px] opacity-75'>{opt.desc}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className='grid grid-cols-1 md:grid-cols-2 gap-4 pt-2'>
                     <div className='space-y-2'>
                       <Label htmlFor='key_number'>رقم المفتاح</Label>

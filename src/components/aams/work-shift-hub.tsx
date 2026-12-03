@@ -86,16 +86,22 @@ export function WorkShiftHub({ initialTab: _initialTab }: { initialTab?: 'start'
   }, [workingData]);
 
   const allDrivers = useMemo(() => {
-    const list = (allEmployees?.data || []).filter(
-      (emp) => !emp.job_role || emp.job_role === 'DRIVER'
-    );
+    const list = (allEmployees?.data || []).filter((emp) => {
+      if (emp.job_role && emp.job_role !== 'DRIVER') return false;
+      const ws = String((emp as { work_status?: string }).work_status || 'ACTIVE').toUpperCase();
+      const isCurrentlyWorking =
+        workingSet.has(String(emp.id)) || Boolean(emp.is_working || emp.is_shift_active);
+      // Exclude sick / doc-issue drivers from field dispatch list unless they already have an active shift
+      if (ws !== '' && ws !== 'ACTIVE' && !isCurrentlyWorking) return false;
+      return true;
+    });
     return [...list].sort((a, b) => {
       const ka = extractKeySortValue(a.key_number);
       const kb = extractKeySortValue(b.key_number);
       if (ka !== kb) return ka - kb;
       return (a.name || '').localeCompare(b.name || '', 'ar');
     });
-  }, [allEmployees]);
+  }, [allEmployees, workingSet]);
 
   const counts = useMemo(() => {
     let working = 0;
