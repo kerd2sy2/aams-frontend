@@ -434,9 +434,14 @@ export interface AppSettings {
 export interface CustodyExpense {
   id: string;
   custody_day_id: string;
-  category: 'fuel' | 'license' | 'spare_parts' | 'advance' | 'other' | string;
+  category: 'fuel' | 'license' | 'spare_parts' | 'advance' | 'internet_advance' | 'other' | string;
   amount: number;
   recipient_name: string;
+  export_number?: string;
+  is_excluded?: boolean;
+  image_url?: string;
+  created_by_name?: string;
+  created_by_username?: string;
   created_at: string;
 }
 
@@ -445,7 +450,9 @@ export interface CustodyTotals {
   license: number;
   spare_parts: number;
   advance?: number;
+  internet_advance?: number;
   other: number;
+  [key: string]: number | undefined;
 }
 
 export interface CustodyDay {
@@ -458,6 +465,7 @@ export interface CustodyDay {
   custody_value: number;
   total_expenses: number;
   closing_balance: number;
+  ledger_image_url?: string;
   totals: CustodyTotals;
   expenses: CustodyExpense[];
   created_at: string;

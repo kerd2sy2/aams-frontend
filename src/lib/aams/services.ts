@@ -793,7 +793,7 @@ export const custodyApi = {
   },
   addExpense: async (
     dayId: string,
-    data: { category: string; amount: number; recipient_name?: string }
+    data: { category: string; amount: number; recipient_name?: string; image_url?: string }
   ) => {
     const res = await apiClient.post<CustodyDay>(`/custody/${dayId}/expenses`, data);
     return res.data;
