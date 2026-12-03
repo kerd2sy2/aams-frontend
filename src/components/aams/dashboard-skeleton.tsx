@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { usePathname } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const BAR_HEIGHTS = [
@@ -90,11 +91,53 @@ export function HeaderSkeleton() {
   );
 }
 
+export function ManualEntryCardsGridSkeleton({ count = 16 }: { count?: number }) {
+  return (
+    <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
+      {Array.from({ length: count }).map((_, idx) => (
+        <div
+          key={idx}
+          className='flex min-h-[92px] w-full flex-col justify-between gap-2 rounded-2xl border border-border/80 bg-card p-3'
+        >
+          <div className='flex w-full items-center justify-between gap-2.5'>
+            <div className='flex min-w-0 flex-1 items-center gap-2.5'>
+              <Skeleton className='size-10 shrink-0 rounded-full' />
+              <div className='min-w-0 flex-1 space-y-1.5'>
+                <Skeleton className='h-4 w-32 rounded-md' />
+                <Skeleton className='h-3 w-20 rounded-md' />
+              </div>
+            </div>
+            <Skeleton className='h-[22px] w-9 shrink-0 rounded-md' />
+          </div>
+          <div className='flex w-full items-center justify-between gap-2'>
+            <Skeleton className='h-5 w-28 rounded-full' />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function ManualEntryPageSkeleton() {
+  return (
+    <div className='flex flex-col gap-4' dir='rtl'>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <Skeleton className='h-7 w-32 rounded-lg' />
+        <Skeleton className='h-[42px] w-[186px] rounded-xl' />
+      </div>
+      <ManualEntryCardsGridSkeleton count={16} />
+    </div>
+  );
+}
+
 export function DashboardShellSkeleton({
   collapsed = false
 }: {
   collapsed?: boolean;
 }) {
+  const pathname = usePathname();
+  const isManualEntry = pathname?.startsWith('/dashboard/work/manual-entry');
+
   return (
     <div
       role='status'
@@ -105,7 +148,7 @@ export function DashboardShellSkeleton({
       <div className='relative flex min-w-0 flex-1 flex-col bg-background'>
         <HeaderSkeleton />
         <div className='flex min-w-0 w-full max-w-full flex-1 flex-col px-3 pt-2 pb-6 sm:px-4 md:px-6 md:pt-4'>
-          <DashboardSkeleton />
+          {isManualEntry ? <ManualEntryPageSkeleton /> : <DashboardSkeleton />}
         </div>
       </div>
     </div>

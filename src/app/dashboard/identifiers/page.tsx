@@ -4,102 +4,93 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { smartMatch } from '@/lib/aams/smart-search';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { LoadingButton } from '@/components/ui/loading-button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell
-} from '@/components/ui/table';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter
-} from '@/components/ui/sheet';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { toast } from 'sonner';
 import { targetWebApi } from '@/lib/aams/target-api';
 import { employeeApi } from '@/lib/aams/services';
 import { useLocale } from '@/components/layout/locale-provider';
-import { Icons } from '@/components/icons';
+import { cn } from '@/lib/utils';
+import { toEnglishDigits } from '@/lib/aams/plate-utils';
 import type { IdentifierPerformance } from '@/types/target';
 import type { Employee } from '@/types/aams';
-import { EmployeeSearchSelect } from '@/components/aams/employee-search-select';
 import {
-  Users,
-  Link as LinkIcon,
-  Plus,
-  CheckCircle2,
-  AlertTriangle,
   Ban,
-  ShieldCheck,
-  Edit2,
   Check,
-  X,
+  CheckCircle2,
+  Edit2,
+  ImagePlus,
+  KeyRound,
+  Link2,
+  Link2Off,
   Phone,
-  CreditCard,
-  Building2,
-  UserCheck,
-  Mail
+  Plus,
+  RefreshCw,
+  Search,
+  Upload,
+  UserPlus
 } from 'lucide-react';
-import Link from 'next/link';
+
+type AppCategory = 'ALL' | 'NINJA' | 'KEETA' | 'HUNGER' | 'TOYOU' | 'OTHER';
+type StatusFilter = 'ALL' | 'ACTIVE' | 'BLOCKED' | 'LINKED' | 'UNLINKED';
+
+const PRESET_APPS = [
+  { key: 'NINJA', label: 'نينجا', logo: '/ninja.png', color: '#10b981' },
+  { key: 'KEETA', label: 'كيتا', logo: '/keeta.png', color: '#ea580c' },
+  { key: 'HUNGER', label: 'هنقرستيشن', logo: '/hungerstation.png', color: '#f59e0b' },
+  { key: 'TOYOU', label: 'تو يو', logo: '/toyou.png', color: '#ef4444' }
+] as const;
+
+function getAppMeta(rawApp?: string) {
+  const up = String(rawApp || '').trim().toUpperCase();
+  if (up.includes('KEETA') || up.includes('كيتا')) {
+    return { key: 'KEETA', label: 'كيتا', logo: '/keeta.png', color: '#ea580c' };
+  }
+  if (up.includes('HUNGER') || up.includes('هنجر') || up.includes('هنقر')) {
+    return { key: 'HUNGER', label: 'هنقرستيشن', logo: '/hungerstation.png', color: '#f59e0b' };
+  }
+  if (up.includes('TOYOU') || up.includes('TOYO') || up.includes('تو يو')) {
+    return { key: 'TOYOU', label: 'تو يو', logo: '/toyou.png', color: '#ef4444' };
+  }
+  if (up.includes('NINJA') || up.includes('نينجا') || !up) {
+    return { key: 'NINJA', label: 'نينجا', logo: '/ninja.png', color: '#10b981' };
+  }
+  return { key: up, label: rawApp?.trim() || up, logo: '', color: '#6366f1' };
+}
 
 export default function IdentifiersPage() {
-  const { t, dir } = useLocale();
+  const { dir } = useLocale();
+  const [searchQuery] = usePageSearch('ابحث بالاسم، الكود، الجوال، المندوب، أو التطبيق...');
 
   const [identifiers, setIdentifiers] = useState<IdentifierPerformance[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [searchQuery] = usePageSearch('ابحث في المعرفات بالاسم، الهوية، أو الكود...');
-  const [statusFilter, setStatusFilter] = useState<
-    'ALL' | 'ACTIVE' | 'BLOCKED' | 'LINKED' | 'UNLINKED'
-  >('ALL');
-  const [appFilter, setAppFilter] = useState<'ALL' | 'NINJA' | 'KEETA' | 'OTHER'>('ALL');
 
-  // Inline Editing State for Arabic Name
-  const [editingArId, setEditingArId] = useState<string | null>(null);
-  const [editingArValue, setEditingArValue] = useState<string>('');
-  const [savingAr, setSavingAr] = useState(false);
+  const [appFilter, setAppFilter] = useState<AppCategory>('ALL');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ACTIVE');
 
-  // Sheet States
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [editingIdentifier, setEditingIdentifier] = useState<IdentifierPerformance | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  // Add / Edit Dialog state
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<IdentifierPerformance | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [formName, setFormName] = useState('');
+  const [formCode, setFormCode] = useState('');
+  const [formAppPreset, setFormAppPreset] = useState<string>('NINJA');
+  const [formCustomApp, setFormCustomApp] = useState('');
+  const [formImageUrl, setFormImageUrl] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [formBlocked, setFormBlocked] = useState(false);
 
-  // Form Fields
-  const [identName, setIdentName] = useState('');
-  const [identNameAr, setIdentNameAr] = useState('');
-  const [identNameEn, setIdentNameEn] = useState('');
-  const [identCode, setIdentCode] = useState('');
-  const [identNinjaId, setIdentNinjaId] = useState('');
-  const [identNationalId, setIdentNationalId] = useState('');
-  const [identMobile, setIdentMobile] = useState('');
-  const [identEmail, setIdentEmail] = useState('');
-  const [identAvatar, setIdentAvatar] = useState('');
-  const [identAppName, setIdentAppName] = useState('NINJA');
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('NONE');
-  const [identIsBlocked, setIdentIsBlocked] = useState(false);
-  const [identBlockedReason, setIdentBlockedReason] = useState('');
+  // Link Delegate Picker Dialog state
+  const [linkTarget, setLinkTarget] = useState<IdentifierPerformance | null>(null);
+  const [delegateSearch, setDelegateSearch] = useState('');
+  const [linkingId, setLinkingId] = useState<string | null>(null);
 
-  // Load Identifiers & Employees
   const loadData = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
@@ -116,23 +107,18 @@ export default function IdentifiersPage() {
       const rawIdents = Array.isArray(identsRes) ? identsRes : [];
       const rawEmps = Array.isArray(empsRes) ? empsRes : [];
 
-      // Build reverse lookup from employees (assigned_apps JSON + legacy application_id)
       const empByIdentCode = new Map<string, Employee>();
       for (const emp of rawEmps) {
-        const legacyId = String((emp as any).application_id || '')
-          .trim()
-          .toLowerCase();
+        const legacyId = String(emp.application_id || '').trim().toLowerCase();
         if (legacyId) empByIdentCode.set(legacyId, emp);
 
-        const rawAssigned = String((emp as any).assigned_apps || '').trim();
+        const rawAssigned = String(emp.assigned_apps || '').trim();
         if (rawAssigned.startsWith('{')) {
           try {
             const parsed = JSON.parse(rawAssigned);
             if (parsed && typeof parsed === 'object') {
               Object.values(parsed).forEach((val) => {
-                const clean = String(val || '')
-                  .trim()
-                  .toLowerCase();
+                const clean = String(val || '').trim().toLowerCase();
                 if (clean) empByIdentCode.set(clean, emp);
               });
             }
@@ -142,34 +128,30 @@ export default function IdentifiersPage() {
         }
       }
 
-      const hydratedIdents = rawIdents.map((ident) => {
+      const hydrated = rawIdents.map((ident) => {
         if (ident.employee_id) return ident;
-        const codeKey = String(ident.code || ident.ninja_id || '')
-          .trim()
-          .toLowerCase();
-        const nameKey = String(ident.name || '')
-          .trim()
-          .toLowerCase();
-        const matchedEmp =
+        const codeKey = String(ident.code || ident.ninja_id || '').trim().toLowerCase();
+        const nameKey = String(ident.name || '').trim().toLowerCase();
+        const matched =
           (codeKey ? empByIdentCode.get(codeKey) : undefined) ||
           (nameKey ? empByIdentCode.get(nameKey) : undefined);
-        if (!matchedEmp) return ident;
+        if (!matched) return ident;
         return {
           ...ident,
-          employee_id: matchedEmp.id,
+          employee_id: matched.id,
           employee: {
-            id: matchedEmp.id,
-            name: matchedEmp.name,
-            phone: matchedEmp.phone,
-            key_number: matchedEmp.key_number
+            id: matched.id,
+            name: matched.name,
+            phone: matched.phone,
+            key_number: matched.key_number
           }
         };
       });
 
-      setIdentifiers(hydratedIdents);
+      setIdentifiers(hydrated);
       setEmployees(rawEmps);
-    } catch (err: any) {
-      toast.error('فشل في جلب بيانات المعرفات والمناديب');
+    } catch {
+      toast.error('فشل في جلب بيانات المعرّفات');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -177,89 +159,191 @@ export default function IdentifiersPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
-  // Open Create Sheet
-  const handleOpenCreate = () => {
-    setEditingIdentifier(null);
-    setIdentName('');
-    setIdentNameAr('');
-    setIdentNameEn('');
-    setIdentCode('');
-    setIdentNinjaId('');
-    setIdentNationalId('');
-    setIdentMobile('');
-    setIdentEmail('');
-    setIdentAvatar('');
-    setIdentAppName('NINJA');
-    setSelectedEmployeeId('NONE');
-    setIdentIsBlocked(false);
-    setIdentBlockedReason('');
-    setSheetOpen(true);
+  // Counts per app (ACTIVE only; blocked has a single global total across all apps)
+  const counts = useMemo(() => {
+    let ninja = 0;
+    let keeta = 0;
+    let hunger = 0;
+    let toyou = 0;
+    let other = 0;
+    let blocked = 0;
+    let linkedActive = 0;
+    let unlinkedActive = 0;
+
+    identifiers.forEach((item) => {
+      if (item.is_blocked) {
+        blocked++;
+        return;
+      }
+      const m = getAppMeta(item.app_name);
+      if (m.key === 'NINJA') ninja++;
+      else if (m.key === 'KEETA') keeta++;
+      else if (m.key === 'HUNGER') hunger++;
+      else if (m.key === 'TOYOU') toyou++;
+      else other++;
+
+      if (item.employee_id) linkedActive++;
+      else unlinkedActive++;
+    });
+
+    const active = linkedActive + unlinkedActive;
+    return {
+      total: active,
+      ninja,
+      keeta,
+      hunger,
+      toyou,
+      other,
+      blocked,
+      active,
+      linked: linkedActive,
+      unlinked: unlinkedActive
+    };
+  }, [identifiers]);
+
+  const filteredIdentifiers = useMemo(() => {
+    const q = searchQuery.trim();
+    return identifiers
+      .filter((item) => {
+        const meta = getAppMeta(item.app_name);
+        if (appFilter !== 'ALL') {
+          if (appFilter === 'OTHER') {
+            if (['NINJA', 'KEETA', 'HUNGER', 'TOYOU'].includes(meta.key)) return false;
+          } else if (meta.key !== appFilter) {
+            return false;
+          }
+        }
+
+        if (statusFilter === 'ACTIVE' && item.is_blocked) return false;
+        if (statusFilter === 'BLOCKED' && !item.is_blocked) return false;
+        if (statusFilter === 'LINKED' && (!item.employee_id || item.is_blocked)) return false;
+        if (statusFilter === 'UNLINKED' && (item.employee_id || item.is_blocked)) return false;
+
+        if (q) {
+          return smartMatch(q, [
+            item.name,
+            item.name_ar,
+            item.name_en,
+            item.code,
+            item.ninja_id,
+            item.mobile,
+            item.app_name,
+            meta.label,
+            item.employee?.name,
+            item.employee?.key_number
+          ]);
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (Boolean(a.is_blocked) !== Boolean(b.is_blocked)) return a.is_blocked ? 1 : -1;
+        return (a.name || '').localeCompare(b.name || '', 'ar');
+      });
+  }, [identifiers, appFilter, statusFilter, searchQuery]);
+
+  const driversList = useMemo(() => {
+    const drivers = employees.filter((e) => !e.job_role || e.job_role === 'DRIVER');
+    const q = delegateSearch.trim();
+    if (!q) return drivers;
+    return drivers.filter((e) =>
+      smartMatch(q, [e.name, e.key_number, e.national_id, e.phone, e.motorcycle_number])
+    );
+  }, [employees, delegateSearch]);
+
+  const openCreateModal = () => {
+    setEditingItem(null);
+    setFormName('');
+    setFormCode('');
+    setFormAppPreset(
+      appFilter !== 'ALL' && appFilter !== 'OTHER' ? appFilter : 'KEETA'
+    );
+    setFormCustomApp('');
+    setFormImageUrl('');
+    setFormBlocked(false);
+    setEditorOpen(true);
   };
 
-  // Open Edit / Link Sheet
-  const handleOpenEdit = (item: IdentifierPerformance) => {
-    setEditingIdentifier(item);
-    setIdentName(item.name || item.name_ar || item.name_en || '');
-    setIdentNameAr(item.name_ar || '');
-    setIdentNameEn(item.name_en || '');
-    setIdentCode(item.code || '');
-    setIdentNinjaId(item.ninja_id || item.code || '');
-    setIdentNationalId(item.national_id || '');
-    setIdentMobile(item.mobile || '');
-    setIdentEmail(item.email || '');
-    setIdentAvatar(item.avatar || '');
-    setIdentAppName(item.app_name || 'NINJA');
-    setSelectedEmployeeId(item.employee_id || 'NONE');
-    setIdentIsBlocked(Boolean(item.is_blocked));
-    setIdentBlockedReason(item.blocked_reason || '');
-    setSheetOpen(true);
+  const openEditModal = (item: IdentifierPerformance) => {
+    const meta = getAppMeta(item.app_name);
+    const isPreset = ['NINJA', 'KEETA', 'HUNGER', 'TOYOU'].includes(meta.key);
+    setEditingItem(item);
+    setFormName(item.name_ar || item.name || '');
+    setFormCode(item.code || item.ninja_id || '');
+    setFormAppPreset(isPreset ? meta.key : 'OTHER');
+    setFormCustomApp(isPreset ? '' : item.app_name || '');
+    setFormImageUrl(item.avatar || (item as { image_url?: string }).image_url || '');
+    setFormBlocked(Boolean(item.is_blocked));
+    setEditorOpen(true);
   };
 
-  // Fast inline edit save for Arabic Name
-  const startInlineEditAr = (item: IdentifierPerformance) => {
-    setEditingArId(item.id);
-    setEditingArValue(item.name_ar || item.name || '');
+  const handleUploadPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const url = await employeeApi.uploadImage(file, 'identifiers');
+      setFormImageUrl(url);
+      toast.success('تم رفع صورة المعرّف بنجاح');
+    } catch {
+      toast.error('تعذر رفع الصورة');
+    } finally {
+      setUploadingImage(false);
+      e.target.value = '';
+    }
   };
 
-  const cancelInlineEditAr = () => {
-    setEditingArId(null);
-    setEditingArValue('');
-  };
+  const handleSaveIdentifier = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = formName.trim();
+    const cleanCode = toEnglishDigits(formCode.trim());
+    const finalApp =
+      formAppPreset === 'OTHER' ? formCustomApp.trim().toUpperCase() : formAppPreset;
 
-  const saveInlineEditAr = async (item: IdentifierPerformance) => {
-    const val = editingArValue.trim();
-    if (!val) {
-      toast.error('يرجى كتابة الاسم بالعربي');
+    if (!cleanName) {
+      toast.error('يرجى إدخال اسم الحساب');
+      return;
+    }
+    if (!finalApp) {
+      toast.error('يرجى تحديد اسم التطبيق');
       return;
     }
 
-    setSavingAr(true);
+    setSaving(true);
     try {
-      await targetWebApi.updateIdentifier(item.id, {
-        name_ar: val,
-        name: val,
-        name_en: item.name_en,
-        code: item.code,
-        ninja_id: item.ninja_id,
-        is_blocked: item.is_blocked
-      });
+      const cleanImage = formImageUrl.trim();
+      const payload = {
+        name: cleanName,
+        name_ar: cleanName,
+        code: cleanCode,
+        ninja_id: cleanCode,
+        app_name: finalApp,
+        image_url: cleanImage || undefined,
+        avatar: cleanImage || undefined,
+        is_active: !formBlocked,
+        is_blocked: formBlocked,
+        blocked_reason: formBlocked ? 'محظور من الإدارة' : ''
+      };
 
-      setIdentifiers((prev) =>
-        prev.map((i) => (i.id === item.id ? { ...i, name_ar: val, name: val } : i))
-      );
-      toast.success('تم حفظ الاسم بالعربي بنجاح');
-      setEditingArId(null);
-    } catch {
-      toast.error('فشل حفظ الاسم بالعربي');
+      if (editingItem) {
+        await targetWebApi.updateIdentifier(editingItem.id, payload);
+        toast.success('تم تحديث المعرّف بنجاح');
+      } else {
+        await targetWebApi.createIdentifier(payload);
+        toast.success('تمت إضافة المعرّف بنجاح');
+      }
+      setEditorOpen(false);
+      await loadData(true);
+    } catch (err: unknown) {
+      const errObj = err as { response?: { data?: { error?: string } }; message?: string };
+      toast.error(errObj.response?.data?.error || errObj.message || 'تعذر حفظ المعرّف');
     } finally {
-      setSavingAr(false);
+      setSaving(false);
     }
   };
 
-  // Toggle Block / Unblock directly
   const handleToggleBlock = async (item: IdentifierPerformance) => {
     const nextBlocked = !item.is_blocked;
     try {
@@ -268,703 +352,603 @@ export default function IdentifiersPage() {
         nextBlocked,
         nextBlocked ? 'تم الحظر بواسطة الإدارة' : ''
       );
-
       setIdentifiers((prev) =>
         prev.map((i) =>
           i.id === item.id
             ? {
                 ...i,
                 is_blocked: nextBlocked,
-                blocked_reason: nextBlocked ? 'تم الحظر بواسطة الإدارة' : '',
-                is_active: !nextBlocked
+                is_active: !nextBlocked,
+                blocked_reason: nextBlocked ? 'محظور' : ''
               }
             : i
         )
       );
-
-      if (nextBlocked) {
-        toast.warning(
-          `تم حظر المعرف (${item.ninja_id || item.code || item.name}) لن يظهر في ربط الشفتات`
-        );
-      } else {
-        toast.success(`تم فك حظر المعرف (${item.ninja_id || item.code || item.name}) بنجاح`);
-      }
+      toast.success(nextBlocked ? 'تم حظر المعرّف' : 'تم تفعيل المعرّف بنجاح');
     } catch {
-      toast.error('فشل تغيير حالة الحظر للمعرف');
+      toast.error('تعذر تحديث حالة المعرّف');
     }
   };
 
-  // Fast Link inline change
-  const handleInlineLink = async (identifierId: string, empId: string | null) => {
-    const finalEmpId = !empId || empId === 'NONE' ? null : empId;
+  const handleLinkDelegate = async (identifier: IdentifierPerformance, emp: Employee | null) => {
+    setLinkingId(identifier.id);
     try {
-      await targetWebApi.linkIdentifierToEmployee(identifierId, finalEmpId);
-      toast.success(finalEmpId ? 'تم ربط المعرف بالمندوب بنجاح' : 'تم فك ربط المعرف');
-      // Update local state
+      await targetWebApi.linkIdentifierToEmployee(identifier.id, emp ? emp.id : null);
       setIdentifiers((prev) =>
-        prev.map((item) => {
-          if (item.id === identifierId) {
-            const matchedEmp = employees.find((e) => e.id === finalEmpId);
-            return {
-              ...item,
-              employee_id: finalEmpId,
-              employee: matchedEmp
-                ? {
-                    id: matchedEmp.id,
-                    name: matchedEmp.name,
-                    key_number: matchedEmp.key_number,
-                    employee_number: matchedEmp.employee_number,
-                    national_id: matchedEmp.national_id,
-                    phone: matchedEmp.phone
-                  }
-                : null
-            };
-          }
-          return item;
-        })
+        prev.map((item) =>
+          item.id === identifier.id
+            ? {
+                ...item,
+                employee_id: emp ? emp.id : null,
+                employee: emp
+                  ? {
+                      id: emp.id,
+                      name: emp.name,
+                      key_number: emp.key_number,
+                      phone: emp.phone
+                    }
+                  : null
+              }
+            : item
+        )
       );
-    } catch (err: any) {
-      toast.error('تعذر تحديث الربط بالمندوب');
-    }
-  };
-
-  // Handle Form Submit
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const finalName = identNameAr.trim() || identName.trim() || identNameEn.trim();
-    if (!finalName) {
-      toast.error('يرجى إدخال اسم المعرف (بالعربي أو بالإنجليزي)');
-      return;
-    }
-
-    setSubmitting(true);
-    const empId = selectedEmployeeId === 'NONE' ? null : selectedEmployeeId;
-
-    try {
-      const payload = {
-        name: finalName,
-        name_ar: identNameAr.trim(),
-        name_en: identNameEn.trim(),
-        code: identCode.trim() || identNinjaId.trim(),
-        ninja_id: identNinjaId.trim() || identCode.trim(),
-        national_id: identNationalId.trim(),
-        mobile: identMobile.trim(),
-        email: identEmail.trim(),
-        avatar: identAvatar.trim(),
-        app_name: identAppName,
-        employee_id: empId,
-        is_blocked: identIsBlocked,
-        blocked_reason: identIsBlocked ? identBlockedReason.trim() || 'محظور من الإدارة' : ''
-      };
-
-      if (editingIdentifier) {
-        await targetWebApi.updateIdentifier(editingIdentifier.id, payload);
-        toast.success('تم تحديث بيانات المعرف بنجاح');
-      } else {
-        await targetWebApi.createIdentifier(payload);
-        toast.success('تمت إضافة المعرف الجديد بنجاح');
-      }
-
-      setSheetOpen(false);
-      loadData();
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || err.message || 'حدث خطأ أثناء حفظ المعرف');
+      toast.success(emp ? `تم ربط المعرّف بـ ${emp.name}` : 'تم فك ربط المعرّف');
+      setLinkTarget(null);
+      setDelegateSearch('');
+    } catch {
+      toast.error('تعذر تحديث ربط المندوب');
     } finally {
-      setSubmitting(false);
+      setLinkingId(null);
     }
   };
-
-  // Stats calculation
-  const totalCount = identifiers.length;
-  const ninjaCount = identifiers.filter((i) =>
-    (i.app_name || '').toUpperCase().includes('NINJA')
-  ).length;
-  const keetaCount = identifiers.filter((i) =>
-    (i.app_name || '').toUpperCase().includes('KEETA')
-  ).length;
-  const blockedCount = identifiers.filter((i) => Boolean(i.is_blocked)).length;
-  const activeCount = totalCount - blockedCount;
-  const linkedCount = identifiers.filter((i) => Boolean(i.employee_id)).length;
-  const unlinkedCount = totalCount - linkedCount;
-
-  // Filtered List
-  const filteredIdentifiers = useMemo(() => {
-    return identifiers
-      .filter((item) => {
-        // App filter
-        if (appFilter !== 'ALL') {
-          const itemApp = (item.app_name || '').toUpperCase();
-          if (appFilter === 'NINJA' && !itemApp.includes('NINJA')) return false;
-          if (appFilter === 'KEETA' && !itemApp.includes('KEETA')) return false;
-          if (appFilter === 'OTHER' && (itemApp.includes('NINJA') || itemApp.includes('KEETA')))
-            return false;
-        }
-
-        // Status filter
-        if (statusFilter === 'BLOCKED' && !item.is_blocked) return false;
-        if (statusFilter === 'ACTIVE' && item.is_blocked) return false;
-        if (statusFilter === 'LINKED' && !item.employee_id) return false;
-        if (statusFilter === 'UNLINKED' && item.employee_id) return false;
-
-        // Smart Arabic & typo-tolerant search query
-        if (searchQuery.trim()) {
-          return smartMatch(
-            searchQuery,
-            item.name,
-            item.name_ar,
-            item.name_en,
-            item.code,
-            item.ninja_id,
-            item.national_id,
-            item.mobile,
-            item.email,
-            item.app_name,
-            item.employee?.name,
-            item.employee?.key_number
-          );
-        }
-
-        return true;
-      })
-      .sort((a, b) => {
-        // Blocked items always sink to the bottom
-        if (a.is_blocked && !b.is_blocked) return 1;
-        if (!a.is_blocked && b.is_blocked) return -1;
-        return 0;
-      });
-  }, [identifiers, statusFilter, appFilter, searchQuery]);
 
   return (
-    <PageContainer
-      pageTitle='المعرفات والتطبيقات'
-      pageHeaderAction={
-        <div className='flex flex-wrap items-center gap-2'>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => loadData(true)}
-            disabled={refreshing}
-            className='gap-1.5'
-          >
-            <Icons.spinner className={cn('size-3.5', refreshing && 'animate-spin')} />
-            تحديث
-          </Button>
+    <PageContainer>
+      <div className='flex flex-col gap-4' dir={dir}>
+        {/* Header & Primary Action */}
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+          <div className='flex items-center gap-2.5'>
+            <h1 className='text-xl font-black tracking-tight text-foreground'>المعرّفات</h1>
+            <Badge variant='secondary' className='rounded-full font-mono text-xs font-bold'>
+              {statusFilter === 'BLOCKED'
+                ? `${filteredIdentifiers.length} محظور`
+                : `${filteredIdentifiers.length} / ${counts.active} نشط`}
+            </Badge>
+            {counts.blocked > 0 && statusFilter !== 'BLOCKED' && (
+              <button
+                type='button'
+                onClick={() => setStatusFilter('BLOCKED')}
+                className='cursor-pointer rounded-full border border-red-500/35 bg-red-500/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-red-700 transition-colors hover:bg-red-500/20 dark:text-red-300'
+              >
+                إجمالي المحظورين: {counts.blocked}
+              </button>
+            )}
+          </div>
 
-          <Button
-            variant='brand'
-            size='default'
-            onClick={handleOpenCreate}
-            className='gap-1.5 font-bold'
-          >
-            <Plus className='size-4' />
-            إضافة معرف
-          </Button>
+          <div className='flex items-center gap-2'>
+            <Button
+              type='button'
+              variant='outline'
+              size='icon'
+              onClick={() => void loadData(true)}
+              disabled={refreshing}
+              className='size-10 rounded-xl'
+              aria-label='تحديث'
+            >
+              <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} />
+            </Button>
+
+            <Button
+              type='button'
+              onClick={openCreateModal}
+              className='h-10 gap-1.5 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-4 font-extrabold text-white hover:opacity-95'
+            >
+              <Plus className='size-4' />
+              <span>إضافة معرّف</span>
+            </Button>
+          </div>
         </div>
-      }
-    >
-      <div className='space-y-4'>
-        {/* Compact Filter Bar (Search is in Header) */}
+
+        {/* Clean Single-Row App Filter Pills + Status Select */}
         <div className='flex flex-wrap items-center justify-between gap-2.5'>
-          <div className='grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center'>
-            <select
-              aria-label='التطبيق'
-              value={appFilter}
-              onChange={(e) => setAppFilter(e.target.value as 'ALL' | 'NINJA' | 'KEETA')}
-              className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
-            >
-              <option value='ALL'>كل التطبيقات ({totalCount})</option>
-              <option value='NINJA'>نينجا ({ninjaCount})</option>
-              <option value='KEETA'>كيتا ({keetaCount})</option>
-            </select>
-
-            <select
-              aria-label='الحالة'
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(
-                  e.target.value as 'ALL' | 'ACTIVE' | 'BLOCKED' | 'LINKED' | 'UNLINKED'
-                )
-              }
-              className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
-            >
-              <option value='ALL'>كل الحالات ({totalCount})</option>
-              <option value='ACTIVE'>النشطة ({activeCount})</option>
-              <option value='BLOCKED'>المحظورة ({blockedCount})</option>
-              <option value='LINKED'>مرتبط بمندوب ({linkedCount})</option>
-              <option value='UNLINKED'>غير مرتبط ({unlinkedCount})</option>
-            </select>
+          <div className='flex flex-wrap items-center gap-2'>
+            {(
+              [
+                { key: 'ALL', label: `الكل (${counts.total})`, logo: '' },
+                { key: 'KEETA', label: `كيتا (${counts.keeta})`, logo: '/keeta.png' },
+                { key: 'NINJA', label: `نينجا (${counts.ninja})`, logo: '/ninja.png' },
+                { key: 'HUNGER', label: `هنقرستيشن (${counts.hunger})`, logo: '/hungerstation.png' },
+                ...(counts.toyou > 0
+                  ? [{ key: 'TOYOU' as const, label: `تو يو (${counts.toyou})`, logo: '/toyou.png' }]
+                  : []),
+                ...(counts.other > 0
+                  ? [{ key: 'OTHER' as const, label: `أخرى (${counts.other})`, logo: '' }]
+                  : [])
+              ] as Array<{ key: AppCategory; label: string; logo: string }>
+            ).map((tab) => {
+              const active = appFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type='button'
+                  onClick={() => setAppFilter(tab.key)}
+                  className={cn(
+                    'flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all active:scale-[0.98]',
+                    active
+                      ? 'border-[#e15200] bg-[#e15200] text-white'
+                      : 'border-border bg-card text-foreground hover:bg-muted/60'
+                  )}
+                >
+                  {tab.logo && (
+                    <img
+                      src={tab.logo}
+                      alt=''
+                      className='size-4 rounded-sm bg-white object-contain p-0.5'
+                    />
+                  )}
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
-          <span className='text-xs font-bold text-muted-foreground'>
-            <span className='font-mono tabular-nums text-foreground'>{filteredIdentifiers.length}</span> معرّف
-          </span>
+
+          <select
+            aria-label='الحالة'
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+            className='h-10 rounded-xl border border-input bg-card px-3 text-base font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring md:text-xs'
+          >
+            <option value='ACTIVE'>النشطة ({counts.active})</option>
+            <option value='LINKED'>مرتبط بمندوب ({counts.linked})</option>
+            <option value='UNLINKED'>فاضي / غير مرتبط ({counts.unlinked})</option>
+            <option value='BLOCKED'>إجمالي المحظورين ({counts.blocked})</option>
+          </select>
         </div>
 
-        {/* Table of Identifiers */}
-        <Card className='shadow-xs overflow-hidden'>
-          <div className='overflow-x-auto w-full min-w-0'>
-            <Table>
-              <TableHeader>
-                <TableRow className='bg-muted/50'>
-                  <TableHead className='font-semibold w-[60px] text-center'>الصورة</TableHead>
-                  <TableHead className='font-semibold min-w-[200px]'>
-                    الاسم بالعربي (قابل للتعديل)
-                  </TableHead>
-                  <TableHead className='font-semibold min-w-[170px]'>الاسم بالإنجليزي</TableHead>
-                  <TableHead className='font-semibold'>معرّف التطبيق</TableHead>
-                  <TableHead className='font-semibold'>الهوية / الجوال / البريد</TableHead>
-                  <TableHead className='font-semibold min-w-[210px]'>المندوب المرتبط</TableHead>
-                  <TableHead className='font-semibold text-center'>حظر المعرف</TableHead>
-                  <TableHead className='font-semibold text-center'>إجراءات</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={8} className='text-center py-12'>
-                      <Icons.spinner className='size-6 animate-spin mx-auto text-primary' />
-                      <div className='text-xs text-muted-foreground mt-2'>
-                        جاري تحميل بيانات المعرفات والصور...
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : filteredIdentifiers.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={8}
-                      className='text-center py-12 text-muted-foreground text-xs'
-                    >
-                      لا توجد معرفات مطابقة لمعايير البحث
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredIdentifiers.map((item) => {
-                    const isBlocked = Boolean(item.is_blocked);
-                    const isEditingThisAr = editingArId === item.id;
-                    const isNinja = (item.app_name || '').toUpperCase().includes('NINJA');
-                    const isKeeta = (item.app_name || '').toUpperCase().includes('KEETA');
-
-                    return (
-                      <TableRow
-                        key={item.id}
-                        className={cn(
-                          'hover:bg-muted/30 transition-colors',
-                          isBlocked && 'bg-destructive/5 dark:bg-destructive/10'
-                        )}
-                      >
-                        {/* Captain Photo (Avatar) */}
-                        <TableCell className='text-center p-2'>
-                          <Avatar className='size-11 rounded-full border shadow-xs mx-auto'>
-                            {item.avatar ? (
-                              <AvatarImage
-                                src={item.avatar}
-                                alt={item.name_en || item.name || 'Captain'}
-                                className='object-cover'
-                              />
-                            ) : null}
-                            <AvatarFallback className='text-xs font-bold bg-muted text-muted-foreground'>
-                              {(item.name_ar || item.name_en || 'C').slice(0, 2).toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                        </TableCell>
-
-                        {/* Arabic Name with Inline Quick Edit */}
-                        <TableCell className='font-medium text-foreground'>
-                          {isEditingThisAr ? (
-                            <div className='flex items-center gap-1.5'>
-                              <Input
-                                value={editingArValue}
-                                onChange={(e) => setEditingArValue(e.target.value)}
-                                className='h-8 text-xs font-semibold'
-                                autoFocus
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') saveInlineEditAr(item);
-                                  if (e.key === 'Escape') cancelInlineEditAr();
-                                }}
-                              />
-                              <Button
-                                size='icon'
-                                variant='default'
-                                className='size-7 shrink-0'
-                                onClick={() => saveInlineEditAr(item)}
-                                disabled={savingAr}
-                              >
-                                <Check className='size-3.5' />
-                              </Button>
-                              <Button
-                                size='icon'
-                                variant='ghost'
-                                className='size-7 shrink-0'
-                                onClick={cancelInlineEditAr}
-                              >
-                                <X className='size-3.5' />
-                              </Button>
-                            </div>
-                          ) : (
-                            <div className='flex items-center justify-between group gap-2'>
-                              <div className='flex items-center gap-1.5'>
-                                {(item as any).account_status === 'PRIMARY' && !isBlocked && (
-                                  <Badge className='bg-emerald-600/15 text-emerald-600 border-emerald-600/30 text-[10px] px-1.5 py-0'>
-                                    رئيسية
-                                  </Badge>
-                                )}
-                                {isBlocked && (
-                                  <Badge variant='destructive' className='text-[10px] px-1 py-0'>
-                                    محظور
-                                  </Badge>
-                                )}
-                                <span
-                                  className={cn(
-                                    'text-sm font-semibold',
-                                    isBlocked && 'text-muted-foreground line-through'
-                                  )}
-                                >
-                                  {item.name_ar || item.name || '—'}
-                                </span>
-                              </div>
-                              <Button
-                                variant='ghost'
-                                size='icon'
-                                className='size-6 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-primary transition-opacity'
-                                onClick={() => startInlineEditAr(item)}
-                                title='تعديل الاسم بالعربي'
-                              >
-                                <Edit2 className='size-3' />
-                              </Button>
-                            </div>
-                          )}
-                        </TableCell>
-
-                        {/* English Name */}
-                        <TableCell>
-                          <span className='font-mono text-xs uppercase text-muted-foreground font-medium'>
-                            {item.name_en || '—'}
-                          </span>
-                        </TableCell>
-
-                        {/* Application Identifier & App Badge */}
-                        <TableCell>
-                          <div className='flex flex-col gap-1'>
-                            <div className='flex items-center gap-1.5'>
-                              <Badge
-                                variant='outline'
-                                className={cn(
-                                  'font-mono text-[10px] px-1.5 py-0 font-bold',
-                                  isNinja &&
-                                    'border-purple-500/30 text-purple-600 dark:text-purple-400 bg-purple-500/10',
-                                  isKeeta &&
-                                    'border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10'
-                                )}
-                              >
-                                {isNinja ? 'NINJA' : isKeeta ? 'KEETA' : item.app_name || 'تطبيق'}
-                              </Badge>
-                            </div>
-                            <span className='font-mono text-xs font-bold text-foreground'>
-                              {item.ninja_id || item.code || item.id}
-                            </span>
-                          </div>
-                        </TableCell>
-
-                        {/* National ID, Mobile & Email */}
-                        <TableCell>
-                          <div className='space-y-1 text-xs font-mono text-muted-foreground'>
-                            {item.national_id && (
-                              <div className='flex items-center gap-1'>
-                                <CreditCard className='size-3 text-muted-foreground shrink-0' />
-                                <span>{item.national_id}</span>
-                              </div>
-                            )}
-                            {item.mobile && (
-                              <div className='flex items-center gap-1 text-[11px]'>
-                                <Phone className='size-3 text-muted-foreground shrink-0' />
-                                <span dir='ltr'>+966 {item.mobile}</span>
-                              </div>
-                            )}
-                            {item.email && (
-                              <div className='flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 font-sans truncate max-w-[180px]'>
-                                <Mail className='size-3 shrink-0' />
-                                <span title={item.email} className='truncate'>
-                                  {item.email}
-                                </span>
-                              </div>
-                            )}
-                            {!item.national_id && !item.mobile && !item.email && (
-                              <span className='text-muted-foreground'>—</span>
-                            )}
-                          </div>
-                        </TableCell>
-
-                        {/* Employee Link Selector */}
-                        <TableCell>
-                          <div className='min-w-[200px]'>
-                            <EmployeeSearchSelect
-                              employees={employees}
-                              value={item.employee_id || ''}
-                              onChange={(val) => handleInlineLink(item.id, val || null)}
-                              placeholder='اختر المندوب للربط...'
-                              className='text-xs'
-                            />
-                          </div>
-                        </TableCell>
-
-                        {/* Block / Active Status Toggle */}
-                        <TableCell className='text-center'>
-                          <Button
-                            variant={isBlocked ? 'destructive' : 'outline'}
-                            size='sm'
-                            onClick={() => handleToggleBlock(item)}
-                            className={cn(
-                              'h-7 px-2.5 text-[11px] gap-1 font-medium transition-colors',
-                              !isBlocked && 'hover:border-destructive hover:text-destructive'
-                            )}
-                            title={
-                              isBlocked
-                                ? 'اضغط لفك الحظر عن المعرف'
-                                : 'اضغط لحظر هذا المعرف ومنعه بالدوام'
-                            }
-                          >
-                            {isBlocked ? (
-                              <>
-                                <Ban className='size-3.5' />
-                                <span>محظور (فك الحظر)</span>
-                              </>
-                            ) : (
-                              <>
-                                <ShieldCheck className='size-3.5 text-emerald-600' />
-                                <span>متاح (حظر)</span>
-                              </>
-                            )}
-                          </Button>
-                        </TableCell>
-
-                        {/* Actions */}
-                        <TableCell className='text-center'>
-                          <Button
-                            variant='ghost'
-                            size='sm'
-                            onClick={() => handleOpenEdit(item)}
-                            className='h-8 px-2.5 gap-1 text-xs'
-                          >
-                            <LinkIcon className='size-3.5 text-primary' />
-                            <span>تعديل</span>
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
+        {/* Modern Cards Grid */}
+        {loading ? (
+          <div className='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className='h-[146px] animate-pulse rounded-2xl border border-border/70 bg-muted/40'
+              />
+            ))}
           </div>
-        </Card>
+        ) : filteredIdentifiers.length === 0 ? (
+          <div className='flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-14 text-center'>
+            <p className='text-sm font-bold text-muted-foreground'>
+              لا توجد معرّفات مطابقة للفلتر أو البحث
+            </p>
+          </div>
+        ) : (
+          <div className='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
+            {filteredIdentifiers.map((item) => {
+              const appMeta = getAppMeta(item.app_name);
+              const isBlocked = Boolean(item.is_blocked);
+              const displayName = item.name_ar || item.name || item.code || 'معرّف';
+              const displayCode = item.code || item.ninja_id || item.mobile || '';
 
-        {/* Create / Edit Identifier Sheet (Side Drawer) */}
-        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-          <SheetContent className='sm:max-w-lg w-full p-0 flex flex-col'>
-            <SheetHeader className='p-6 border-b'>
-              <SheetTitle className='flex items-center gap-2'>
-                <Users className='size-5 text-primary' />
-                {editingIdentifier ? 'تعديل المعرف وبيانات الكابتن' : 'إضافة معرف جديد'}
-              </SheetTitle>
-              <SheetDescription>
-                تعديل الاسم بالعربي والإنجليزي، معرف التطبيق، الصورة، ربط المندوب، والتحكم في الحظر
-              </SheetDescription>
-            </SheetHeader>
+              return (
+                <div
+                  key={item.id}
+                  className={cn(
+                    'flex flex-col justify-between gap-3 rounded-2xl border p-4 transition-all',
+                    isBlocked
+                      ? 'border-red-500/35 bg-red-500/[0.03]'
+                      : 'border-border/80 bg-card hover:border-[#e15200]/35'
+                  )}
+                >
+                  {/* Top Row: Avatar + Name + App + Status Toggle */}
+                  <div className='flex items-start justify-between gap-3'>
+                    <div className='flex min-w-0 flex-1 items-center gap-3'>
+                      <div className='relative shrink-0'>
+                        <Avatar className='size-12 border border-border'>
+                          {item.avatar ? <AvatarImage src={item.avatar} alt={displayName} /> : null}
+                          <AvatarFallback className='bg-muted text-xs font-extrabold text-foreground'>
+                            {displayName.slice(0, 2)}
+                          </AvatarFallback>
+                        </Avatar>
+                        {appMeta.logo && (
+                          <img
+                            src={appMeta.logo}
+                            alt={appMeta.label}
+                            className='absolute -bottom-0.5 -end-0.5 size-5 rounded-md border border-background bg-white object-contain p-0.5 shadow-xs'
+                          />
+                        )}
+                      </div>
 
-            <form onSubmit={handleSubmit} className='flex-1 flex flex-col min-h-0'>
-              <div className='flex-1 overflow-y-auto px-6 py-5 space-y-4'>
-                {/* Arabic Name (Most Important) */}
-                <div className='space-y-1.5 bg-primary/5 p-3 rounded-lg border border-primary/20'>
-                  <Label className='text-xs font-bold text-primary flex items-center gap-1.5'>
-                    <span>الاسم بالعربي (الاسم المعروض) *</span>
-                  </Label>
-                  <Input
-                    placeholder='مثال: طارق جمعة'
-                    value={identNameAr}
-                    onChange={(e) => setIdentNameAr(e.target.value)}
-                    className='font-medium'
-                    required
-                  />
-                  <p className='text-[11px] text-muted-foreground'>
-                    يمكنك تعديل هذا الاسم بحرية ليطابق اسم المندوب في ملفاتك وسجلاتك.
-                  </p>
-                </div>
-
-                {/* English Name */}
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>
-                    الاسم بالإنجليزي (كما في التطبيق)
-                  </Label>
-                  <Input
-                    placeholder='مثال: TAREQ GOMAA'
-                    value={identNameEn}
-                    onChange={(e) => setIdentNameEn(e.target.value)}
-                    className='font-mono uppercase'
-                  />
-                </div>
-
-                {/* Application ID & App */}
-                <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-medium text-muted-foreground'>
-                      معرّف التطبيق (الكود) *
-                    </Label>
-                    <Input
-                      placeholder='مثال: 302707'
-                      value={identNinjaId}
-                      onChange={(e) => setIdentNinjaId(e.target.value)}
-                      className='font-mono font-bold'
-                      required
-                    />
-                  </div>
-
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-medium text-muted-foreground'>التطبيق</Label>
-                    <Select
-                      value={identAppName}
-                      onValueChange={(val) => setIdentAppName(val || 'NINJA')}
-                    >
-                      <SelectTrigger className='w-full'>
-                        <SelectValue placeholder='اختر التطبيق' />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value='NINJA'>نينجا (Ninja)</SelectItem>
-                        <SelectItem value='KEETA'>كيتا (Keeta)</SelectItem>
-                        <SelectItem value='TOYO'>تويو (Toyo)</SelectItem>
-                        <SelectItem value='HUNGER'>هنقرستيشن</SelectItem>
-                        <SelectItem value='JAHEZ'>جاهز</SelectItem>
-                        <SelectItem value='OTHER'>أخرى</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                {/* Captain Avatar URL */}
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>
-                    رابط صورة المندوب / الكابتن (URL)
-                  </Label>
-                  <div className='flex items-center gap-2'>
-                    <Avatar className='size-10 rounded-full border shrink-0'>
-                      {identAvatar ? <AvatarImage src={identAvatar} /> : null}
-                      <AvatarFallback>صورة</AvatarFallback>
-                    </Avatar>
-                    <Input
-                      placeholder='https://...'
-                      value={identAvatar}
-                      onChange={(e) => setIdentAvatar(e.target.value)}
-                      className='text-xs font-mono flex-1'
-                      dir='ltr'
-                    />
-                  </div>
-                </div>
-
-                {/* National ID & Mobile */}
-                <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-medium text-muted-foreground'>
-                      رقم الهوية الوطنية / الإقامة
-                    </Label>
-                    <Input
-                      placeholder='مثال: 2641911119'
-                      value={identNationalId}
-                      onChange={(e) => setIdentNationalId(e.target.value)}
-                      className='font-mono'
-                    />
-                  </div>
-
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-medium text-muted-foreground'>رقم الجوال</Label>
-                    <Input
-                      placeholder='مثال: 530913962'
-                      value={identMobile}
-                      onChange={(e) => setIdentMobile(e.target.value)}
-                      className='font-mono'
-                      dir='ltr'
-                    />
-                  </div>
-                </div>
-
-                {/* Email Address */}
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground flex items-center gap-1.5'>
-                    <Mail className='size-3 text-muted-foreground' />
-                    البريد الإلكتروني
-                  </Label>
-                  <Input
-                    type='email'
-                    placeholder='مثال: captain@aams-logistic.com'
-                    value={identEmail}
-                    onChange={(e) => setIdentEmail(e.target.value)}
-                    className='font-sans'
-                    dir='ltr'
-                  />
-                </div>
-
-                {/* Block Status Toggle */}
-                <div className='border rounded-lg p-3 bg-muted/30 space-y-2'>
-                  <div className='flex items-center justify-between'>
-                    <div className='space-y-0.5'>
-                      <Label className='text-xs font-bold flex items-center gap-1.5 text-foreground'>
-                        <Ban className='size-3.5 text-destructive' />
-                        حظر هذا المعرف
-                      </Label>
-                      <p className='text-[11px] text-muted-foreground'>
-                        عند تفعيل الحظر، يتم حجب المعرف من منسدلة بدء الدوام ولن يمكن ربطه بالشفتات.
-                      </p>
+                      <div className='min-w-0 flex-1'>
+                        <p className='truncate text-sm font-extrabold text-foreground'>
+                          {displayName}
+                        </p>
+                        <div className='mt-0.5 flex flex-wrap items-center gap-1.5 text-xs'>
+                          <span className='font-bold' style={{ color: appMeta.color }}>
+                            {appMeta.label}
+                          </span>
+                          {displayCode && (
+                            <>
+                              <span className='text-muted-foreground'>·</span>
+                              <span className='inline-flex items-center gap-1 font-mono text-muted-foreground'>
+                                <Phone className='size-3' />
+                                {displayCode}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <Button
+
+                    {/* Quick Edit + Active/Blocked Toggle */}
+                    <div className='flex shrink-0 items-center gap-1'>
+                      <button
+                        type='button'
+                        onClick={() => void handleToggleBlock(item)}
+                        className={cn(
+                          'inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-colors',
+                          isBlocked
+                            ? 'border-red-500/40 bg-red-500/15 text-red-700 hover:bg-red-500/25 dark:text-red-300'
+                            : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
+                        )}
+                        title={isBlocked ? 'اضغط لفك الحظر' : 'اضغط لحظر المعرّف'}
+                      >
+                        {isBlocked ? (
+                          <>
+                            <Ban className='size-3' />
+                            <span>محظور</span>
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 className='size-3' />
+                            <span>متاح</span>
+                          </>
+                        )}
+                      </button>
+
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon'
+                        onClick={() => openEditModal(item)}
+                        className='size-8 rounded-lg text-muted-foreground hover:text-foreground'
+                        aria-label='تعديل'
+                      >
+                        <Edit2 className='size-3.5' />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Bottom Row: Clean Linked Delegate Control */}
+                  {item.employee ? (
+                    <div className='flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/40 px-3 py-2'>
+                      <div className='flex min-w-0 items-center gap-2'>
+                        <Link2 className='size-3.5 shrink-0 text-[#e15200]' />
+                        <span className='truncate text-xs font-bold text-foreground'>
+                          {item.employee.name}
+                        </span>
+                        {item.employee.key_number && (
+                          <span className='shrink-0 rounded-md bg-background px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground'>
+                            #{item.employee.key_number}
+                          </span>
+                        )}
+                      </div>
+                      <div className='flex shrink-0 items-center gap-1'>
+                        <button
+                          type='button'
+                          onClick={() => {
+                            setDelegateSearch('');
+                            setLinkTarget(item);
+                          }}
+                          className='cursor-pointer rounded-lg px-2 py-1 text-[11px] font-bold text-[#e15200] hover:bg-[#e15200]/10 dark:text-[#ff8d4c]'
+                        >
+                          تغيير
+                        </button>
+                        <button
+                          type='button'
+                          disabled={linkingId === item.id}
+                          onClick={() => void handleLinkDelegate(item, null)}
+                          className='cursor-pointer rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
+                          title='فك الربط'
+                        >
+                          <Link2Off className='size-3.5' />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
                       type='button'
-                      variant={identIsBlocked ? 'destructive' : 'outline'}
-                      size='sm'
-                      onClick={() => setIdentIsBlocked(!identIsBlocked)}
-                      className='h-8 text-xs font-medium'
+                      onClick={() => {
+                        setDelegateSearch('');
+                        setLinkTarget(item);
+                      }}
+                      className='flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/90 bg-muted/20 text-xs font-bold text-muted-foreground transition-colors hover:border-[#e15200]/50 hover:bg-[#e15200]/5 hover:text-[#e15200]'
                     >
-                      {identIsBlocked ? 'محظور حالياً' : 'متاح (غير محظور)'}
-                    </Button>
-                  </div>
-
-                  {identIsBlocked && (
-                    <div className='pt-2'>
-                      <Input
-                        placeholder='سبب الحظر (مثال: انتهاء الإقامة / موقوف مؤقتاً)...'
-                        value={identBlockedReason}
-                        onChange={(e) => setIdentBlockedReason(e.target.value)}
-                        className='text-xs h-8'
-                      />
-                    </div>
+                      <UserPlus className='size-3.5' />
+                      <span>ربط بمندوب</span>
+                    </button>
                   )}
                 </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
-                {/* Linked Employee */}
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>
-                    المندوب المرتبط بهذا المعرف
-                  </Label>
-                  <EmployeeSearchSelect
-                    employees={employees}
-                    value={selectedEmployeeId === 'NONE' ? '' : selectedEmployeeId}
-                    onChange={(val) => setSelectedEmployeeId(val || 'NONE')}
-                    placeholder='اختر المندوب لربطه بالمعرف (اكتب أول حرفين)...'
-                  />
-                </div>
+      {/* Add / Edit Identifier Side Sheet (Slides from Left) */}
+      <Sheet open={editorOpen} onOpenChange={setEditorOpen}>
+        <SheetContent
+          side='left'
+          showCloseButton={false}
+          className='flex h-full flex-col gap-4 overflow-y-auto p-5 sm:max-w-md'
+        >
+          <SheetHeader className='p-0'>
+            <SheetTitle className='text-base font-extrabold'>
+              {editingItem ? 'تعديل بيانات المعرّف' : 'إضافة معرّف جديد'}
+            </SheetTitle>
+          </SheetHeader>
+
+          <form onSubmit={handleSaveIdentifier} className='flex flex-col gap-4'>
+            {/* App Platform Selector */}
+            <div className='flex flex-col gap-2'>
+              <label className='text-xs font-bold text-foreground'>التطبيق</label>
+              <div className='grid grid-cols-2 gap-2 sm:grid-cols-3'>
+                {PRESET_APPS.map((app) => {
+                  const active = formAppPreset === app.key;
+                  return (
+                    <button
+                      key={app.key}
+                      type='button'
+                      onClick={() => setFormAppPreset(app.key)}
+                      className={cn(
+                        'flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-extrabold transition-all',
+                        active
+                          ? 'border-[#e15200] bg-[#e15200]/10 text-[#e15200] dark:text-[#ff8d4c]'
+                          : 'border-border bg-muted/30 text-foreground hover:bg-muted/60'
+                      )}
+                    >
+                      <img
+                        src={app.logo}
+                        alt={app.label}
+                        className='size-5 rounded-sm bg-white object-contain p-0.5'
+                      />
+                      <span>{app.label}</span>
+                    </button>
+                  );
+                })}
+                <button
+                  type='button'
+                  onClick={() => setFormAppPreset('OTHER')}
+                  className={cn(
+                    'flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-extrabold transition-all',
+                    formAppPreset === 'OTHER'
+                      ? 'border-[#e15200] bg-[#e15200]/10 text-[#e15200] dark:text-[#ff8d4c]'
+                      : 'border-border bg-muted/30 text-foreground hover:bg-muted/60'
+                  )}
+                >
+                  <span>تطبيق آخر</span>
+                </button>
               </div>
 
-              <SheetFooter className='p-4 border-t bg-muted/20 flex items-center justify-end gap-2'>
-                <Button type='button' variant='outline' onClick={() => setSheetOpen(false)}>
-                  إلغاء
-                </Button>
-                <Button type='submit' disabled={submitting} className='font-medium'>
-                  {submitting
-                    ? 'جارٍ الحفظ...'
-                    : editingIdentifier
-                      ? 'حفظ التعديلات'
-                      : 'إضافة المعرف'}
-                </Button>
-              </SheetFooter>
-            </form>
-          </SheetContent>
-        </Sheet>
-      </div>
+              {formAppPreset === 'OTHER' && (
+                <Input
+                  type='text'
+                  value={formCustomApp}
+                  onChange={(e) => setFormCustomApp(e.target.value)}
+                  placeholder='اكتب اسم التطبيق (مثال: JAHEZ / MRSOOL)...'
+                  className='h-11 rounded-xl text-base md:text-sm'
+                  required
+                />
+              )}
+            </div>
+
+            <div className='flex flex-col gap-1.5'>
+              <label className='text-xs font-bold text-foreground'>
+                اسم الحساب <span className='text-destructive'>*</span>
+              </label>
+              <Input
+                type='text'
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                placeholder='مثال: أحمد محمد'
+                required
+                className='h-11 rounded-xl text-base md:text-sm'
+              />
+            </div>
+
+            <div className='flex flex-col gap-1.5'>
+              <label className='text-xs font-bold text-foreground'>
+                كود المعرّف / رقم الجوال
+              </label>
+              <Input
+                type='text'
+                value={formCode}
+                onChange={(e) => setFormCode(toEnglishDigits(e.target.value))}
+                placeholder='مثال: 05xxxxxxxx أو 123456'
+                className='h-11 rounded-xl font-mono text-base md:text-sm'
+              />
+            </div>
+
+            {/* Clean Centered Identifier Photo Picker + URL Field */}
+            <div className='flex flex-col items-center gap-3 rounded-2xl border border-border/80 bg-muted/25 p-4'>
+              <label className='group relative cursor-pointer'>
+                <Avatar className='size-20 border-2 border-background shadow-sm ring-2 ring-border transition-all group-hover:ring-[#e15200]'>
+                  {formImageUrl ? (
+                    <AvatarImage src={formImageUrl} alt={formName || 'صورة'} className='object-cover' />
+                  ) : null}
+                  <AvatarFallback className='bg-muted text-muted-foreground'>
+                    <ImagePlus className='size-7' />
+                  </AvatarFallback>
+                </Avatar>
+                <span className='absolute -bottom-1 -end-1 flex size-8 items-center justify-center rounded-full border-2 border-background bg-[#e15200] text-white shadow-sm transition-transform group-hover:scale-105'>
+                  <Upload className='size-3.5' />
+                </span>
+                <input
+                  type='file'
+                  accept='image/*'
+                  onChange={(e) => void handleUploadPhoto(e)}
+                  disabled={uploadingImage}
+                  className='hidden'
+                />
+              </label>
+
+              <div className='flex items-center gap-2 text-xs'>
+                <span className='font-bold text-foreground'>
+                  {uploadingImage ? 'جاري رفع الصورة...' : 'اضغط على الصورة لرفع ملف أو الصق الرابط'}
+                </span>
+                {formImageUrl && (
+                  <button
+                    type='button'
+                    onClick={() => setFormImageUrl('')}
+                    className='cursor-pointer font-bold text-destructive hover:underline'
+                  >
+                    إزالة
+                  </button>
+                )}
+              </div>
+
+              <Input
+                type='text'
+                dir='ltr'
+                value={formImageUrl}
+                onChange={(e) => setFormImageUrl(e.target.value)}
+                placeholder='/uploads/identifiers/... أو https://...'
+                className='h-10 w-full rounded-xl bg-background px-3 font-mono text-base md:text-xs'
+              />
+            </div>
+
+            {/* Status Toggle */}
+            <div className='flex items-center justify-between rounded-xl border border-border bg-muted/35 px-3.5 py-2.5'>
+              <span className='text-xs font-bold text-foreground'>حالة الحساب</span>
+              <div className='flex items-center gap-1.5'>
+                <button
+                  type='button'
+                  onClick={() => setFormBlocked(false)}
+                  className={cn(
+                    'h-8 cursor-pointer rounded-lg px-3 text-xs font-bold',
+                    !formBlocked
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-background text-muted-foreground'
+                  )}
+                >
+                  متاح
+                </button>
+                <button
+                  type='button'
+                  onClick={() => setFormBlocked(true)}
+                  className={cn(
+                    'h-8 cursor-pointer rounded-lg px-3 text-xs font-bold',
+                    formBlocked ? 'bg-red-600 text-white' : 'bg-background text-muted-foreground'
+                  )}
+                >
+                  محظور
+                </button>
+              </div>
+            </div>
+
+            <div className='flex items-center justify-end gap-2 pt-1'>
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => setEditorOpen(false)}
+                className='h-11 rounded-xl px-4 font-bold'
+              >
+                إلغاء
+              </Button>
+              <LoadingButton
+                type='submit'
+                loading={saving}
+                loadingLabel='جاري الحفظ...'
+                className='h-11 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-5 font-extrabold text-white'
+              >
+                {editingItem ? 'حفظ التعديلات' : 'إضافة المعرّف'}
+              </LoadingButton>
+            </div>
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      {/* Clean Searchable Link Delegate Side Sheet (Slides from Left) */}
+      <Sheet
+        open={Boolean(linkTarget)}
+        onOpenChange={(open) => {
+          if (!open) setLinkTarget(null);
+        }}
+      >
+        <SheetContent
+          side='left'
+          showCloseButton={false}
+          className='flex h-full flex-col gap-3 p-5 sm:max-w-md'
+        >
+          <SheetHeader className='p-0'>
+            <SheetTitle className='text-base font-extrabold'>
+              ربط المعرّف «{linkTarget?.name_ar || linkTarget?.name}» بمندوب
+            </SheetTitle>
+          </SheetHeader>
+
+          <div className='relative'>
+            <Search className='pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted-foreground start-3' />
+            <Input
+              type='text'
+              value={delegateSearch}
+              onChange={(e) => setDelegateSearch(e.target.value)}
+              placeholder='ابحث باسم المندوب أو رقم المفتاح...'
+              className='h-11 rounded-xl ps-9 text-base md:text-sm'
+              autoFocus
+            />
+          </div>
+
+          <div className='flex flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain'>
+            {driversList.slice(0, 60).map((emp) => {
+              const isCurrent = linkTarget?.employee_id === emp.id;
+              return (
+                <button
+                  key={emp.id}
+                  type='button'
+                  disabled={Boolean(linkingId)}
+                  onClick={() => linkTarget && void handleLinkDelegate(linkTarget, emp)}
+                  className={cn(
+                    'flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2 text-start transition-colors',
+                    isCurrent
+                      ? 'border-[#e15200] bg-[#e15200]/10'
+                      : 'border-border/70 bg-card hover:bg-muted/50'
+                  )}
+                >
+                  <div className='flex min-w-0 items-center gap-2.5'>
+                    <Avatar className='size-9 shrink-0'>
+                      {emp.personal_image ? (
+                        <AvatarImage src={emp.personal_image} alt={emp.name} />
+                      ) : null}
+                      <AvatarFallback className='text-xs font-bold'>
+                        {emp.name.slice(0, 2)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className='min-w-0'>
+                      <p className='truncate text-sm font-bold text-foreground'>{emp.name}</p>
+                      {emp.key_number && (
+                        <p className='inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground'>
+                          <KeyRound className='size-3' />#{emp.key_number}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  {isCurrent && <Check className='size-4 shrink-0 text-[#e15200]' />}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className='flex justify-end'>
+            <Button
+              type='button'
+              variant='outline'
+              onClick={() => setLinkTarget(null)}
+              className='h-10 rounded-xl px-4 font-bold'
+            >
+              إلغاء
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
     </PageContainer>
   );
 }

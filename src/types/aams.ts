@@ -180,15 +180,20 @@ export interface AuditLog {
 export interface AttendanceInfo {
   employee_id: string;
   employee_name: string;
+  key_number?: string;
   national_id: string;
   branch_name: string;
   vehicle_type: string;
   status: string;
   note: string;
   has_work_session: boolean;
-  session_id: string | null;
-  start_time: string | null;
-  end_time: string | null;
+  is_manual_entry?: boolean;
+  is_manual_status?: boolean;
+  orders_count?: number;
+  session_id?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  session_status?: string;
 }
 
 export interface AttendanceResponse {

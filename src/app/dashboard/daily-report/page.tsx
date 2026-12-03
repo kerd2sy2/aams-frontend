@@ -1,11 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import PageContainer from '@/components/layout/page-container';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { useLocale } from '@/components/layout/locale-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   Table,
   TableHeader,
@@ -18,13 +20,23 @@ import {
 import { TableSkeleton } from '@/components/aams/skeletons';
 import { Icons } from '@/components/icons';
 import { reportApi, settingsApi } from '@/lib/aams/services';
+import { smartMatch } from '@/lib/aams/smart-search';
+import { cn } from '@/lib/utils';
 import type { DailyReportResponse, DailyEmployeeRow } from '@/types/aams';
 import { QRCodeImage } from '@/components/aams/employee-codes';
-import { Printer, Calendar, TrendingUp, Route, Fuel, Users, Building2, Layers } from 'lucide-react';
+import {
+  Building2,
+  Calendar,
+  Fuel,
+  Package,
+  Printer,
+  Route,
+  Users
+} from 'lucide-react';
 
 function formatArabicDate(dateStr: string): string {
   const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('ar-EG', {
+  return d.toLocaleDateString('ar-SA', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -40,8 +52,33 @@ function formatDateInput(date: Date): string {
 }
 
 function isToday(dateStr: string): boolean {
-  const today = formatDateInput(new Date());
-  return dateStr === today;
+  return dateStr === formatDateInput(new Date());
+}
+
+function getInitialReportDate(): string {
+  const now = new Date();
+  if (now.getHours() < 10) {
+    const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    return formatDateInput(y);
+  }
+  return formatDateInput(now);
+}
+
+function getAppVisual(rawApp?: string) {
+  const up = String(rawApp || '').trim().toUpperCase();
+  if (up.includes('KEETA') || up.includes('كيتا')) {
+    return { key: 'KEETA', label: 'كيتا', logo: '/keeta.png', color: '#ea580c' };
+  }
+  if (up.includes('NINJA') || up.includes('نينجا')) {
+    return { key: 'NINJA', label: 'نينجا', logo: '/ninja.png', color: '#10b981' };
+  }
+  if (up.includes('HUNGER') || up.includes('هنجر') || up.includes('هنقر')) {
+    return { key: 'HUNGER', label: 'هنقرستيشن', logo: '/hungerstation.png', color: '#f59e0b' };
+  }
+  if (up.includes('TOYOU') || up.includes('TOYO') || up.includes('تو يو')) {
+    return { key: 'TOYOU', label: 'تو يو', logo: '/toyou.png', color: '#ef4444' };
+  }
+  return { key: up || 'OTHER', label: rawApp?.trim() || 'عام', logo: '', color: '#64748b' };
 }
 
 async function downloadExcelFile(url: string, filename: string): Promise<void> {
@@ -59,17 +96,11 @@ async function downloadExcelFile(url: string, filename: string): Promise<void> {
   URL.revokeObjectURL(objectUrl);
 }
 
-function getInitialReportDate(): string {
-  const now = new Date();
-  if (now.getHours() < 10) {
-    const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    return formatDateInput(y);
-  }
-  return formatDateInput(now);
-}
-
 export default function DailyReportPage() {
+  const { dir } = useLocale();
+  const [searchQuery] = usePageSearch('ابحث باسم المندوب، الفرع، أو التطبيق...');
   const [selectedDate, setSelectedDate] = useState<string>(() => getInitialReportDate());
+  const [appFilter, setAppFilter] = useState<string>('ALL');
   const [isDownloading, setIsDownloading] = useState(false);
 
   const { data, isLoading, isFetching } = useQuery<DailyReportResponse>({
@@ -116,108 +147,69 @@ export default function DailyReportPage() {
   };
 
   const handlePrint = () => {
-    setTimeout(() => {
-      window.print();
-    }, 10);
+    setTimeout(() => window.print(), 10);
   };
 
-  // Direct scannable URL to immediately open this supervisor daily report
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const directReportUrl = `${origin}/dashboard/daily-report?date=${selectedDate}`;
 
-  // Safe data normalization: supports both rows & employees from backend
-  const rows: DailyEmployeeRow[] = (
-    data?.rows ||
-    (data as unknown as { employees?: DailyEmployeeRow[] })?.employees ||
-    []
-  ).map((r: any) => ({
-    employee_id: r.employee_id || '',
-    employee_name: r.employee_name || '',
-    branch_name: r.branch_name || '',
-    app_type: r.app_type || '',
-    app_name: r.app_name || '',
-    sessions_count: r.sessions_count ?? 1,
-    total_km: Number(r.total_km ?? r.distance ?? 0),
-    total_orders: Number(r.total_orders ?? r.orders_count ?? 0),
-    total_fuel: Number(r.total_fuel ?? r.fuel_cost ?? 0)
-  }));
+  const allRows: DailyEmployeeRow[] = useMemo(() => {
+    const raw =
+      data?.rows ||
+      (data as unknown as { employees?: DailyEmployeeRow[] })?.employees ||
+      [];
+    return raw
+      .map((r: any) => ({
+        employee_id: r.employee_id || '',
+        employee_name: r.employee_name || '',
+        branch_name: r.branch_name || '',
+        app_type: r.app_type || '',
+        app_name: r.app_name || '',
+        sessions_count: Number(r.sessions_count ?? 1),
+        total_km: Number(r.total_km ?? r.distance ?? 0),
+        total_orders: Number(r.total_orders ?? r.orders_count ?? 0),
+        total_fuel: Number(r.total_fuel ?? r.fuel_cost ?? 0)
+      }))
+      .sort((a, b) => b.total_orders - a.total_orders);
+  }, [data]);
 
-  const appSummaries = data?.app_summaries || [];
-  const totalOrders = data?.total_orders ?? rows.reduce((acc, r) => acc + r.total_orders, 0);
-  const totalKM = data?.total_km ?? rows.reduce((acc, r) => acc + r.total_km, 0);
-  const totalFuel = data?.total_fuel ?? rows.reduce((acc, r) => acc + r.total_fuel, 0);
+  // Dynamic per-app breakdown computed from rows so it always matches the table 100%
+  const appBreakdown = useMemo(() => {
+    const map = new Map<
+      string,
+      { key: string; label: string; logo: string; color: string; orders: number; km: number; fuel: number; count: number }
+    >();
+    allRows.forEach((r) => {
+      const vis = getAppVisual(r.app_name || r.app_type);
+      const cur = map.get(vis.key) || { ...vis, orders: 0, km: 0, fuel: 0, count: 0 };
+      cur.orders += r.total_orders;
+      cur.km += r.total_km;
+      cur.fuel += r.total_fuel;
+      cur.count += 1;
+      map.set(vis.key, cur);
+    });
+    return Array.from(map.values()).sort((a, b) => b.orders - a.orders);
+  }, [allRows]);
+
+  const rows = useMemo(() => {
+    const q = searchQuery.trim();
+    return allRows.filter((r) => {
+      const vis = getAppVisual(r.app_name || r.app_type);
+      if (appFilter !== 'ALL' && vis.key !== appFilter) return false;
+      if (q) {
+        return smartMatch(q, [r.employee_name, r.branch_name, r.app_name, r.app_type, vis.label]);
+      }
+      return true;
+    });
+  }, [allRows, appFilter, searchQuery]);
+
+  const totalOrders = rows.reduce((acc, r) => acc + r.total_orders, 0);
+  const totalKM = rows.reduce((acc, r) => acc + r.total_km, 0);
+  const totalFuel = rows.reduce((acc, r) => acc + r.total_fuel, 0);
   const totalSessions = rows.reduce((acc, r) => acc + (r.sessions_count || 1), 0);
 
   return (
-    <PageContainer
-      pageTitle='التقرير اليومي'
-      pageHeaderAction={
-        <div className='no-print flex flex-wrap items-center gap-2'>
-          <div className='bg-card border-border flex items-center gap-1 rounded-xl border p-1'>
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              onClick={goToPrevDay}
-              aria-label='اليوم السابق'
-              title='اليوم السابق'
-            >
-              <Icons.chevronRight className='size-4' />
-            </Button>
-
-            <input
-              type='date'
-              value={selectedDate}
-              max={formatDateInput(new Date())}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className='min-w-[130px] rounded-lg bg-transparent px-2 py-1 text-center text-sm font-bold focus:outline-none'
-            />
-
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              onClick={goToNextDay}
-              disabled={isToday(selectedDate)}
-              aria-label='اليوم التالي'
-              title='اليوم التالي'
-            >
-              <Icons.chevronLeft className='size-4' />
-            </Button>
-          </div>
-
-          {!isToday(selectedDate) && (
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={goToToday}
-              className='text-xs font-bold whitespace-nowrap'
-            >
-              اليوم
-            </Button>
-          )}
-
-          <Button onClick={handlePrint} variant='outline' className='gap-1.5 text-xs font-bold'>
-            <Printer className='size-4' />
-            طباعة
-          </Button>
-
-          {rows.length > 0 && (
-            <Button
-              onClick={downloadExcel}
-              disabled={isDownloading}
-              variant='brand'
-              className='gap-1.5 text-xs font-bold'
-            >
-              {isDownloading ? (
-                <Icons.spinner className='size-4 animate-spin' />
-              ) : (
-                <Icons.download className='size-4' />
-              )}
-              Excel
-            </Button>
-          )}
-        </div>
-      }
-    >
+    <PageContainer>
       <style jsx global>{`
         @media print {
           .no-print {
@@ -233,272 +225,403 @@ export default function DailyReportPage() {
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
-          .daily-report-wrapper {
-            box-shadow: none !important;
-            border: none !important;
-            padding: 0 !important;
-          }
-          .print-border {
-            border: 1px solid #cbd5e1 !important;
-          }
         }
       `}</style>
 
-      {/* Clean Screen Container (Official Print Header appears on Print only) */}
-      <div className='daily-report-wrapper relative space-y-4' dir='rtl'>
-        {/* Print-only Subtle Watermark */}
-        {brandLogo && (
-          <div className='pointer-events-none absolute inset-0 z-0 hidden items-center justify-center overflow-hidden print:flex'>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={brandLogo}
-              alt='Watermark'
-              className='h-80 w-80 select-none object-contain opacity-[0.04] grayscale contrast-125'
-            />
-          </div>
-        )}
-
-        <div className='relative z-10 space-y-4'>
-          {/* Official Executive Header Banner — Print Only (zero clutter on screen) */}
-          <div className='hidden rounded-xl border border-border bg-[#212121] p-4 text-white print:block'>
-            <div className='flex items-center justify-between gap-4'>
-              <div className='flex items-center gap-3.5 text-start'>
-                {brandLogo && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={brandLogo}
-                    alt={brandName}
-                    className='h-12 w-auto max-w-[50px] shrink-0 rounded-xl bg-white/10 p-1 object-contain'
-                  />
-                )}
-                <div>
-                  <h1 className='text-lg font-black tracking-wide text-white'>{brandName}</h1>
-                  <div className='mt-1 flex items-center gap-2'>
-                    <span className='rounded-full border border-[#ff8d4c]/40 bg-[#ff8d4c]/15 px-2.5 py-0.5 text-xs font-bold text-[#ff8d4c]'>
-                      تقرير المشرف اليومي
-                    </span>
-                    <span className='flex items-center gap-1 text-xs font-medium text-white/75'>
-                      <Calendar className='size-3.5 text-[#ff8d4c]' />
-                      {formatArabicDate(selectedDate)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className='flex shrink-0 items-center gap-2.5 rounded-xl border border-white/15 bg-white/10 p-2'>
-                <div className='rounded-lg bg-white p-1'>
-                  <QRCodeImage value={directReportUrl} size={52} />
-                </div>
-                <div className='pe-1 text-start leading-tight'>
-                  <span className='block font-mono text-[10px] text-white/75'>
-                    DATE: {selectedDate}
+      <div className='relative flex flex-col gap-4' dir={dir}>
+        {/* Print-only Executive Header Banner */}
+        <div className='hidden rounded-xl border border-border bg-[#212121] p-4 text-white print:block'>
+          <div className='flex items-center justify-between gap-4'>
+            <div className='flex items-center gap-3.5 text-start'>
+              {brandLogo && (
+                <img
+                  src={brandLogo}
+                  alt={brandName}
+                  className='h-12 w-auto max-w-[50px] shrink-0 rounded-xl bg-white/10 p-1 object-contain'
+                />
+              )}
+              <div>
+                <h1 className='text-lg font-black tracking-wide text-white'>{brandName}</h1>
+                <div className='mt-1 flex items-center gap-2'>
+                  <span className='rounded-full border border-[#ff8d4c]/40 bg-[#ff8d4c]/15 px-2.5 py-0.5 text-xs font-bold text-[#ff8d4c]'>
+                    تقرير المشرف اليومي
                   </span>
-                  <span className='block font-mono text-[9px] font-bold text-[#ff8d4c]'>
-                    DAILY SHIFT REPORT
+                  <span className='flex items-center gap-1 text-xs font-medium text-white/75'>
+                    <Calendar className='size-3.5 text-[#ff8d4c]' />
+                    {formatArabicDate(selectedDate)}
                   </span>
                 </div>
               </div>
             </div>
+
+            <div className='flex shrink-0 items-center gap-2.5 rounded-xl border border-white/15 bg-white/10 p-2'>
+              <div className='rounded-lg bg-white p-1'>
+                <QRCodeImage value={directReportUrl} size={52} />
+              </div>
+              <div className='pe-1 text-start leading-tight'>
+                <span className='block font-mono text-[10px] text-white/75'>
+                  DATE: {selectedDate}
+                </span>
+                <span className='block font-mono text-[9px] font-bold text-[#ff8d4c]'>
+                  DAILY SHIFT REPORT
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Single-Row Clean Screen Header & Date Controls */}
+        <div className='no-print flex flex-wrap items-center justify-between gap-3'>
+          <div className='flex flex-wrap items-center gap-2.5'>
+            <h1 className='text-xl font-black tracking-tight text-foreground'>التقرير اليومي</h1>
+            <span className='rounded-full bg-muted px-3 py-1 text-xs font-bold text-muted-foreground'>
+              {formatArabicDate(selectedDate)}
+            </span>
           </div>
 
-          {isLoading || isFetching ? (
-            <TableSkeleton rows={6} />
-          ) : !data || rows.length === 0 ? (
-            <Card className='border-dashed p-10 text-center'>
-              <CardContent className='space-y-1.5 p-0 text-muted-foreground'>
-                <Calendar className='mx-auto size-8 text-muted-foreground/40' />
-                <p className='text-sm font-bold text-foreground'>
-                  لا توجد بيانات دوام مسجلة لهذا اليوم
-                </p>
-                <p className='font-mono text-xs text-muted-foreground'>{selectedDate}</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <>
-              {/* Compact Inline Summary Strip — zero bulky cards */}
-              <div className='flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm'>
-                <div className='flex flex-wrap items-center gap-x-6 gap-y-2'>
-                  <div className='flex items-center gap-2'>
-                    <TrendingUp className='size-4 text-emerald-600 dark:text-emerald-400' />
-                    <span className='text-xs font-semibold text-muted-foreground'>الطلبات</span>
-                    <span className='font-mono text-sm font-black tabular-nums text-foreground'>
-                      {totalOrders.toLocaleString('en-US')}
-                    </span>
-                  </div>
-                  <div className='flex items-center gap-2'>
-                    <Route className='size-4 text-purple-600 dark:text-purple-400' />
-                    <span className='text-xs font-semibold text-muted-foreground'>المسافة</span>
-                    <span className='font-mono text-sm font-black tabular-nums text-foreground'>
-                      {totalKM.toFixed(1)} <span className='text-xs font-medium text-muted-foreground'>كم</span>
-                    </span>
-                  </div>
-                  <div className='flex items-center gap-2'>
-                    <Fuel className='size-4 text-[#e15200]' />
-                    <span className='text-xs font-semibold text-muted-foreground'>الوقود</span>
-                    <span className='font-mono text-sm font-black tabular-nums text-foreground'>
-                      {totalFuel.toFixed(2)} <span className='text-xs font-medium text-muted-foreground'>ر.س</span>
-                    </span>
-                  </div>
-                  <div className='flex items-center gap-2'>
-                    <Users className='size-4 text-foreground' />
-                    <span className='text-xs font-semibold text-muted-foreground'>المناديب</span>
-                    <span className='font-mono text-sm font-black tabular-nums text-foreground'>
-                      {rows.length}
-                    </span>
-                  </div>
-                </div>
-                <span className='text-xs font-semibold text-muted-foreground'>
-                  {formatArabicDate(selectedDate)}
+          <div className='flex flex-wrap items-center gap-2'>
+            <div className='flex items-center gap-0.5 rounded-xl border border-border bg-card p-1'>
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                onClick={goToPrevDay}
+                className='size-9 rounded-lg'
+                aria-label='اليوم السابق'
+              >
+                <Icons.chevronRight className='size-4' />
+              </Button>
+
+              <input
+                type='date'
+                value={selectedDate}
+                max={formatDateInput(new Date())}
+                onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+                className='h-9 min-w-[132px] rounded-lg bg-transparent px-2 text-center font-mono text-base font-bold text-foreground focus:outline-none md:text-sm'
+              />
+
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                onClick={goToNextDay}
+                disabled={isToday(selectedDate)}
+                className='size-9 rounded-lg'
+                aria-label='اليوم التالي'
+              >
+                <Icons.chevronLeft className='size-4' />
+              </Button>
+            </div>
+
+            {!isToday(selectedDate) && (
+              <Button
+                type='button'
+                variant='outline'
+                onClick={goToToday}
+                className='h-10 rounded-xl px-3 text-xs font-bold'
+              >
+                اليوم
+              </Button>
+            )}
+
+            <Button
+              type='button'
+              variant='outline'
+              onClick={handlePrint}
+              className='h-10 gap-1.5 rounded-xl px-3.5 text-xs font-bold'
+            >
+              <Printer className='size-4' />
+              <span>طباعة</span>
+            </Button>
+
+            {allRows.length > 0 && (
+              <Button
+                type='button'
+                onClick={() => void downloadExcel()}
+                disabled={isDownloading}
+                className='h-10 gap-1.5 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-4 text-xs font-extrabold text-white hover:opacity-95'
+              >
+                {isDownloading ? (
+                  <Icons.spinner className='size-4 animate-spin' />
+                ) : (
+                  <Icons.download className='size-4' />
+                )}
+                <span>Excel</span>
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {isLoading || isFetching ? (
+          <TableSkeleton rows={6} />
+        ) : !data || allRows.length === 0 ? (
+          <div className='flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-14 text-center'>
+            <Calendar className='size-9 text-muted-foreground/45' />
+            <p className='text-sm font-extrabold text-foreground'>
+              لا توجد بيانات دوام مسجلة لهذا اليوم
+            </p>
+            <p className='font-mono text-xs text-muted-foreground'>{selectedDate}</p>
+          </div>
+        ) : (
+          <>
+            {/* Compact Executive Summary Strip */}
+            <div className='flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card px-4 py-3'>
+              <div className='flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-bold'>
+                <span className='inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400'>
+                  <Package className='size-4' />
+                  الطلبات:{' '}
+                  <strong className='font-mono text-base font-black'>
+                    {totalOrders.toLocaleString('en-US')}
+                  </strong>
+                </span>
+                <span className='inline-flex items-center gap-1.5 text-sky-600 dark:text-sky-400'>
+                  <Route className='size-4' />
+                  المسافة:{' '}
+                  <strong className='font-mono text-sm font-black'>{totalKM.toFixed(1)}</strong> كم
+                </span>
+                <span className='inline-flex items-center gap-1.5 text-[#e15200] dark:text-[#ff8d4c]'>
+                  <Fuel className='size-4' />
+                  الوقود:{' '}
+                  <strong className='font-mono text-sm font-black'>{totalFuel.toFixed(1)}</strong>{' '}
+                  ر.س
+                </span>
+                <span className='inline-flex items-center gap-1.5 text-foreground'>
+                  <Users className='size-4 text-muted-foreground' />
+                  المناديب: <strong className='font-mono text-sm font-black'>{rows.length}</strong>
                 </span>
               </div>
 
-              {/* Main Employees Table */}
-              <Card className='overflow-hidden border border-border py-0 shadow-none'>
-                <CardHeader className='py-3.5 px-4 bg-muted/40 border-b border-border flex flex-row items-center justify-between'>
-                  <CardTitle className='text-sm font-bold flex items-center gap-2'>
-                    <Users className='size-4 text-primary' />
-                    تفاصيل دوام المناديب ({rows.length} مندوب)
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className='p-0'>
-                  <div className='overflow-x-auto'>
-                    <Table>
-                      <TableHeader className='bg-muted/20'>
-                        <TableRow>
-                          <TableHead className='font-bold text-xs'>الموظف</TableHead>
-                          <TableHead className='font-bold text-xs text-center'>الفرع</TableHead>
-                          <TableHead className='font-bold text-xs text-center'>التطبيق</TableHead>
-                          <TableHead className='font-bold text-xs text-center'>
-                            الكيلومترات
-                          </TableHead>
-                          <TableHead className='font-bold text-xs text-center'>الطلبات</TableHead>
-                          <TableHead className='font-bold text-xs text-center'>الوقود</TableHead>
-                          <TableHead className='font-bold text-xs text-center'>الشفتات</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {rows.map((row, idx) => (
-                          <TableRow
-                            key={`${row.employee_id}-${row.app_type || 'none'}-${row.branch_name || ''}-${idx}`}
-                            className='hover:bg-muted/30'
-                          >
-                            <TableCell className='font-bold text-sm text-foreground'>
-                              {row.employee_name}
-                            </TableCell>
-                            <TableCell className='text-center'>
-                              {row.branch_name ? (
-                                <Badge variant='outline' className='text-[10px] font-semibold'>
-                                  <Building2 className='size-2.5 mr-1 text-muted-foreground inline' />
-                                  {row.branch_name}
-                                </Badge>
-                              ) : (
-                                '-'
-                              )}
-                            </TableCell>
-                            <TableCell className='text-center'>
-                              <span className='bg-primary/10 text-primary border border-primary/20 rounded-md px-2 py-0.5 text-xs font-bold'>
-                                {row.app_name || row.app_type || '—'}
-                              </span>
-                            </TableCell>
-                            <TableCell className='text-center font-mono tabular-nums text-sm'>
-                              {row.total_km.toFixed(1)} كم
-                            </TableCell>
-                            <TableCell className='text-center font-mono tabular-nums font-black text-sm text-emerald-600 dark:text-emerald-400'>
-                              {row.total_orders}
-                            </TableCell>
-                            <TableCell className='text-center font-mono tabular-nums text-sm'>
-                              {row.total_fuel.toFixed(2)}
-                            </TableCell>
-                            <TableCell className='text-center font-mono tabular-nums text-xs font-bold'>
-                              {row.sessions_count}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                      <TableFooter className='bg-muted/40 font-bold'>
-                        <TableRow>
-                          <TableCell colSpan={3} className='text-right font-black'>
-                            الإجمالي العام:
-                          </TableCell>
-                          <TableCell className='text-center font-mono font-black'>
-                            {totalKM.toFixed(1)} كم
-                          </TableCell>
-                          <TableCell className='text-center font-mono font-black text-emerald-600 dark:text-emerald-400'>
-                            {totalOrders}
-                          </TableCell>
-                          <TableCell className='text-center font-mono font-black'>
-                            {totalFuel.toFixed(2)}
-                          </TableCell>
-                          <TableCell className='text-center font-mono font-black'>
-                            {totalSessions}
-                          </TableCell>
-                        </TableRow>
-                      </TableFooter>
-                    </Table>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Per-App Summary Table */}
-              {appSummaries.length > 0 && (
-                <Card className='overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xs'>
-                  <CardHeader className='py-3.5 px-4 bg-muted/40 border-b border-border'>
-                    <CardTitle className='text-sm font-bold flex items-center gap-2'>
-                      <Layers className='size-4 text-primary' />
-                      ملخص توزيع التطبيقات
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className='p-0'>
-                    <div className='overflow-x-auto'>
-                      <Table>
-                        <TableHeader className='bg-muted/20'>
-                          <TableRow>
-                            <TableHead className='font-bold text-xs'>التطبيق</TableHead>
-                            <TableHead className='font-bold text-xs text-center'>
-                              عدد المناديب
-                            </TableHead>
-                            <TableHead className='font-bold text-xs text-center'>
-                              إجمالي الطلبات
-                            </TableHead>
-                            <TableHead className='font-bold text-xs text-center'>
-                              إجمالي الكيلومترات
-                            </TableHead>
-                            <TableHead className='font-bold text-xs text-center'>
-                              إجمالي الوقود
-                            </TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {appSummaries.map((s) => (
-                            <TableRow key={s.app_type} className='hover:bg-muted/30'>
-                              <TableCell className='font-bold text-sm'>
-                                <span className='bg-primary/10 text-primary border border-primary/20 rounded-md px-2 py-0.5 text-xs font-black'>
-                                  {s.app_name || s.app_type || 'غير محدد'}
-                                </span>
-                              </TableCell>
-                              <TableCell className='text-center font-mono tabular-nums font-bold text-sm'>
-                                {s.count}
-                              </TableCell>
-                              <TableCell className='text-center font-mono tabular-nums font-black text-sm text-emerald-600 dark:text-emerald-400'>
-                                {s.total_orders}
-                              </TableCell>
-                              <TableCell className='text-center font-mono tabular-nums text-sm'>
-                                {s.total_km.toFixed(1)} كم
-                              </TableCell>
-                              <TableCell className='text-center font-mono tabular-nums text-sm'>
-                                {s.total_fuel.toFixed(2)} ريال
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </CardContent>
-                </Card>
+              {/* Per-App Interactive Filter Pills with Real Logos */}
+              {appBreakdown.length > 0 && (
+                <div className='no-print flex flex-wrap items-center gap-1.5'>
+                  <button
+                    type='button'
+                    onClick={() => setAppFilter('ALL')}
+                    className={cn(
+                      'min-h-9 cursor-pointer rounded-full border px-3 py-1 text-xs font-extrabold transition-all',
+                      appFilter === 'ALL'
+                        ? 'border-[#e15200] bg-[#e15200] text-white'
+                        : 'border-border bg-muted/40 text-foreground hover:bg-muted'
+                    )}
+                  >
+                    الكل ({allRows.length})
+                  </button>
+                  {appBreakdown.map((app) => {
+                    const active = appFilter === app.key;
+                    return (
+                      <button
+                        key={app.key}
+                        type='button'
+                        onClick={() => setAppFilter(app.key)}
+                        className={cn(
+                          'flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold transition-all',
+                          active
+                            ? 'border-[#e15200] bg-[#e15200] text-white'
+                            : 'border-border bg-muted/40 text-foreground hover:bg-muted'
+                        )}
+                      >
+                        {app.logo && (
+                          <img
+                            src={app.logo}
+                            alt={app.label}
+                            className='size-4 rounded-sm bg-white object-contain p-0.5'
+                          />
+                        )}
+                        <span>{app.label}</span>
+                        <span className={cn('font-mono text-[11px]', active ? 'text-white/90' : 'text-muted-foreground')}>
+                          ({app.orders})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               )}
-            </>
-          )}
-        </div>
+            </div>
+
+            {/* Desktop & Print Crisp Table */}
+            <div className='hidden overflow-x-auto rounded-2xl border border-border/80 bg-card md:block print:block'>
+              <Table>
+                <TableHeader>
+                  <TableRow className='bg-muted/40 hover:bg-muted/40'>
+                    <TableHead className='w-[52px] text-center font-mono text-xs'>#</TableHead>
+                    <TableHead className='text-xs font-bold'>المندوب</TableHead>
+                    <TableHead className='text-center text-xs font-bold'>الفرع</TableHead>
+                    <TableHead className='text-center text-xs font-bold'>التطبيق</TableHead>
+                    <TableHead className='text-center text-xs font-bold'>الطلبات</TableHead>
+                    <TableHead className='text-center text-xs font-bold'>المسافة</TableHead>
+                    <TableHead className='text-center text-xs font-bold'>الوقود</TableHead>
+                    <TableHead className='text-center text-xs font-bold'>الشفتات</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row, idx) => {
+                    const vis = getAppVisual(row.app_name || row.app_type);
+                    const isTop3 = idx < 3 && row.total_orders > 0;
+                    return (
+                      <TableRow
+                        key={`${row.employee_id}-${row.app_type || 'none'}-${idx}`}
+                        className='transition-colors hover:bg-muted/30'
+                      >
+                        <TableCell className='text-center'>
+                          <span
+                            className={cn(
+                              'inline-flex size-7 items-center justify-center rounded-full font-mono text-xs font-black',
+                              idx === 0 && isTop3
+                                ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                                : idx === 1 && isTop3
+                                  ? 'bg-slate-400/20 text-slate-700 dark:text-slate-300'
+                                  : idx === 2 && isTop3
+                                    ? 'bg-orange-500/20 text-orange-700 dark:text-orange-300'
+                                    : 'text-muted-foreground'
+                            )}
+                          >
+                            {idx + 1}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <div className='flex items-center gap-2.5'>
+                            <Avatar className='size-8 shrink-0 border border-border print:hidden'>
+                              <AvatarFallback className='bg-muted text-[11px] font-extrabold text-foreground'>
+                                {row.employee_name.slice(0, 2)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className='text-sm font-extrabold text-foreground'>
+                              {row.employee_name}
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell className='text-center'>
+                          {row.branch_name ? (
+                            <Badge variant='secondary' className='gap-1 rounded-full text-[11px] font-semibold'>
+                              <Building2 className='size-3 text-muted-foreground' />
+                              {row.branch_name}
+                            </Badge>
+                          ) : (
+                            <span className='text-muted-foreground'>—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className='text-center'>
+                          <span className='inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs font-bold text-foreground'>
+                            {vis.logo && (
+                              <img
+                                src={vis.logo}
+                                alt={vis.label}
+                                className='size-4 rounded-sm bg-white object-contain p-0.5'
+                              />
+                            )}
+                            <span>{vis.label}</span>
+                          </span>
+                        </TableCell>
+                        <TableCell className='text-center'>
+                          <span className='inline-flex min-w-[48px] items-center justify-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-sm font-black text-emerald-700 dark:text-emerald-300'>
+                            {row.total_orders}
+                          </span>
+                        </TableCell>
+                        <TableCell className='text-center font-mono text-sm font-bold text-foreground'>
+                          {row.total_km.toFixed(1)}{' '}
+                          <span className='text-[11px] font-medium text-muted-foreground'>كم</span>
+                        </TableCell>
+                        <TableCell className='text-center font-mono text-sm font-bold text-foreground'>
+                          {row.total_fuel.toFixed(1)}{' '}
+                          <span className='text-[11px] font-medium text-muted-foreground'>ر.س</span>
+                        </TableCell>
+                        <TableCell className='text-center font-mono text-xs font-bold text-muted-foreground'>
+                          {row.sessions_count}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+                <TableFooter>
+                  <TableRow className='bg-muted/50 font-extrabold'>
+                    <TableCell colSpan={4} className='text-xs font-black'>
+                      الإجمالي ({rows.length} مندوب)
+                    </TableCell>
+                    <TableCell className='text-center font-mono text-sm font-black text-emerald-600 dark:text-emerald-400'>
+                      {totalOrders.toLocaleString('en-US')}
+                    </TableCell>
+                    <TableCell className='text-center font-mono text-sm font-black'>
+                      {totalKM.toFixed(1)} كم
+                    </TableCell>
+                    <TableCell className='text-center font-mono text-sm font-black'>
+                      {totalFuel.toFixed(1)} ر.س
+                    </TableCell>
+                    <TableCell className='text-center font-mono text-sm font-black'>
+                      {totalSessions}
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
+              </Table>
+            </div>
+
+            {/* Mobile Card View (< md) */}
+            <div className='flex flex-col gap-2.5 md:hidden print:hidden'>
+              {rows.map((row, idx) => {
+                const vis = getAppVisual(row.app_name || row.app_type);
+                return (
+                  <div
+                    key={`m-${row.employee_id}-${idx}`}
+                    className='flex flex-col gap-2.5 rounded-2xl border border-border/80 bg-card p-3.5'
+                  >
+                    <div className='flex items-center justify-between gap-2'>
+                      <div className='flex min-w-0 items-center gap-2.5'>
+                        <span className='inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs font-black text-foreground'>
+                          {idx + 1}
+                        </span>
+                        <div className='min-w-0'>
+                          <p className='truncate text-sm font-extrabold text-foreground'>
+                            {row.employee_name}
+                          </p>
+                          <div className='mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground'>
+                            {vis.logo && (
+                              <img
+                                src={vis.logo}
+                                alt={vis.label}
+                                className='size-3.5 rounded-sm bg-white object-contain'
+                              />
+                            )}
+                            <span className='font-bold'>{vis.label}</span>
+                            {row.branch_name && (
+                              <>
+                                <span>·</span>
+                                <span>{row.branch_name}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <span className='shrink-0 rounded-full bg-emerald-500/15 px-3 py-1 font-mono text-sm font-black text-emerald-700 dark:text-emerald-300'>
+                        {row.total_orders} طلب
+                      </span>
+                    </div>
+
+                    <div className='grid grid-cols-3 gap-2 rounded-xl bg-muted/40 px-3 py-2 text-center text-xs'>
+                      <div>
+                        <span className='block text-[10px] text-muted-foreground'>المسافة</span>
+                        <span className='font-mono font-bold text-foreground'>
+                          {row.total_km.toFixed(1)} كم
+                        </span>
+                      </div>
+                      <div>
+                        <span className='block text-[10px] text-muted-foreground'>الوقود</span>
+                        <span className='font-mono font-bold text-foreground'>
+                          {row.total_fuel.toFixed(1)} ر.س
+                        </span>
+                      </div>
+                      <div>
+                        <span className='block text-[10px] text-muted-foreground'>الشفتات</span>
+                        <span className='font-mono font-bold text-foreground'>
+                          {row.sessions_count}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </div>
     </PageContainer>
   );

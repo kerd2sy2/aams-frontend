@@ -9,18 +9,13 @@ import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import PageContainer from '@/components/layout/page-container';
-import { Card, CardContent, CardFooter } from '@/components/ui/card';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { useLocale } from '@/components/layout/locale-provider';
 import { Button } from '@/components/ui/button';
+import { LoadingButton } from '@/components/ui/loading-button';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Label } from '@/components/ui/label';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   Table,
   TableBody,
@@ -29,21 +24,38 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter
-} from '@/components/ui/sheet';
-import { EmployeeSearchSelect } from '@/components/aams/employee-search-select';
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog';
 import { TableSkeleton } from '@/components/aams/skeletons';
 import { Icons } from '@/components/icons';
+import { smartMatch } from '@/lib/aams/smart-search';
+import { toEnglishDigits } from '@/lib/aams/plate-utils';
 import type { Employee, PaginatedResponse, WorkSessionDetail } from '@/types/aams';
+import {
+  Building2,
+  CheckCircle2,
+  Clock,
+  Edit2,
+  FileSpreadsheet,
+  Fuel,
+  Package,
+  RotateCcw,
+  Route,
+  Trash2
+} from 'lucide-react';
 
-const PAGE_SIZE = 10;
-const ALL_EMPLOYEES = '__all__';
+const PAGE_SIZE = 20;
+
+type ReviewFilter = 'ALL' | 'PENDING' | 'REVIEWED' | 'ACTIVE';
 
 function getWorkingDuration(row: WorkSessionDetail): string {
   if (row.working_duration && row.working_duration.trim() && row.working_duration !== '—') {
@@ -52,26 +64,18 @@ function getWorkingDuration(row: WorkSessionDetail): string {
   if (!row.start_time) return '—';
   const start = new Date(row.start_time);
   if (isNaN(start.getTime())) return '—';
-
-  if (!row.end_time || row.status === 'ACTIVE') {
-    return 'قائم الآن';
-  }
+  if (!row.end_time || row.status === 'ACTIVE') return 'قائم الآن';
 
   const end = new Date(row.end_time);
   if (isNaN(end.getTime())) return '—';
-
   const diffMs = end.getTime() - start.getTime();
   if (diffMs <= 0) return '0 د';
 
   const totalMinutes = Math.floor(diffMs / (1000 * 60));
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-
-  if (hours > 0 && minutes > 0) {
-    return `${hours} س و ${minutes} د`;
-  } else if (hours > 0) {
-    return `${hours} س`;
-  }
+  if (hours > 0 && minutes > 0) return `${hours} س ${minutes} د`;
+  if (hours > 0) return `${hours} س`;
   return `${minutes} د`;
 }
 
@@ -80,11 +84,13 @@ function getErrorMessage(err: unknown, fallback: string): string {
     response?: { data?: { error?: string; message?: string }; status?: number };
     message?: string;
   };
-  if (e?.response?.data?.error) return e.response.data.error;
-  if (e?.response?.data?.message) return e.response.data.message;
-  if (e?.response?.status) return `خطأ في الخادم (${e.response.status})`;
-  if (e?.message) return e.message;
-  return fallback;
+  return (
+    e?.response?.data?.error ||
+    e?.response?.data?.message ||
+    (e?.response?.status ? `خطأ في الخادم (${e.response.status})` : '') ||
+    e?.message ||
+    fallback
+  );
 }
 
 async function downloadExcelFile(url: string, filename: string): Promise<void> {
@@ -103,22 +109,19 @@ async function downloadExcelFile(url: string, filename: string): Promise<void> {
 }
 
 export default function ReportsPage() {
+  const { dir } = useLocale();
+  const queryClient = useQueryClient();
+  const [searchQuery] = usePageSearch('ابحث باسم المندوب، الفرع، المعرّف، أو الملاحظات...');
+
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [employeeId, setEmployeeId] = useState('');
-  const [applicationId, setApplicationId] = useState('');
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('ALL');
   const [page, setPage] = useState(1);
-  const queryClient = useQueryClient();
+  const [isDownloading, setIsDownloading] = useState(false);
 
-  // Filter modal state
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [tempStartDate, setTempStartDate] = useState('');
-  const [tempEndDate, setTempEndDate] = useState('');
-  const [tempEmployeeId, setTempEmployeeId] = useState('');
-  const [tempApplicationId, setTempApplicationId] = useState('');
-
-  // Edit modal state
+  // Edit Side Sheet state
   const [editSession, setEditSession] = useState<WorkSessionDetail | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<WorkSessionDetail | null>(null);
   const [editStartKm, setEditStartKm] = useState('');
   const [editEndKm, setEditEndKm] = useState('');
   const [editOrdersCount, setEditOrdersCount] = useState('');
@@ -127,57 +130,16 @@ export default function ReportsPage() {
   const [editStartTime, setEditStartTime] = useState('');
   const [editEndTime, setEditEndTime] = useState('');
 
-  // Export state
-  const [isDownloading, setIsDownloading] = useState(false);
-
-  // Active filters count
-  const activeFilters = [startDate, endDate, employeeId, applicationId].filter(Boolean).length;
-
-  const openFilterModal = () => {
-    setTempStartDate(startDate);
-    setTempEndDate(endDate);
-    setTempEmployeeId(employeeId);
-    setTempApplicationId(applicationId);
-    setFilterOpen(true);
-  };
-
-  const applyFilters = () => {
-    setStartDate(tempStartDate);
-    setEndDate(tempEndDate);
-    setEmployeeId(tempEmployeeId);
-    setApplicationId(tempApplicationId);
-    setPage(1);
-    setFilterOpen(false);
-  };
-
-  const resetFilters = () => {
-    setTempStartDate('');
-    setTempEndDate('');
-    setTempEmployeeId('');
-    setTempApplicationId('');
-    setStartDate('');
-    setEndDate('');
-    setEmployeeId('');
-    setApplicationId('');
-    setPage(1);
-    setFilterOpen(false);
-  };
-
   const { data: employeesData } = useOfflineQuery<PaginatedResponse<Employee>>({
     queryKey: ['all-employees-list'],
-    queryFn: () => employeeApi.getAll({ limit: 100 }),
+    queryFn: () => employeeApi.getAll({ limit: 500 }),
     cacheKey: 'employees_list'
   });
 
-  const employees = employeesData?.data ?? [];
-
-  const employeeMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const emp of employees) {
-      map[emp.id] = emp.name;
-    }
-    return map;
-  }, [employees]);
+  const employees = useMemo(
+    () => (employeesData?.data ?? []).filter((e) => !e.job_role || e.job_role === 'DRIVER'),
+    [employeesData]
+  );
 
   const { data, isLoading } = useOfflineQuery<{
     data: WorkSessionDetail[];
@@ -185,22 +147,52 @@ export default function ReportsPage() {
     page: number;
     limit: number;
   }>({
-    queryKey: ['reports', startDate, endDate, employeeId, applicationId, page],
+    queryKey: ['reports', startDate, endDate, page],
     queryFn: () =>
       reportApi.getReports({
         start_date: startDate,
         end_date: endDate,
-        employee_id: employeeId,
-        application_id: applicationId,
         page,
         limit: PAGE_SIZE
       }),
     cacheKey: `reports_${page}_${startDate}_${endDate}`
   });
 
-  const rows = data?.data ?? [];
+  const rawRows = data?.data ?? [];
   const total = data?.total ?? 0;
-  const totalPages = Math.ceil(total / PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const rows = useMemo(() => {
+    const q = searchQuery.trim();
+    return rawRows.filter((row) => {
+      if (reviewFilter === 'ACTIVE' && row.status !== 'ACTIVE') return false;
+      if (reviewFilter === 'REVIEWED' && !row.is_reviewed) return false;
+      if (reviewFilter === 'PENDING' && (row.is_reviewed || row.status === 'ACTIVE')) return false;
+      if (q) {
+        return smartMatch(q, [
+          row.employee_name,
+          row.branch_name,
+          row.application_id,
+          row.notes
+        ]);
+      }
+      return true;
+    });
+  }, [rawRows, reviewFilter, searchQuery]);
+
+  const pageSummary = useMemo(() => {
+    let orders = 0;
+    let km = 0;
+    let fuel = 0;
+    let pending = 0;
+    rows.forEach((r) => {
+      orders += Number(r.orders_count || 0);
+      km += Number(r.distance || 0);
+      fuel += Number(r.fuel_cost || 0);
+      if (!r.is_reviewed && r.status !== 'ACTIVE') pending++;
+    });
+    return { orders, km, fuel, pending };
+  }, [rows]);
 
   const openEditModal = (session: WorkSessionDetail) => {
     setEditSession(session);
@@ -213,10 +205,6 @@ export default function ReportsPage() {
     setEditEndTime(
       session.end_time ? formatRiyadh(new Date(session.end_time), "yyyy-MM-dd'T'HH:mm") : ''
     );
-  };
-
-  const closeEditModal = () => {
-    setEditSession(null);
   };
 
   const toRiyadhISO = (localDatetimeStr: string): string | undefined => {
@@ -241,11 +229,9 @@ export default function ReportsPage() {
       queryClient.invalidateQueries({ queryKey: ['reports'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       toast.success('تم تعديل الشفت بنجاح');
-      closeEditModal();
+      setEditSession(null);
     },
-    onError: (err) => {
-      toast.error(getErrorMessage(err, 'حدث خطأ أثناء تعديل الشفت'));
-    }
+    onError: (err) => toast.error(getErrorMessage(err, 'حدث خطأ أثناء تعديل الشفت'))
   });
 
   const reviewMutation = useMutation({
@@ -255,23 +241,40 @@ export default function ReportsPage() {
       clearOfflineMemoryCache();
       queryClient.invalidateQueries({ queryKey: ['reports'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      toast.success('تمت الموافقة على الشفت بنجاح — عدد الطلبات مُعتمد الآن');
+      toast.success('تم اعتماد الشفت بنجاح');
     },
-    onError: (err) => {
-      toast.error(getErrorMessage(err, 'فشل في الموافقة على الشفت'));
-    }
+    onError: (err) => toast.error(getErrorMessage(err, 'فشل في اعتماد الشفت'))
   });
 
-  const handleEditSave = () => {
-    if (!editSession) return;
-    const session = editSession;
+  const deleteMutation = useMutation({
+    mutationFn: (sessionId: string) => workApi.deleteWorkSession(sessionId),
+    onSuccess: () => {
+      clearOfflineMemoryCache();
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['daily-report'] });
+      queryClient.invalidateQueries({ queryKey: ['attendance'] });
+      queryClient.invalidateQueries({ queryKey: ['attendance-month'] });
+      queryClient.invalidateQueries({ queryKey: ['manual-entry-month-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['employee-orders-reports'] });
+      queryClient.invalidateQueries({ queryKey: ['employees-working'] });
+      toast.success('تم حذف الشفت بنجاح');
+      setDeleteTarget(null);
+      setEditSession(null);
+    },
+    onError: (err) => toast.error(getErrorMessage(err, 'فشل في حذف الشفت'))
+  });
 
-    const startKmVal = editStartKm ? parseFloat(editStartKm) : 0;
-    const endKmVal = parseFloat(editEndKm) || 0;
-    const effectiveStart = startKmVal > 0 ? startKmVal : session.start_km;
+  const handleEditSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editSession) return;
+
+    const startKmVal = editStartKm ? parseFloat(toEnglishDigits(editStartKm)) : 0;
+    const endKmVal = parseFloat(toEnglishDigits(editEndKm)) || 0;
+    const effectiveStart = startKmVal > 0 ? startKmVal : editSession.start_km;
 
     if (endKmVal > 0 && endKmVal <= effectiveStart) {
-      toast.error(`عداد النهاية يجب أن يكون أكبر من عداد البداية ${effectiveStart}`);
+      toast.error(`عداد النهاية يجب أن يكون أكبر من عداد البداية (${effectiveStart})`);
       return;
     }
 
@@ -279,23 +282,26 @@ export default function ReportsPage() {
       const sTime = new Date(toRiyadhISO(editStartTime)!).getTime();
       const eTime = new Date(toRiyadhISO(editEndTime)!).getTime();
       if (eTime <= sTime) {
-        toast.error('تاريخ ووقت النهاية يجب أن يكون بعد تاريخ ووقت البداية');
+        toast.error('وقت النهاية يجب أن يكون بعد وقت البداية');
         return;
       }
     }
 
-    const payload: Parameters<typeof workApi.updateWorkSession>[1] = {
-      employee_id:
-        editEmployeeId && editEmployeeId !== session.employee_id ? editEmployeeId : undefined,
-      start_km: startKmVal > 0 ? startKmVal : undefined,
-      end_km: endKmVal,
-      orders_count: parseInt(editOrdersCount) || 0,
-      fuel_cost: parseFloat(editFuelCost) || 0,
-      start_time: editStartTime ? toRiyadhISO(editStartTime) : undefined,
-      end_time: editEndTime ? toRiyadhISO(editEndTime) : undefined
-    };
-
-    editMutation.mutate({ sessionId: session.id, payload });
+    editMutation.mutate({
+      sessionId: editSession.id,
+      payload: {
+        employee_id:
+          editEmployeeId && editEmployeeId !== editSession.employee_id
+            ? editEmployeeId
+            : undefined,
+        start_km: startKmVal > 0 ? startKmVal : undefined,
+        end_km: endKmVal,
+        orders_count: parseInt(toEnglishDigits(editOrdersCount), 10) || 0,
+        fuel_cost: parseFloat(toEnglishDigits(editFuelCost)) || 0,
+        start_time: editStartTime ? toRiyadhISO(editStartTime) : undefined,
+        end_time: editEndTime ? toRiyadhISO(editEndTime) : undefined
+      }
+    });
   };
 
   const downloadExcel = async () => {
@@ -308,630 +314,596 @@ export default function ReportsPage() {
       const params = new URLSearchParams();
       if (startDate) params.set('start_date', startDate);
       if (endDate) params.set('end_date', endDate);
-      if (employeeId) params.set('employee_id', employeeId);
-      if (applicationId) params.set('application_id', applicationId);
-      await downloadExcelFile(`/api/v1/reports/export?${params.toString()}`, 'تقرير_الشفتات.xlsx');
-      toast.success('تم تصدير ملف Excel بنجاح!');
+      await downloadExcelFile(`/api/v1/reports/export?${params.toString()}`, 'كشف_الشفتات.xlsx');
+      toast.success('تم تصدير ملف Excel بنجاح');
     } catch {
-      toast.error('حدث خطأ أثناء تصدير ملف Excel');
+      toast.error('تعذر تصدير ملف Excel');
     } finally {
       setIsDownloading(false);
     }
   };
 
+  const hasFilters = Boolean(startDate || endDate || reviewFilter !== 'ALL');
+
+  const resetAllFilters = () => {
+    setStartDate('');
+    setEndDate('');
+    setReviewFilter('ALL');
+    setPage(1);
+  };
+
   return (
-    <PageContainer
-      pageTitle='كشف الشفتات'
-      pageHeaderAction={
-        <div className='flex gap-2'>
+    <PageContainer>
+      <div className='flex flex-col gap-4' dir={dir}>
+        {/* Single-Row Clean Header & Export */}
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+          <div className='flex items-center gap-2.5'>
+            <h1 className='text-xl font-black tracking-tight text-foreground'>كشف الشفتات</h1>
+            <Badge variant='secondary' className='rounded-full font-mono text-xs font-bold'>
+              {total.toLocaleString('en-US')} سجل
+            </Badge>
+          </div>
+
           <Button
-            variant='outline'
-            onClick={openFilterModal}
-            className='relative gap-2 font-semibold'
-          >
-            <Icons.adjustments className='size-4' />
-            تصفية
-            {activeFilters > 0 && (
-              <Badge className='bg-primary text-primary-foreground absolute -top-2 -end-2 flex size-5 items-center justify-center rounded-full p-0 text-[10px]'>
-                {activeFilters}
-              </Badge>
-            )}
-          </Button>
-          <Button
-            onClick={downloadExcel}
+            type='button'
+            onClick={() => void downloadExcel()}
             disabled={isDownloading}
-            className='gap-2 bg-emerald-600 font-bold text-white hover:bg-emerald-700'
+            className='h-10 gap-1.5 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-4 text-xs font-extrabold text-white hover:opacity-95'
           >
             {isDownloading ? (
               <Icons.spinner className='size-4 animate-spin' />
             ) : (
-              <Icons.fileTypeXls className='size-4' />
+              <FileSpreadsheet className='size-4' />
             )}
-            تصدير Excel
+            <span>تصدير Excel</span>
           </Button>
         </div>
-      }
-    >
-      <div className='flex flex-col gap-4'>
+
+        {/* Single-Row Inline Filter Toolbar */}
+        <div className='flex flex-wrap items-center gap-2 rounded-2xl border border-border/80 bg-card p-3'>
+          <div className='flex items-center gap-1.5'>
+            <span className='text-[11px] font-bold text-muted-foreground'>من</span>
+            <input
+              type='date'
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setPage(1);
+              }}
+              className='h-10 rounded-xl border border-input bg-background px-2.5 font-mono text-base font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring md:text-xs'
+            />
+          </div>
+
+          <div className='flex items-center gap-1.5'>
+            <span className='text-[11px] font-bold text-muted-foreground'>إلى</span>
+            <input
+              type='date'
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setPage(1);
+              }}
+              className='h-10 rounded-xl border border-input bg-background px-2.5 font-mono text-base font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring md:text-xs'
+            />
+          </div>
+
+          <select
+            aria-label='حالة الاعتماد'
+            value={reviewFilter}
+            onChange={(e) => setReviewFilter(e.target.value as ReviewFilter)}
+            className='h-10 rounded-xl border border-input bg-background px-3 text-base font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring md:text-xs'
+          >
+            <option value='ALL'>كل الحالات</option>
+            <option value='PENDING'>بانتظار الاعتماد</option>
+            <option value='REVIEWED'>معتمد</option>
+            <option value='ACTIVE'>قائم الآن</option>
+          </select>
+
+          {hasFilters && (
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              onClick={resetAllFilters}
+              className='h-10 gap-1 rounded-xl px-3 text-xs font-bold text-destructive hover:bg-destructive/10 hover:text-destructive'
+            >
+              <RotateCcw className='size-3.5' />
+              <span>مسح</span>
+            </Button>
+          )}
+        </div>
+
+        {/* Compact Single-Line Summary Bar */}
+        {rows.length > 0 && (
+          <div className='flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-border/80 bg-card px-4 py-2.5 text-xs font-bold'>
+            <span className='inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400'>
+              <Package className='size-3.5' />
+              الطلبات: <strong className='font-mono text-sm'>{pageSummary.orders}</strong>
+            </span>
+            <span className='inline-flex items-center gap-1.5 text-sky-600 dark:text-sky-400'>
+              <Route className='size-3.5' />
+              المسافة: <strong className='font-mono text-sm'>{pageSummary.km.toFixed(1)}</strong> كم
+            </span>
+            <span className='inline-flex items-center gap-1.5 text-[#e15200] dark:text-[#ff8d4c]'>
+              <Fuel className='size-3.5' />
+              الوقود: <strong className='font-mono text-sm'>{pageSummary.fuel.toFixed(1)}</strong>{' '}
+              ر.س
+            </span>
+            {pageSummary.pending > 0 && (
+              <span className='inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400'>
+                <Clock className='size-3.5' />
+                بانتظار الاعتماد: <strong className='font-mono text-sm'>{pageSummary.pending}</strong>
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Main Data Section */}
         {isLoading ? (
           <TableSkeleton rows={8} />
-        ) : !rows.length ? (
-          <Card className='py-12 text-center'>
-            <CardContent>
-              <div className='bg-muted text-muted-foreground mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl'>
-                <Icons.chartBar className='size-8' />
-              </div>
-              <h3 className='text-lg font-bold'>لا توجد تقارير</h3>
-              <p className='text-muted-foreground mx-auto mt-1.5 max-w-xs text-sm'>
-                لا توجد سجلات شفتات تطابق الفلترة المحددة. جرّب تعديل الفترات أو إزالة الفلاتر.
-              </p>
-            </CardContent>
-          </Card>
+        ) : rows.length === 0 ? (
+          <div className='flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-14 text-center'>
+            <Icons.chartBar className='size-9 text-muted-foreground/45' />
+            <p className='text-sm font-extrabold text-foreground'>لا توجد شفتات مطابقة</p>
+            <p className='text-xs text-muted-foreground'>
+              جرّب تغيير التاريخ أو مسح الفلاتر لعرض جميع الشفتات
+            </p>
+          </div>
         ) : (
           <>
-            {/* Mobile Cards */}
-            <div className='space-y-3 md:hidden'>
-              {rows.map((row) => (
-                <Card
-                  key={row.id}
-                  className={
-                    !row.is_reviewed && row.status !== 'ACTIVE'
-                      ? 'border-amber-200 dark:border-amber-900'
-                      : ''
-                  }
-                >
-                  <CardContent>
+            {/* Desktop Clean Table */}
+            <div className='hidden overflow-x-auto rounded-2xl border border-border/80 bg-card md:block'>
+              <Table>
+                <TableHeader>
+                  <TableRow className='bg-muted/40 hover:bg-muted/40'>
+                    <TableHead className='text-xs font-bold'>المندوب</TableHead>
+                    <TableHead className='text-xs font-bold'>الوقت والمدة</TableHead>
+                    <TableHead className='text-center text-xs font-bold'>العداد والمسافة</TableHead>
+                    <TableHead className='text-center text-xs font-bold'>الطلبات</TableHead>
+                    <TableHead className='text-center text-xs font-bold'>الوقود</TableHead>
+                    <TableHead className='text-center text-xs font-bold'>الحالة</TableHead>
+                    <TableHead className='text-end text-xs font-bold'>إجراءات</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => {
+                    const isPending = !row.is_reviewed && row.status !== 'ACTIVE';
+                    return (
+                      <TableRow
+                        key={row.id}
+                        className={cn(
+                          'transition-colors hover:bg-muted/30',
+                          isPending && 'bg-amber-500/[0.04]'
+                        )}
+                      >
+                        <TableCell>
+                          <div className='flex items-center gap-2.5'>
+                            <Avatar className='size-9 shrink-0 border border-border'>
+                              <AvatarFallback className='bg-muted text-xs font-extrabold text-foreground'>
+                                {(row.employee_name || 'م').slice(0, 2)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className='min-w-0'>
+                              <p className='truncate text-sm font-extrabold text-foreground'>
+                                {row.employee_name}
+                              </p>
+                              <div className='mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground'>
+                                {row.branch_name && (
+                                  <span className='inline-flex items-center gap-0.5'>
+                                    <Building2 className='size-3' />
+                                    {row.branch_name}
+                                  </span>
+                                )}
+                                {row.application_id && (
+                                  <span className='font-mono'>· {row.application_id}</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </TableCell>
+
+                        <TableCell>
+                          <div className='font-mono text-xs font-bold text-foreground'>
+                            {formatRiyadh(new Date(row.start_time), 'yyyy-MM-dd')}
+                          </div>
+                          <div className='mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground'>
+                            <span className='font-mono'>
+                              {formatRiyadh(new Date(row.start_time), 'hh:mm a', { locale: ar })}
+                            </span>
+                            <span>←</span>
+                            <span className='font-mono'>
+                              {row.end_time
+                                ? formatRiyadh(new Date(row.end_time), 'hh:mm a', { locale: ar })
+                                : 'قائم'}
+                            </span>
+                            <Badge variant='secondary' className='rounded-full px-1.5 py-0 text-[10px] font-bold'>
+                              {getWorkingDuration(row)}
+                            </Badge>
+                          </div>
+                        </TableCell>
+
+                        <TableCell className='text-center'>
+                          <div className='font-mono text-sm font-black text-sky-600 dark:text-sky-400'>
+                            {Number(row.distance || 0).toFixed(1)} كم
+                          </div>
+                          <div className='font-mono text-[10px] text-muted-foreground'>
+                            {row.start_km} ← {row.end_km || '—'}
+                          </div>
+                        </TableCell>
+
+                        <TableCell className='text-center'>
+                          <span className='inline-flex min-w-[44px] items-center justify-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-sm font-black text-emerald-700 dark:text-emerald-300'>
+                            {row.orders_count ?? 0}
+                          </span>
+                        </TableCell>
+
+                        <TableCell className='text-center font-mono text-sm font-bold text-foreground'>
+                          {Number(row.fuel_cost || 0).toFixed(1)}{' '}
+                          <span className='text-[10px] text-muted-foreground'>ر.س</span>
+                        </TableCell>
+
+                        <TableCell className='text-center'>
+                          {row.status === 'ACTIVE' ? (
+                            <Badge className='rounded-full bg-[#e15200]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#e15200] hover:bg-[#e15200]/15 dark:text-[#ff8d4c]'>
+                              قائم الآن
+                            </Badge>
+                          ) : row.is_reviewed ? (
+                            <Badge className='rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300'>
+                              معتمد
+                            </Badge>
+                          ) : (
+                            <Badge className='rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 hover:bg-amber-500/15 dark:text-amber-300'>
+                              بانتظار الاعتماد
+                            </Badge>
+                          )}
+                        </TableCell>
+
+                        <TableCell className='text-end'>
+                          <div className='inline-flex items-center justify-end gap-1.5'>
+                            {isPending && (
+                              <Button
+                                type='button'
+                                size='sm'
+                                disabled={reviewMutation.isPending}
+                                onClick={() => reviewMutation.mutate(row.id)}
+                                className='h-8 gap-1 rounded-lg bg-emerald-600 px-2.5 text-xs font-bold text-white hover:bg-emerald-700'
+                              >
+                                <CheckCircle2 className='size-3.5' />
+                                <span>اعتماد</span>
+                              </Button>
+                            )}
+                            <Button
+                              type='button'
+                              variant='outline'
+                              size='sm'
+                              onClick={() => openEditModal(row)}
+                              className='h-8 gap-1 rounded-lg px-2.5 text-xs font-bold'
+                            >
+                              <Edit2 className='size-3.5' />
+                              <span>تعديل</span>
+                            </Button>
+                            <Button
+                              type='button'
+                              variant='outline'
+                              size='sm'
+                              onClick={() => setDeleteTarget(row)}
+                              title='حذف الشفت'
+                              className='h-8 rounded-lg border-rose-200 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40'
+                            >
+                              <Trash2 className='size-3.5' />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* Mobile Card View (< md) */}
+            <div className='flex flex-col gap-2.5 md:hidden'>
+              {rows.map((row) => {
+                const isPending = !row.is_reviewed && row.status !== 'ACTIVE';
+                return (
+                  <div
+                    key={`m-${row.id}`}
+                    className={cn(
+                      'flex flex-col gap-3 rounded-2xl border bg-card p-3.5',
+                      isPending ? 'border-amber-500/45' : 'border-border/80'
+                    )}
+                  >
                     <div className='flex items-start justify-between gap-2'>
                       <div className='min-w-0'>
-                        <p className='truncate text-base font-bold'>{row.employee_name}</p>
-                        {row.branch_name && (
-                          <Badge variant='outline' className='mt-0.5 text-[10px]'>
-                            {row.branch_name}
-                          </Badge>
-                        )}
-                        <p className='text-muted-foreground mt-0.5 font-mono text-xs tabular-nums'>
+                        <p className='truncate text-sm font-extrabold text-foreground'>
+                          {row.employee_name}
+                        </p>
+                        <p className='mt-0.5 font-mono text-[11px] text-muted-foreground'>
                           {formatRiyadh(new Date(row.start_time), 'yyyy-MM-dd · hh:mm a', {
                             locale: ar
                           })}
                         </p>
                       </div>
-                      <div className='flex flex-col items-end gap-1 shrink-0'>
-                        <Badge variant='secondary' className='font-bold'>
-                          {getWorkingDuration(row)}
+                      {row.status === 'ACTIVE' ? (
+                        <Badge className='rounded-full bg-[#e15200]/15 text-[11px] font-bold text-[#e15200]'>
+                          قائم الآن
                         </Badge>
-                        {row.is_reviewed ? (
-                          <Badge className='bg-emerald-100 text-emerald-700 border-emerald-300 text-[10px] dark:bg-emerald-950/30 dark:text-emerald-400'>
-                            ✓ معتمد
-                          </Badge>
-                        ) : row.status !== 'ACTIVE' ? (
-                          <Badge
-                            variant='outline'
-                            className='border-amber-400 bg-amber-50 text-amber-700 text-[10px] dark:bg-amber-950/30 dark:text-amber-400'
-                          >
-                            بانتظار الموافقة
-                          </Badge>
-                        ) : null}
+                      ) : row.is_reviewed ? (
+                        <Badge className='rounded-full bg-emerald-500/15 text-[11px] font-bold text-emerald-700 dark:text-emerald-300'>
+                          معتمد
+                        </Badge>
+                      ) : (
+                        <Badge className='rounded-full bg-amber-500/15 text-[11px] font-bold text-amber-700 dark:text-amber-300'>
+                          بانتظار الاعتماد
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className='grid grid-cols-3 gap-2 rounded-xl bg-muted/40 px-3 py-2 text-center text-xs'>
+                      <div>
+                        <span className='block text-[10px] text-muted-foreground'>الطلبات</span>
+                        <span className='font-mono text-sm font-black text-emerald-600 dark:text-emerald-400'>
+                          {row.orders_count ?? 0}
+                        </span>
+                      </div>
+                      <div>
+                        <span className='block text-[10px] text-muted-foreground'>المسافة</span>
+                        <span className='font-mono font-bold text-foreground'>
+                          {Number(row.distance || 0).toFixed(1)} كم
+                        </span>
+                      </div>
+                      <div>
+                        <span className='block text-[10px] text-muted-foreground'>الوقود</span>
+                        <span className='font-mono font-bold text-foreground'>
+                          {Number(row.fuel_cost || 0).toFixed(1)} ر.س
+                        </span>
                       </div>
                     </div>
-                    <div className='mt-3 grid grid-cols-2 gap-2 text-xs font-semibold'>
-                      <Field
-                        label='نهاية الشفت'
-                        value={
-                          row.end_time
-                            ? formatRiyadh(new Date(row.end_time), 'hh:mm a', { locale: ar })
-                            : 'قائم الآن'
-                        }
-                        tone={row.end_time ? 'default' : 'amber'}
-                      />
-                      <Field label='المسافة' value={`${row.distance} كم`} tone='emerald' />
-                      <Field
-                        label='عدد الطلبات'
-                        value={row.is_reviewed ? `${row.orders_count}` : '—'}
-                        tone={row.is_reviewed ? 'default' : 'amber'}
-                      />
-                      <Field label='الوقود' value={`${row.fuel_cost} ر.س`} tone='rose' />
-                      <Field label='عداد البداية' value={`${row.start_km} كم`} />
-                      <Field label='عداد النهاية' value={`${row.end_km || '-'} كم`} />
-                    </div>
-                    {(row.application_id || row.notes) && (
-                      <div className='mt-3 space-y-1 border-t pt-3'>
-                        {row.application_id && (
-                          <p className='text-muted-foreground text-xs font-semibold'>
-                            التطبيق: <span className='font-mono'>{row.application_id}</span>
-                          </p>
-                        )}
-                        {row.notes && (
-                          <p className='text-muted-foreground text-xs font-semibold'>
-                            ملاحظات: <span className='font-medium'>{row.notes}</span>
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    <div className='mt-3 flex gap-2 border-t pt-3'>
-                      {!row.is_reviewed && row.status !== 'ACTIVE' && (
+
+                    <div className='flex items-center gap-2'>
+                      {isPending && (
                         <Button
-                          variant='outline'
-                          size='default'
-                          onClick={() => reviewMutation.mutate(row.id)}
+                          type='button'
                           disabled={reviewMutation.isPending}
-                          className='min-h-10 flex-1 gap-1 border-emerald-400 text-xs text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-400'
+                          onClick={() => reviewMutation.mutate(row.id)}
+                          className='h-11 flex-1 gap-1.5 rounded-xl bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700'
                         >
-                          <Icons.check className='size-3.5' />
-                          موافقة المشرف
+                          <CheckCircle2 className='size-4' />
+                          <span>اعتماد الشفت</span>
                         </Button>
                       )}
                       <Button
+                        type='button'
                         variant='outline'
-                        size='default'
                         onClick={() => openEditModal(row)}
-                        className='min-h-10 flex-1 text-xs'
+                        className='h-11 flex-1 gap-1.5 rounded-xl text-xs font-bold'
                       >
-                        <Icons.edit className='size-3.5' />
-                        تعديل الشفت
+                        <Edit2 className='size-4' />
+                        <span>تعديل</span>
+                      </Button>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        onClick={() => setDeleteTarget(row)}
+                        title='حذف الشفت'
+                        className='h-11 rounded-xl border-rose-200 px-3.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40'
+                      >
+                        <Trash2 className='size-4' />
                       </Button>
                     </div>
-                  </CardContent>
-                </Card>
-              ))}
+                  </div>
+                );
+              })}
             </div>
 
-            {/* Desktop Table */}
-            <Card className='hidden overflow-hidden md:block shadow-xs'>
-              <div className='overflow-x-auto w-full min-w-0'>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className='min-w-[110px] text-center'>المندوب</TableHead>
-                      <TableHead className='min-w-[90px] text-center'>الفرع</TableHead>
-                      <TableHead className='min-w-[100px] text-center'>التاريخ</TableHead>
-                      <TableHead className='min-w-[95px] text-center'>وقت البداية</TableHead>
-                      <TableHead className='min-w-[95px] text-center'>وقت النهاية</TableHead>
-                      <TableHead className='min-w-[85px] text-center'>مدة العمل</TableHead>
-                      <TableHead className='min-w-[95px] text-center'>عداد البداية</TableHead>
-                      <TableHead className='min-w-[95px] text-center'>عداد النهاية</TableHead>
-                      <TableHead className='min-w-[85px] text-center'>المسافة</TableHead>
-                      <TableHead className='min-w-[75px] text-center'>الطلبات</TableHead>
-                      <TableHead className='min-w-[80px] text-center'>الوقود</TableHead>
-                      <TableHead className='min-w-[90px] text-center'>التطبيق</TableHead>
-                      <TableHead className='min-w-[120px] text-center'>الملاحظات</TableHead>
-                      <TableHead className='w-[55px] text-center'>تعديل</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rows.map((row) => (
-                      <TableRow
-                        key={row.id}
-                        className={
-                          !row.is_reviewed && row.status !== 'ACTIVE'
-                            ? 'bg-amber-50/40 dark:bg-amber-950/10'
-                            : ''
-                        }
-                      >
-                        <TableCell className='py-2.5 text-center font-bold'>
-                          {row.employee_name}
-                        </TableCell>
-                        <TableCell className='py-2.5 text-center'>
-                          {row.branch_name ? (
-                            <Badge variant='outline' className='text-[10px]'>
-                              {row.branch_name}
-                            </Badge>
-                          ) : (
-                            '-'
-                          )}
-                        </TableCell>
-                        <TableCell className='text-muted-foreground py-2.5 text-center font-mono text-xs tabular-nums'>
-                          {formatRiyadh(new Date(row.start_time), 'yyyy-MM-dd')}
-                        </TableCell>
-                        <TableCell className='text-muted-foreground py-2.5 text-center font-mono text-xs tabular-nums'>
-                          {formatRiyadh(new Date(row.start_time), 'hh:mm a', { locale: ar })}
-                        </TableCell>
-                        <TableCell className='text-muted-foreground py-2.5 text-center font-mono text-xs tabular-nums'>
-                          {row.end_time ? (
-                            formatRiyadh(new Date(row.end_time), 'hh:mm a', { locale: ar })
-                          ) : (
-                            <Badge variant='secondary' className='font-bold text-xs'>
-                              قائم الآن
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className='py-2.5 text-center'>
-                          <Badge variant='secondary' className='font-bold text-xs tabular-nums'>
-                            {getWorkingDuration(row)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className='py-2.5 text-center font-mono text-xs tabular-nums'>
-                          {row.start_km}
-                        </TableCell>
-                        <TableCell className='py-2.5 text-center font-mono text-xs tabular-nums'>
-                          {row.end_km}
-                        </TableCell>
-                        <TableCell className='py-2.5 text-center font-mono text-xs font-bold tabular-nums'>
-                          {row.distance} كم
-                        </TableCell>
-                        {/* الطلبات — تظهر فقط بعد موافقة المشرف */}
-                        <TableCell className='py-2.5 text-center text-xs tabular-nums'>
-                          {row.is_reviewed ? (
-                            <span className='font-bold text-emerald-600 dark:text-emerald-400'>
-                              {row.orders_count}
-                            </span>
-                          ) : row.status === 'ACTIVE' ? (
-                            <span className='text-muted-foreground'>—</span>
-                          ) : (
-                            <Badge
-                              variant='outline'
-                              className='border-amber-400 bg-amber-50 text-amber-700 text-[10px] dark:bg-amber-950/30 dark:text-amber-400'
-                            >
-                              بانتظار الموافقة
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className='py-2.5 text-center font-mono text-xs tabular-nums'>
-                          {row.fuel_cost}
-                        </TableCell>
-                        <TableCell className='text-muted-foreground py-2.5 text-center font-mono text-xs'>
-                          {row.application_id || '-'}
-                        </TableCell>
-                        <TableCell className='text-muted-foreground max-w-[120px] truncate py-2.5 text-center text-xs'>
-                          {row.notes || '-'}
-                        </TableCell>
-                        <TableCell className='py-2.5 text-center'>
-                          <div className='flex items-center justify-center gap-1'>
-                            {!row.is_reviewed && row.status !== 'ACTIVE' && (
-                              <Button
-                                variant='ghost'
-                                size='icon-xs'
-                                onClick={() => reviewMutation.mutate(row.id)}
-                                disabled={reviewMutation.isPending}
-                                className='text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
-                                aria-label='موافقة على الشفت'
-                                title='موافقة المشرف — اعتماد عدد الطلبات'
-                              >
-                                <Icons.check className='size-3.5' />
-                              </Button>
-                            )}
-                            <Button
-                              variant='ghost'
-                              size='icon-xs'
-                              onClick={() => openEditModal(row)}
-                              className='text-muted-foreground hover:text-primary hover:bg-primary/10'
-                              aria-label='تعديل الشفت'
-                              title='تعديل الشفت'
-                            >
-                              <Icons.edit className='size-3.5' />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+            {/* Clean Pagination Bar */}
+            {totalPages > 1 && (
+              <div className='flex items-center justify-between rounded-2xl border border-border/80 bg-card px-4 py-2.5 text-xs font-bold'>
+                <span className='text-muted-foreground'>
+                  صفحة <strong className='font-mono text-foreground'>{page}</strong> من{' '}
+                  <strong className='font-mono text-foreground'>{totalPages}</strong>
+                </span>
+                <div className='flex items-center gap-2'>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className='h-9 rounded-xl px-3 font-bold'
+                  >
+                    السابق
+                  </Button>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className='h-9 rounded-xl px-3 font-bold'
+                  >
+                    التالي
+                  </Button>
+                </div>
               </div>
-              {total > PAGE_SIZE && (
-                <CardFooter className='justify-between'>
-                  <span className='text-muted-foreground text-xs font-medium tabular-nums'>
-                    إجمالي السجلات: {total} · صفحة {page}
-                  </span>
-                  <div className='flex items-center gap-2'>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      disabled={page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                      <Icons.chevronRight className='size-4' /> السابقة
-                    </Button>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      disabled={page >= totalPages}
-                      onClick={() => setPage((p) => p + 1)}
-                    >
-                      التالية <Icons.chevronLeft className='size-4' />
-                    </Button>
-                  </div>
-                </CardFooter>
-              )}
-            </Card>
-
-            {/* Mobile Pagination */}
-            {total > PAGE_SIZE && (
-              <Card className='md:hidden'>
-                <CardFooter className='justify-between'>
-                  <span className='text-muted-foreground text-xs font-medium tabular-nums'>
-                    صفحة {page}
-                  </span>
-                  <div className='flex items-center gap-2'>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      disabled={page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                      <Icons.chevronRight className='size-4' /> السابقة
-                    </Button>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      disabled={page >= totalPages}
-                      onClick={() => setPage((p) => p + 1)}
-                    >
-                      التالية <Icons.chevronLeft className='size-4' />
-                    </Button>
-                  </div>
-                </CardFooter>
-              </Card>
             )}
           </>
         )}
       </div>
 
-      {/* Edit Modal as Sheet */}
-      <Sheet open={!!editSession} onOpenChange={(open) => !open && closeEditModal()}>
-        <SheetContent className='sm:max-w-lg w-full p-0 flex flex-col'>
-          <SheetHeader className='p-6'>
-            <SheetTitle className='flex items-center gap-2 text-base font-bold'>
-              <Icons.edit className='text-primary size-4' />
-              تعديل شفت العمل
+      {/* Edit Shift Side Sheet (Slides from Left) */}
+      <Sheet
+        open={Boolean(editSession)}
+        onOpenChange={(open) => {
+          if (!open) setEditSession(null);
+        }}
+      >
+        <SheetContent
+          side='left'
+          showCloseButton={false}
+          className='flex h-full flex-col gap-4 overflow-y-auto p-5 sm:max-w-md'
+        >
+          <SheetHeader className='p-0'>
+            <SheetTitle className='text-base font-extrabold'>
+              تعديل بيانات الشفت — {editSession?.employee_name}
             </SheetTitle>
-            <SheetDescription>تعديل بيانات الشفت وساعات العمل وقراءات العدادات</SheetDescription>
           </SheetHeader>
 
-          <div className='flex-1 overflow-y-auto px-6 py-5 space-y-4 min-h-0'>
-            {/* Employee info header */}
-            <div className='bg-muted/50 border flex items-center gap-3 rounded-xl p-3'>
-              <div className='bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-full font-bold'>
-                <span className='text-sm'>{editSession?.employee_name?.charAt(0)}</span>
-              </div>
-              <div className='min-w-0'>
-                <p className='truncate text-sm font-bold'>{editSession?.employee_name}</p>
-                <p className='text-muted-foreground font-mono text-[11px]'>
-                  {editSession
-                    ? formatRiyadh(new Date(editSession.start_time), 'yyyy-MM-dd · hh:mm a', {
-                        locale: ar
-                      })
-                    : ''}
-                  {editSession?.end_time
-                    ? ` → ${formatRiyadh(new Date(editSession.end_time), 'hh:mm a', { locale: ar })}`
-                    : ''}
-                </p>
-              </div>
-            </div>
-
-            {/* Employee Change Selector */}
-            <div className='space-y-1.5'>
-              <Label className='flex items-center gap-1.5 text-xs font-semibold'>
-                <span className='inline-block size-2 rounded-full bg-amber-500'></span>
-                تغيير المندوب
-              </Label>
-              <EmployeeSearchSelect
-                employees={employees}
+          <form onSubmit={handleEditSave} className='flex flex-col gap-4'>
+            <div className='flex flex-col gap-1.5'>
+              <label className='text-xs font-bold text-foreground'>المندوب</label>
+              <select
                 value={editEmployeeId}
-                onChange={(val) => setEditEmployeeId(val)}
-                placeholder='اختر مندوباً آخر...'
+                onChange={(e) => setEditEmployeeId(e.target.value)}
+                className='h-11 rounded-xl border border-input bg-background px-3 text-base font-bold text-foreground md:text-sm'
+              >
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.key_number ? `#${emp.key_number} — ` : ''}
+                    {emp.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className='grid grid-cols-2 gap-3'>
+              <div className='flex flex-col gap-1.5'>
+                <label className='text-xs font-bold text-foreground'>عداد البداية</label>
+                <Input
+                  type='text'
+                  inputMode='decimal'
+                  value={editStartKm}
+                  onChange={(e) => setEditStartKm(toEnglishDigits(e.target.value))}
+                  className='h-11 rounded-xl font-mono text-base font-bold md:text-sm'
+                />
+              </div>
+              <div className='flex flex-col gap-1.5'>
+                <label className='text-xs font-bold text-foreground'>عداد النهاية</label>
+                <Input
+                  type='text'
+                  inputMode='decimal'
+                  value={editEndKm}
+                  onChange={(e) => setEditEndKm(toEnglishDigits(e.target.value))}
+                  className='h-11 rounded-xl font-mono text-base font-bold md:text-sm'
+                />
+              </div>
+            </div>
+
+            <div className='grid grid-cols-2 gap-3'>
+              <div className='flex flex-col gap-1.5'>
+                <label className='text-xs font-bold text-foreground'>عدد الطلبات</label>
+                <Input
+                  type='text'
+                  inputMode='numeric'
+                  value={editOrdersCount}
+                  onChange={(e) => setEditOrdersCount(toEnglishDigits(e.target.value))}
+                  className='h-11 rounded-xl font-mono text-base font-bold md:text-sm'
+                />
+              </div>
+              <div className='flex flex-col gap-1.5'>
+                <label className='text-xs font-bold text-foreground'>الوقود (ر.س)</label>
+                <Input
+                  type='text'
+                  inputMode='decimal'
+                  value={editFuelCost}
+                  onChange={(e) => setEditFuelCost(toEnglishDigits(e.target.value))}
+                  className='h-11 rounded-xl font-mono text-base font-bold md:text-sm'
+                />
+              </div>
+            </div>
+
+            <div className='flex flex-col gap-1.5'>
+              <label className='text-xs font-bold text-foreground'>وقت البداية</label>
+              <Input
+                type='datetime-local'
+                value={editStartTime}
+                onChange={(e) => setEditStartTime(e.target.value)}
+                className='h-11 rounded-xl font-mono text-base md:text-sm'
               />
-              {editEmployeeId !== editSession?.employee_id && (
-                <p className='text-foreground text-[11px] font-semibold'>
-                  سيتم نقل هذا الشفت إلى المندوب المحدد
-                </p>
+            </div>
+
+            <div className='flex flex-col gap-1.5'>
+              <label className='text-xs font-bold text-foreground'>وقت النهاية</label>
+              <Input
+                type='datetime-local'
+                value={editEndTime}
+                onChange={(e) => setEditEndTime(e.target.value)}
+                className='h-11 rounded-xl font-mono text-base md:text-sm'
+              />
+            </div>
+
+            <div className='flex items-center justify-between gap-2 pt-2'>
+              {editSession && (
+                <Button
+                  type='button'
+                  variant='outline'
+                  onClick={() => setDeleteTarget(editSession)}
+                  className='h-11 gap-1.5 rounded-xl border-rose-200 px-3.5 text-xs font-bold text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40'
+                >
+                  <Trash2 className='size-4' />
+                  <span>حذف الشفت</span>
+                </Button>
               )}
-            </div>
-
-            {/* Form Fields */}
-            <div className='space-y-3'>
-              <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
-                <div className='space-y-1.5'>
-                  <Label className='flex items-center gap-1.5 text-xs font-semibold'>
-                    <span className='inline-block size-2 rounded-full bg-emerald-500'></span>
-                    تاريخ ووقت البداية
-                  </Label>
-                  <Input
-                    type='datetime-local'
-                    value={editStartTime}
-                    onChange={(e) => setEditStartTime(e.target.value)}
-                    className='h-10 font-mono text-xs'
-                  />
-                </div>
-                <div className='space-y-1.5'>
-                  <Label className='flex items-center gap-1.5 text-xs font-semibold'>
-                    <span className='inline-block size-2 rounded-full bg-rose-500'></span>
-                    تاريخ ووقت النهاية
-                  </Label>
-                  <Input
-                    type='datetime-local'
-                    value={editEndTime}
-                    onChange={(e) => setEditEndTime(e.target.value)}
-                    className='h-10 font-mono text-xs'
-                  />
-                </div>
-              </div>
-
-              <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-semibold'>عداد البداية (كم)</Label>
-                  <Input
-                    type='text'
-                    inputMode='decimal'
-                    value={editStartKm}
-                    onChange={(e) => {
-                      const v = e.target.value.replace(/[^0-9.]/g, '');
-                      if ((v.match(/\./g) || []).length <= 1) {
-                        setEditStartKm(v);
-                      }
-                    }}
-                    className='h-10 font-mono'
-                  />
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-semibold'>عداد النهاية (كم)</Label>
-                  <Input
-                    type='text'
-                    inputMode='decimal'
-                    value={editEndKm}
-                    onChange={(e) => {
-                      const v = e.target.value.replace(/[^0-9.]/g, '');
-                      if ((v.match(/\./g) || []).length <= 1) {
-                        setEditEndKm(v);
-                      }
-                    }}
-                    placeholder={`أكبر من ${editSession?.start_km}`}
-                    className='h-10 font-mono'
-                  />
-                </div>
-              </div>
-
-              <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-semibold'>عدد الطلبات</Label>
-                  <Input
-                    type='text'
-                    inputMode='numeric'
-                    value={editOrdersCount}
-                    onChange={(e) => {
-                      const v = e.target.value.replace(/[^0-9]/g, '');
-                      setEditOrdersCount(v);
-                    }}
-                    className='h-10 font-mono'
-                  />
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-semibold'>تكلفة الوقود (ر.س)</Label>
-                  <Input
-                    type='text'
-                    inputMode='decimal'
-                    value={editFuelCost}
-                    onChange={(e) => {
-                      const v = e.target.value.replace(/[^0-9.]/g, '');
-                      if ((v.match(/\./g) || []).length <= 1) {
-                        setEditFuelCost(v);
-                      }
-                    }}
-                    className='h-10 font-mono'
-                  />
-                </div>
+              <div className='flex items-center gap-2'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  onClick={() => setEditSession(null)}
+                  className='h-11 rounded-xl px-4 font-bold'
+                >
+                  إلغاء
+                </Button>
+                <LoadingButton
+                  type='submit'
+                  loading={editMutation.isPending}
+                  loadingLabel='جاري الحفظ...'
+                  className='h-11 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-5 font-extrabold text-white'
+                >
+                  حفظ التعديلات
+                </LoadingButton>
               </div>
             </div>
-          </div>
+          </form>
+        </SheetContent>
+      </Sheet>
 
-          <SheetFooter className='p-4 border-t bg-muted/20 flex items-center justify-end gap-2'>
-            <Button variant='outline' onClick={closeEditModal} disabled={editMutation.isPending}>
-              إلغاء
-            </Button>
-            <Button
-              onClick={handleEditSave}
-              disabled={editMutation.isPending}
-              className='gap-2 font-medium'
+      {/* Delete Shift Confirmation Dialog */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent dir={dir}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>تأكيد حذف الشفت</AlertDialogTitle>
+            <AlertDialogDescription>
+              هل أنت متأكد من حذف شفت المندوب{' '}
+              <strong className='text-foreground'>{deleteTarget?.employee_name}</strong>
+              {deleteTarget?.start_time ? (
+                <>
+                  {' '}
+                  بتاريخ{' '}
+                  <strong className='font-mono text-foreground'>
+                    {formatRiyadh(new Date(deleteTarget.start_time), 'yyyy-MM-dd · hh:mm a', {
+                      locale: ar
+                    })}
+                  </strong>
+                </>
+              ) : null}{' '}
+              ({deleteTarget?.orders_count ?? 0} طلب)؟ سيتم إزالته من كشف الشفتات والتقارير والحضور.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className='gap-2'>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>إلغاء</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteMutation.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+              }}
+              className='bg-rose-600 text-white hover:bg-rose-700'
             >
-              {editMutation.isPending ? (
-                <Icons.spinner className='size-4 animate-spin' />
-              ) : (
-                <Icons.save className='size-4' />
-              )}
-              حفظ التعديلات
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
-
-      {/* Filter Modal as Sheet */}
-      <Sheet open={filterOpen} onOpenChange={setFilterOpen}>
-        <SheetContent className='sm:max-w-lg w-full p-0 flex flex-col'>
-          <SheetHeader className='p-6'>
-            <SheetTitle className='flex items-center gap-2 text-base font-bold'>
-              <Icons.adjustments className='text-primary size-4' />
-              تصفية كشف الشفتات
-            </SheetTitle>
-            <SheetDescription>حدد خيارات الفلترة حسب التاريخ والمندوب أو التطبيق</SheetDescription>
-          </SheetHeader>
-
-          <div className='flex-1 overflow-y-auto px-6 py-5 space-y-4 min-h-0'>
-            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-              <div className='space-y-1.5'>
-                <Label className='text-xs font-semibold'>من تاريخ</Label>
-                <Input
-                  type='date'
-                  value={tempStartDate}
-                  onChange={(e) => setTempStartDate(e.target.value)}
-                  className='h-10'
-                />
-              </div>
-              <div className='space-y-1.5'>
-                <Label className='text-xs font-semibold'>إلى تاريخ</Label>
-                <Input
-                  type='date'
-                  value={tempEndDate}
-                  onChange={(e) => setTempEndDate(e.target.value)}
-                  className='h-10'
-                />
-              </div>
-              <div className='space-y-1.5 sm:col-span-2'>
-                <Label className='text-xs font-semibold'>المندوب</Label>
-                <EmployeeSearchSelect
-                  employees={employees}
-                  value={tempEmployeeId}
-                  onChange={(val) => setTempEmployeeId(val)}
-                  allowAll
-                  allLabel='جميع المناديب'
-                  allValue=''
-                />
-              </div>
-              <div className='space-y-1.5 sm:col-span-2'>
-                <Label className='text-xs font-semibold'>التطبيق (App ID)</Label>
-                <Input
-                  placeholder='مثال: APP-99'
-                  value={tempApplicationId}
-                  onChange={(e) => setTempApplicationId(e.target.value)}
-                  className='h-10'
-                />
-              </div>
-            </div>
-          </div>
-
-          <SheetFooter className='p-4 border-t bg-muted/20 flex items-center justify-between gap-2'>
-            <Button variant='outline' onClick={resetFilters} className='gap-1.5 text-xs'>
-              <Icons.refresh className='size-3.5' />
-              مسح الكل
-            </Button>
-            <div className='flex items-center gap-2'>
-              <Button variant='ghost' onClick={() => setFilterOpen(false)}>
-                إلغاء
-              </Button>
-              <Button onClick={applyFilters} className='gap-2 font-medium'>
-                <Icons.search className='size-4' />
-                تطبيق الفلترة
-              </Button>
-            </div>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+              {deleteMutation.isPending ? 'جاري الحذف...' : 'نعم، احذف الشفت'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageContainer>
-  );
-}
-
-function Field({
-  label,
-  value,
-  tone = 'default'
-}: {
-  label: string;
-  value: string;
-  tone?: 'default' | 'amber' | 'emerald' | 'rose' | 'blue';
-}) {
-  const classMap: Record<string, string> = {
-    default: '',
-    amber: 'text-foreground font-bold',
-    emerald: 'text-foreground',
-    rose: 'text-foreground',
-    blue: 'text-foreground'
-  };
-  const toneClasses = classMap[tone] || '';
-  return (
-    <div className='bg-muted rounded-lg px-2.5 py-2'>
-      <p className='text-muted-foreground text-[10px] font-semibold uppercase tracking-wider'>
-        {label}
-      </p>
-      <p className={cn('mt-0.5 truncate text-xs font-bold tabular-nums', toneClasses)}>{value}</p>
-    </div>
   );
 }

@@ -192,6 +192,10 @@ export const employeeApi = {
 
 // Work Session API
 export const workApi = {
+  deleteWorkSession: async (sessionId: string) => {
+    const res = await apiClient.delete<{ message: string; id: string }>(`/work/${sessionId}`);
+    return res.data;
+  },
   startWork: async (
     employee_id: string,
     start_km: number,
@@ -712,6 +716,13 @@ export const investigationApi = {
 export const attendanceApi = {
   getAttendance: async (date: string) => {
     const res = await apiClient.get<AttendanceResponse>('/attendance', { params: { date } });
+    return res.data;
+  },
+  getMonthAttendance: async (month: string) => {
+    const res = await apiClient.get<{
+      month: string;
+      data: Array<{ employee_id: string; date: string; status: string; note: string }>;
+    }>('/attendance/month', { params: { month } });
     return res.data;
   },
   toggle: async (employeeId: string, date: string, status: string, note?: string) => {

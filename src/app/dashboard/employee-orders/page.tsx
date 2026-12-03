@@ -1,27 +1,17 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
-import { reportApi, employeeApi, branchApi, workApi } from '@/lib/aams/services';
+import { reportApi, employeeApi, workApi } from '@/lib/aams/services';
 import { formatRiyadh } from '@/lib/aams/riyadh-time';
 import { useLocale } from '@/components/layout/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { smartMatch } from '@/lib/aams/smart-search';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -31,83 +21,48 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle
-} from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { TableSkeleton } from '@/components/aams/skeletons';
-import { Icons } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { ar } from 'date-fns/locale';
 import {
-  Package,
   CheckCircle2,
   Clock,
-  Users,
-  Route,
-  Fuel,
-  Trophy,
-  Crown,
-  Search,
-  Download,
-  Printer,
-  RefreshCw,
-  Calendar,
-  Building2,
   Eye,
-  ArrowUpRight,
-  SlidersHorizontal,
-  Sparkles,
-  Bike
+  Fuel,
+  Package,
+  RefreshCw,
+  Route,
+  Target,
+  Trophy
 } from 'lucide-react';
-import type { Branch, Employee, PaginatedResponse, WorkSessionDetail } from '@/types/aams';
+import type { Employee, PaginatedResponse, WorkSessionDetail } from '@/types/aams';
 
-type PeriodPreset = 'month' | 'today' | 'week' | 'custom' | 'all';
-type ActivityFilter = 'all' | 'with_orders' | 'has_pending' | 'target_achieved' | 'zero_orders';
-type SortByOption =
-  | 'total_orders_desc'
-  | 'approved_orders_desc'
-  | 'pending_orders_desc'
-  | 'distance_desc'
-  | 'shifts_desc'
-  | 'name_asc';
+type PeriodPreset = 'today' | 'week' | 'month' | 'custom';
+type ActivityFilter = 'all' | 'target_achieved' | 'with_orders' | 'has_pending' | 'zero_orders';
 
+const DAILY_TARGET_ORDERS = 17;
 const MONTHLY_TARGET_ORDERS = 460;
-const BASE_TARGET_SALARY = 2800;
-const EXTRA_ORDER_BONUS_SAR = 6;
 
-export interface EmployeeOrdersSummaryRow {
+interface EmployeeOrdersRow {
   employee_id: string;
   employee_name: string;
-  employee_number: string;
+  key_number: string;
   national_id: string;
   phone: string;
   personal_image: string;
-  branch_id: string;
   branch_name: string;
-  motorcycle_number: string;
   application_type: string;
   application_id: string;
   job_role: string;
   approved_orders: number;
   pending_orders: number;
   total_orders: number;
-  approved_shifts_count: number;
-  pending_shifts_count: number;
-  active_shifts_count: number;
-  total_shifts_count: number;
   working_days_count: number;
   total_distance_km: number;
   total_fuel_cost: number;
-  avg_orders_per_day: number;
   target_percent: number;
-  expected_salary: number;
-  last_shift_date: string | null;
   sessions: WorkSessionDetail[];
 }
 
@@ -118,73 +73,42 @@ function formatDateInput(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-function getAppLabel(appType?: string, appId?: string): string {
-  const raw = (appType || appId || '').toLowerCase().trim();
-  if (!raw) return 'غير محدد';
-  if (raw.includes('keeta') || raw.includes('كيتا')) return 'كيتا (Keeta)';
-  if (raw.includes('ninja') || raw.includes('نينجا')) return 'نينجا (Ninja)';
-  if (raw.includes('hunger') || raw.includes('هنقر')) return 'هنقرستيشن';
-  if (raw.includes('jahez') || raw.includes('جاهز')) return 'جاهز (Jahez)';
-  if (raw.includes('toyou') || raw.includes('toyo') || raw.includes('تويو')) return 'تويو (ToYou)';
-  if (raw.includes('mrsool') || raw.includes('مرسول')) return 'مرسول (Mrsool)';
-  if (raw.includes('chef') || raw.includes('شيفز')) return 'ذا شيفز';
-  return appType || appId || 'غير محدد';
-}
-
-function getAppBadgeClass(appType?: string, appId?: string): string {
-  const raw = (appType || appId || '').toLowerCase().trim();
+function getAppVisual(appType?: string, appId?: string) {
+  const raw = `${appType || ''} ${appId || ''}`.toLowerCase();
   if (raw.includes('keeta') || raw.includes('كيتا')) {
-    return 'bg-amber-500/15 text-amber-700 border-amber-500/30 dark:text-amber-300';
+    return { key: 'KEETA', label: 'كيتا', logo: '/keeta.png' };
   }
   if (raw.includes('ninja') || raw.includes('نينجا')) {
-    return 'bg-rose-500/15 text-rose-700 border-rose-500/30 dark:text-rose-300';
+    return { key: 'NINJA', label: 'نينجا', logo: '/ninja.png' };
   }
-  if (raw.includes('hunger') || raw.includes('هنقر')) {
-    return 'bg-yellow-500/15 text-yellow-700 border-yellow-500/30 dark:text-yellow-300';
+  if (raw.includes('hunger') || raw.includes('هنجر') || raw.includes('هنقر')) {
+    return { key: 'HUNGER', label: 'هنقرستيشن', logo: '/hungerstation.png' };
   }
-  if (raw.includes('jahez') || raw.includes('جاهز')) {
-    return 'bg-red-500/15 text-red-700 border-red-500/30 dark:text-red-300';
+  if (raw.includes('toyou') || raw.includes('toyo') || raw.includes('تو يو')) {
+    return { key: 'TOYOU', label: 'تو يو', logo: '/toyou.png' };
   }
-  return 'bg-primary/10 text-primary border-primary/20';
-}
-
-function calculateExpectedSalary(orders: number): number {
-  if (orders <= 0) return 0;
-  if (orders <= MONTHLY_TARGET_ORDERS) {
-    return Math.round((orders / MONTHLY_TARGET_ORDERS) * BASE_TARGET_SALARY);
-  }
-  const extraOrders = orders - MONTHLY_TARGET_ORDERS;
-  return BASE_TARGET_SALARY + extraOrders * EXTRA_ORDER_BONUS_SAR;
+  return { key: 'OTHER', label: appType?.trim() || 'عام', logo: '' };
 }
 
 export default function EmployeeTotalOrdersPage() {
   const { dir } = useLocale();
   const queryClient = useQueryClient();
+  const [searchQuery, setSearchQuery] = usePageSearch(
+    'ابحث باسم المندوب، رقم المفتاح، الفرع، أو التطبيق...'
+  );
 
-  // Period state
   const [periodPreset, setPeriodPreset] = useState<PeriodPreset>('month');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   });
-  const [customStartDate, setCustomStartDate] = useState<string>(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-  });
+  const [customStartDate, setCustomStartDate] = useState<string>(() => formatDateInput(new Date()));
   const [customEndDate, setCustomEndDate] = useState<string>(() => formatDateInput(new Date()));
 
-  // Filters state
-  const [searchQuery, setSearchQuery] = usePageSearch('ابحث في طلبات المناديب بالاسم أو الهوية...');
-  const [selectedBranch, setSelectedBranch] = useState<string>('ALL');
   const [selectedApp, setSelectedApp] = useState<string>('ALL');
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('all');
-  const [sortBy, setSortBy] = useState<SortByOption>('total_orders_desc');
-
-  // Side Sheet state for viewing an employee's detailed shift breakdown
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
-  const [approvingAllForEmp, setApprovingAllForEmp] = useState(false);
 
-  // Sync deep-linked ?employeeId= and ?search= from Dashboard Top Performers cards
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
@@ -194,1320 +118,746 @@ export default function EmployeeTotalOrdersPage() {
     if (q) setSearchQuery(q);
   }, [setSearchQuery]);
 
-  // Compute effective start_date and end_date for the API query
-  const dateRange = useMemo(() => {
+  // Compute date range + accurate dynamic target for the selected period
+  const { start_date, end_date, periodTarget, periodTargetLabel } = useMemo(() => {
     const now = new Date();
     const todayStr = formatDateInput(now);
 
     if (periodPreset === 'today') {
-      return { start_date: todayStr, end_date: todayStr, label: `اليوم (${todayStr})` };
-    }
-
-    if (periodPreset === 'week') {
-      const d = new Date(now);
-      const day = d.getDay();
-      const diffToSaturday = (day + 1) % 7;
-      d.setDate(d.getDate() - diffToSaturday);
-      const startStr = formatDateInput(d);
       return {
-        start_date: startStr,
+        start_date: todayStr,
         end_date: todayStr,
-        label: `هذا الأسبوع (${startStr} إلى ${todayStr})`
+        periodTarget: DAILY_TARGET_ORDERS,
+        periodTargetLabel: `تارجت اليوم (${DAILY_TARGET_ORDERS} طلب)`
       };
     }
 
-    if (periodPreset === 'month') {
-      const [y, m] = selectedMonth.split('-').map(Number);
-      const startStr = `${y}-${String(m).padStart(2, '0')}-01`;
-      const lastDay = new Date(y, m, 0).getDate();
-      const endStr = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    if (periodPreset === 'week') {
+      // Fixed monthly weeks: 1–7, 8–14, 15–21, 22–28, 29–end of month (never spills into previous month)
+      const year = now.getFullYear();
+      const monthIdx = now.getMonth();
+      const dayOfMonth = now.getDate();
+      const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+      const weekIndex = Math.floor((dayOfMonth - 1) / 7);
+      const startDay = weekIndex * 7 + 1;
+      const endDay = Math.min(daysInMonth, startDay + 6);
+      const startD = new Date(year, monthIdx, startDay);
+      const endD = new Date(year, monthIdx, endDay);
+      const elapsedDaysInWeek = Math.max(1, dayOfMonth - startDay + 1);
+      const target = Math.min(MONTHLY_TARGET_ORDERS, elapsedDaysInWeek * DAILY_TARGET_ORDERS);
       return {
-        start_date: startStr,
-        end_date: endStr,
-        label: `شهر ${selectedMonth}`
+        start_date: formatDateInput(startD),
+        end_date: formatDateInput(endD),
+        periodTarget: target,
+        periodTargetLabel: `الأسبوع ${weekIndex + 1} (${startDay}–${endDay}) · التارجت ${target} طلب`
       };
     }
 
     if (periodPreset === 'custom') {
+      const sStr = customStartDate || todayStr;
+      const eStr = customEndDate || sStr;
+      const sDt = new Date(sStr + 'T00:00:00');
+      const eDt = new Date(eStr + 'T00:00:00');
+      const diffDays = Math.max(
+        1,
+        Math.round(Math.abs(eDt.getTime() - sDt.getTime()) / (1000 * 60 * 60 * 24)) + 1
+      );
+      const target =
+        diffDays >= 27
+          ? MONTHLY_TARGET_ORDERS
+          : Math.min(MONTHLY_TARGET_ORDERS, diffDays * DAILY_TARGET_ORDERS);
       return {
-        start_date: customStartDate || undefined,
-        end_date: customEndDate || undefined,
-        label: `من ${customStartDate || 'البداية'} إلى ${customEndDate || 'اليوم'}`
+        start_date: sStr,
+        end_date: eStr,
+        periodTarget: target,
+        periodTargetLabel:
+          diffDays === 1
+            ? `تارجت اليوم (${DAILY_TARGET_ORDERS} طلب)`
+            : `تارجت ${diffDays} أيام (${target} طلب)`
       };
     }
 
-    return { start_date: undefined, end_date: undefined, label: 'جميع الأوقات' };
+    // Default: full month
+    const [y, m] = selectedMonth.split('-').map(Number);
+    const startStr = `${y}-${String(m).padStart(2, '0')}-01`;
+    const lastDay = new Date(y, m, 0).getDate();
+    const endStr = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    return {
+      start_date: startStr,
+      end_date: endStr,
+      periodTarget: MONTHLY_TARGET_ORDERS,
+      periodTargetLabel: `تارجت الشهر (${MONTHLY_TARGET_ORDERS} طلب)`
+    };
   }, [periodPreset, selectedMonth, customStartDate, customEndDate]);
 
-  // Month Navigation
-  const handlePrevMonth = () => {
-    const [y, m] = selectedMonth.split('-').map(Number);
-    const date = new Date(y, m - 2, 1);
-    setSelectedMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`);
-  };
-
-  const handleNextMonth = () => {
-    const [y, m] = selectedMonth.split('-').map(Number);
-    const date = new Date(y, m, 1);
-    setSelectedMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`);
-  };
-
-  // 1. Fetch All Employees
-  const {
-    data: employeesRes,
-    isLoading: isLoadingEmployees,
-    refetch: refetchEmployees
-  } = useOfflineQuery<PaginatedResponse<Employee>>({
+  const { data: employeesRes, isLoading: loadingEmps } = useOfflineQuery<
+    PaginatedResponse<Employee>
+  >({
     queryKey: ['all-employees-for-orders-summary'],
     queryFn: () => employeeApi.getAll({ limit: 1000 }),
     cacheKey: 'all_employees_orders_summary'
   });
 
-  // 2. Fetch Branches
-  const { data: branches = [] } = useOfflineQuery<Branch[]>({
-    queryKey: ['branches-list'],
-    queryFn: () => branchApi.getAll(),
-    cacheKey: 'branches_list'
-  });
-
-  // 3. Fetch Work Sessions / Reports for the selected date range
   const {
     data: reportsRes,
-    isLoading: isLoadingReports,
-    isFetching: isFetchingReports,
-    refetch: refetchReports
+    isLoading: loadingReports,
+    isFetching,
+    refetch
   } = useOfflineQuery<{
     data: WorkSessionDetail[];
     total: number;
     page: number;
     limit: number;
   }>({
-    queryKey: ['employee-orders-reports', dateRange.start_date, dateRange.end_date],
+    queryKey: ['employee-orders-reports', start_date, end_date],
     queryFn: () =>
       reportApi.getReports({
-        start_date: dateRange.start_date,
-        end_date: dateRange.end_date,
+        start_date,
+        end_date,
         page: 1,
         limit: 5000
       }),
-    cacheKey: `employee_orders_reports_${dateRange.start_date || 'all'}_${dateRange.end_date || 'all'}`
+    cacheKey: `employee_orders_reports_${start_date}_${end_date}`
   });
 
-  // Supervisor Single Shift Review Mutation
   const reviewMutation = useMutation({
     mutationFn: (sessionId: string) =>
       workApi.reviewWorkSession(sessionId, { is_reviewed: true, review_notes: '' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['employee-orders-reports'] });
       queryClient.invalidateQueries({ queryKey: ['reports'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      toast.success('تم اعتماد الشفت والطلبات بنجاح');
+      toast.success('تم اعتماد الشفت بنجاح');
     },
-    onError: () => {
-      toast.error('فشل في اعتماد الشفت');
-    }
+    onError: () => toast.error('فشل اعتماد الشفت')
   });
 
-  // Aggregate Orders & Shifts per Employee
-  const aggregatedRows = useMemo<EmployeeOrdersSummaryRow[]>(() => {
+  const aggregatedRows = useMemo<EmployeeOrdersRow[]>(() => {
     const employees = employeesRes?.data ?? [];
     const sessions = reportsRes?.data ?? [];
+    const map = new Map<string, EmployeeOrdersRow>();
+    const daysMap = new Map<string, Set<string>>();
 
-    const map = new Map<string, EmployeeOrdersSummaryRow>();
-    const workingDaysTracker = new Map<string, Set<string>>();
-
-    // Initialize from employee directory
     for (const emp of employees) {
       map.set(emp.id, {
         employee_id: emp.id,
         employee_name: emp.name || 'مندوب',
-        employee_number: emp.employee_number || '',
+        key_number: emp.key_number || '',
         national_id: emp.national_id || '',
         phone: emp.phone || '',
         personal_image: emp.personal_image || '',
-        branch_id: emp.branch_id || emp.branch?.id || '',
-        branch_name: emp.branch?.name || 'غير محدد',
-        motorcycle_number: emp.motorcycle_number || '',
+        branch_name: emp.branch?.name || '',
         application_type: emp.application_type || '',
         application_id: emp.application_id || '',
         job_role: emp.job_role || 'DRIVER',
         approved_orders: 0,
         pending_orders: 0,
         total_orders: 0,
-        approved_shifts_count: 0,
-        pending_shifts_count: 0,
-        active_shifts_count: 0,
-        total_shifts_count: 0,
         working_days_count: 0,
         total_distance_km: 0,
         total_fuel_cost: 0,
-        avg_orders_per_day: 0,
         target_percent: 0,
-        expected_salary: 0,
-        last_shift_date: null,
         sessions: []
       });
-      workingDaysTracker.set(emp.id, new Set<string>());
+      daysMap.set(emp.id, new Set<string>());
     }
 
-    // Aggregate sessions
     for (const s of sessions) {
-      const empId = s.employee_id;
+      const empId = s.employee_id || s.employee?.id;
       if (!empId) continue;
-
-      if (!map.has(empId)) {
-        map.set(empId, {
+      let row = map.get(empId);
+      if (!row) {
+        row = {
           employee_id: empId,
-          employee_name: s.employee_name || 'مندوب',
-          employee_number: s.employee?.employee_number || '',
-          national_id: s.national_id || s.employee?.national_id || '',
-          phone: s.employee?.phone || '',
-          personal_image: s.personal_image || s.employee?.personal_image || '',
-          branch_id: s.employee?.branch_id || '',
-          branch_name: s.branch_name || s.employee?.branch?.name || 'غير محدد',
-          motorcycle_number: s.motorcycle_number || s.employee?.motorcycle_number || '',
-          application_type: s.application_type || s.employee?.application_type || '',
-          application_id: s.application_id || s.employee?.application_id || '',
-          job_role: s.employee?.job_role || 'DRIVER',
+          employee_name: s.employee_name || s.employee?.name || 'مندوب',
+          key_number: s.employee?.key_number || '',
+          national_id: '',
+          phone: '',
+          personal_image: '',
+          branch_name: s.branch_name || '',
+          application_type: s.application_type || '',
+          application_id: s.application_id || '',
+          job_role: 'DRIVER',
           approved_orders: 0,
           pending_orders: 0,
           total_orders: 0,
-          approved_shifts_count: 0,
-          pending_shifts_count: 0,
-          active_shifts_count: 0,
-          total_shifts_count: 0,
           working_days_count: 0,
           total_distance_km: 0,
           total_fuel_cost: 0,
-          avg_orders_per_day: 0,
           target_percent: 0,
-          expected_salary: 0,
-          last_shift_date: null,
           sessions: []
-        });
-        workingDaysTracker.set(empId, new Set<string>());
+        };
+        map.set(empId, row);
+        daysMap.set(empId, new Set<string>());
       }
 
-      const row = map.get(empId)!;
-      const daysSet = workingDaysTracker.get(empId)!;
+      const orders = Number(s.orders_count || 0);
+      row.total_orders += orders;
+      if (s.is_reviewed) row.approved_orders += orders;
+      else if (s.status !== 'ACTIVE') row.pending_orders += orders;
 
+      row.total_distance_km += Number(s.distance || 0);
+      row.total_fuel_cost += Number(s.fuel_cost || 0);
+      if (s.start_time) daysMap.get(empId)?.add(String(s.start_time).slice(0, 10));
       row.sessions.push(s);
-      row.total_shifts_count += 1;
-
-      const orders = Math.max(0, Number(s.orders_count) || 0);
-      const dist = Math.max(
-        0,
-        Number(s.distance) ||
-          (Number(s.end_km) > Number(s.start_km) ? Number(s.end_km) - Number(s.start_km) : 0)
-      );
-      const fuel = Math.max(0, Number(s.fuel_cost) || 0);
-
-      if (s.status === 'ACTIVE') {
-        row.active_shifts_count += 1;
-      } else if (s.is_reviewed) {
-        row.approved_shifts_count += 1;
-        row.approved_orders += orders;
-      } else {
-        row.pending_shifts_count += 1;
-        row.pending_orders += orders;
-      }
-
-      row.total_orders = row.approved_orders + row.pending_orders;
-      row.total_distance_km = Math.round((row.total_distance_km + dist) * 10) / 10;
-      row.total_fuel_cost = Math.round((row.total_fuel_cost + fuel) * 100) / 100;
-
-      if (s.start_time) {
-        const dayKey = s.start_time.slice(0, 10);
-        daysSet.add(dayKey);
-        if (!row.last_shift_date || s.start_time > row.last_shift_date) {
-          row.last_shift_date = s.start_time;
-        }
-      }
-
-      if (!row.application_id && s.application_id) {
-        row.application_id = s.application_id;
-      }
-      if (!row.application_type && s.application_type) {
-        row.application_type = s.application_type;
-      }
-      if (row.branch_name === 'غير محدد' && s.branch_name) {
-        row.branch_name = s.branch_name;
-      }
     }
 
-    // Finalize derived metrics per employee
-    for (const [empId, row] of map.entries()) {
-      const daysCount = workingDaysTracker.get(empId)?.size ?? 0;
-      row.working_days_count = daysCount;
-      row.avg_orders_per_day =
-        daysCount > 0 ? Math.round((row.total_orders / daysCount) * 10) / 10 : 0;
-      row.target_percent = Math.min(
-        100,
-        Math.round((row.total_orders / MONTHLY_TARGET_ORDERS) * 100)
+    const result: EmployeeOrdersRow[] = [];
+    map.forEach((row, empId) => {
+      row.working_days_count = daysMap.get(empId)?.size || 0;
+      row.target_percent =
+        periodTarget > 0 ? Math.min(100, Math.round((row.total_orders / periodTarget) * 100)) : 0;
+      row.sessions.sort(
+        (a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime()
       );
-      row.expected_salary = calculateExpectedSalary(row.approved_orders);
-      // Sort employee sessions newest first
-      row.sessions.sort((a, b) => (b.start_time || '').localeCompare(a.start_time || ''));
-    }
+      result.push(row);
+    });
 
-    return Array.from(map.values());
-  }, [employeesRes?.data, reportsRes?.data]);
+    return result.sort((a, b) => b.total_orders - a.total_orders);
+  }, [employeesRes, reportsRes, periodTarget]);
 
-  // Apply Search, Branch, Application, Activity Filters & Sorting
-  const filteredRows = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+  const rows = useMemo(() => {
+    const q = searchQuery.trim();
+    return aggregatedRows.filter((row) => {
+      // Hide non-drivers unless searching or they actually have orders
+      const role = String(row.job_role || '').toUpperCase();
+      if (!q && role && role !== 'DRIVER' && row.total_orders === 0) return false;
 
-    const filtered = aggregatedRows.filter((row) => {
-      // Smart Arabic & typo-tolerant search filter
-      if (q) {
-        if (
-          !smartMatch(
-            searchQuery,
-            row.employee_name,
-            row.national_id,
-            row.employee_number,
-            row.phone,
-            row.motorcycle_number,
-            row.application_id
-          )
-        ) {
-          return false;
-        }
-      }
-
-      // Branch filter
-      if (selectedBranch !== 'ALL') {
-        if (row.branch_id !== selectedBranch && row.branch_name !== selectedBranch) {
-          return false;
-        }
-      }
-
-      // Application filter
       if (selectedApp !== 'ALL') {
-        const combinedApp = `${row.application_type} ${row.application_id}`.toLowerCase();
-        if (!combinedApp.includes(selectedApp.toLowerCase())) {
-          return false;
-        }
+        const vis = getAppVisual(row.application_type, row.application_id);
+        if (vis.key !== selectedApp) return false;
       }
 
-      // Activity filter
+      if (activityFilter === 'target_achieved' && row.total_orders < periodTarget) return false;
       if (activityFilter === 'with_orders' && row.total_orders <= 0) return false;
-      if (
-        activityFilter === 'has_pending' &&
-        row.pending_orders <= 0 &&
-        row.pending_shifts_count <= 0
-      )
-        return false;
-      if (activityFilter === 'target_achieved' && row.total_orders < MONTHLY_TARGET_ORDERS)
-        return false;
+      if (activityFilter === 'has_pending' && row.pending_orders <= 0) return false;
       if (activityFilter === 'zero_orders' && row.total_orders > 0) return false;
 
+      if (q) {
+        const vis = getAppVisual(row.application_type, row.application_id);
+        return smartMatch(q, [
+          row.employee_name,
+          row.key_number,
+          row.national_id,
+          row.branch_name,
+          vis.label
+        ]);
+      }
       return true;
     });
+  }, [aggregatedRows, searchQuery, selectedApp, activityFilter, periodTarget]);
 
-    // Sort
-    filtered.sort((a, b) => {
-      switch (sortBy) {
-        case 'total_orders_desc':
-          if (b.total_orders !== a.total_orders) return b.total_orders - a.total_orders;
-          return b.approved_orders - a.approved_orders;
-        case 'approved_orders_desc':
-          if (b.approved_orders !== a.approved_orders) return b.approved_orders - a.approved_orders;
-          return b.total_orders - a.total_orders;
-        case 'pending_orders_desc':
-          if (b.pending_orders !== a.pending_orders) return b.pending_orders - a.pending_orders;
-          return b.pending_shifts_count - a.pending_shifts_count;
-        case 'distance_desc':
-          return b.total_distance_km - a.total_distance_km;
-        case 'shifts_desc':
-          return b.total_shifts_count - a.total_shifts_count;
-        case 'name_asc':
-          return a.employee_name.localeCompare(b.employee_name, 'ar');
-        default:
-          return b.total_orders - a.total_orders;
-      }
+  const totals = useMemo(() => {
+    let orders = 0;
+    let pending = 0;
+    let achieved = 0;
+    let km = 0;
+    let fuel = 0;
+    rows.forEach((r) => {
+      orders += r.total_orders;
+      pending += r.pending_orders;
+      if (r.total_orders >= periodTarget) achieved++;
+      km += r.total_distance_km;
+      fuel += r.total_fuel_cost;
     });
+    return { orders, pending, achieved, km, fuel };
+  }, [rows, periodTarget]);
 
-    return filtered;
-  }, [aggregatedRows, searchQuery, selectedBranch, selectedApp, activityFilter, sortBy]);
-
-  // Summary KPIs across filtered rows
-  const summaryStats = useMemo(() => {
-    let totalApprovedOrders = 0;
-    let totalPendingOrders = 0;
-    let overallOrders = 0;
-    let totalShifts = 0;
-    let pendingShifts = 0;
-    let totalDistance = 0;
-    let totalFuel = 0;
-    let activeEmployeesWithOrders = 0;
-    let targetAchievedCount = 0;
-
-    for (const r of filteredRows) {
-      totalApprovedOrders += r.approved_orders;
-      totalPendingOrders += r.pending_orders;
-      overallOrders += r.total_orders;
-      totalShifts += r.total_shifts_count;
-      pendingShifts += r.pending_shifts_count;
-      totalDistance += r.total_distance_km;
-      totalFuel += r.total_fuel_cost;
-      if (r.total_orders > 0) activeEmployeesWithOrders += 1;
-      if (r.total_orders >= MONTHLY_TARGET_ORDERS) targetAchievedCount += 1;
-    }
-
-    const avgPerActiveEmp =
-      activeEmployeesWithOrders > 0 ? Math.round(overallOrders / activeEmployeesWithOrders) : 0;
-
-    return {
-      totalApprovedOrders,
-      totalPendingOrders,
-      overallOrders,
-      totalShifts,
-      pendingShifts,
-      totalDistance: Math.round(totalDistance * 10) / 10,
-      totalFuel: Math.round(totalFuel * 100) / 100,
-      activeEmployeesWithOrders,
-      targetAchievedCount,
-      avgPerActiveEmp
-    };
-  }, [filteredRows]);
-
-  // Selected Employee for the Side Sheet
-  const selectedEmployee = useMemo(
-    () => aggregatedRows.find((r) => r.employee_id === selectedEmployeeId) ?? null,
+  const selectedRow = useMemo(
+    () => aggregatedRows.find((r) => r.employee_id === selectedEmployeeId) || null,
     [aggregatedRows, selectedEmployeeId]
   );
 
-  // Bulk approve all pending shifts for the selected employee
-  const handleApproveAllForEmployee = async (emp: EmployeeOrdersSummaryRow) => {
-    const pendingList = emp.sessions.filter((s) => !s.is_reviewed && s.status !== 'ACTIVE');
-    if (!pendingList.length) return;
-
-    setApprovingAllForEmp(true);
-    try {
-      await Promise.all(
-        pendingList.map((s) =>
-          workApi.reviewWorkSession(s.id, { is_reviewed: true, review_notes: '' })
-        )
-      );
-      await queryClient.invalidateQueries({ queryKey: ['employee-orders-reports'] });
-      await queryClient.invalidateQueries({ queryKey: ['reports'] });
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      toast.success(`تم اعتماد ${pendingList.length} شفت للمندوب ${emp.employee_name} بنجاح!`);
-    } catch {
-      toast.error('حدث خطأ أثناء اعتماد بعض الشفتات');
-    } finally {
-      setApprovingAllForEmp(false);
-    }
-  };
-
-  // Export filtered table to Excel-compatible CSV (with UTF-8 BOM)
-  const handleExportCSV = () => {
-    if (!filteredRows.length) {
-      toast.error('لا توجد بيانات لتصديرها');
-      return;
-    }
-
-    const headers = [
-      'الترتيب',
-      'اسم الموظف',
-      'رقم الهوية',
-      'الرقم الوظيفي',
-      'الفرع',
-      'التطبيق',
-      'معرف التطبيق',
-      'رقم الدراجة',
-      'أيام العمل الفعلية',
-      'عدد الشفتات',
-      'الطلبات المعتمدة',
-      'الطلبات قيد المراجعة',
-      'إجمالي الطلبات',
-      'متوسط الطلبات يومياً',
-      'نسبة التارجت (460)%',
-      'الراتب المتوقع (ر.س)',
-      'إجمالي المسافة (كم)',
-      'إجمالي الوقود (ر.س)'
-    ];
-
-    const escapeCsv = (val: string | number) => {
-      const str = String(val ?? '').replace(/"/g, '""');
-      return `"${str}"`;
-    };
-
-    const csvLines = [
-      headers.map(escapeCsv).join(','),
-      ...filteredRows.map((r, idx) =>
-        [
-          idx + 1,
-          r.employee_name,
-          r.national_id,
-          r.employee_number || '-',
-          r.branch_name,
-          getAppLabel(r.application_type, r.application_id),
-          r.application_id || '-',
-          r.motorcycle_number || '-',
-          r.working_days_count,
-          r.total_shifts_count,
-          r.approved_orders,
-          r.pending_orders,
-          r.total_orders,
-          r.avg_orders_per_day,
-          `${r.target_percent}%`,
-          r.expected_salary,
-          r.total_distance_km,
-          r.total_fuel_cost
-        ]
-          .map(escapeCsv)
-          .join(',')
-      )
-    ];
-
-    const bom = '\uFEFF';
-    const blob = new Blob([bom + csvLines.join('\r\n')], {
-      type: 'text/csv;charset=utf-8;'
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `إجمالي_طلبات_الموظفين_${dateRange.label.replace(/\s+/g, '_')}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-    toast.success('تم تصدير جدول إجمالي طلبات الموظفين بنجاح!');
-  };
-
-  const handleRefresh = () => {
-    refetchEmployees();
-    refetchReports();
-    toast.success('جاري تحديث البيانات...');
-  };
-
-  const isLoading = isLoadingEmployees || isLoadingReports;
+  const isLoading = loadingEmps || loadingReports;
 
   return (
-    <PageContainer
-      pageTitle='إجمالي طلبات الموظفين'
-      pageDescription='متابعة تفصيلية لإجمالي الطلبات المعتمدة، الطلبات بانتظار المصادقة، أيام العمل، ونسبة تحقيق التارجت لكل موظف'
-      pageHeaderAction={
-        <div className='no-print flex flex-wrap items-center gap-2'>
+    <PageContainer>
+      <div className='flex flex-col gap-4' dir={dir}>
+        {/* Single-Row Clean Header */}
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+          <div className='flex flex-wrap items-center gap-2.5'>
+            <h1 className='text-xl font-black tracking-tight text-foreground'>طلبات المناديب</h1>
+            <Badge className='gap-1 rounded-full bg-[#e15200]/15 px-3 py-1 text-xs font-extrabold text-[#e15200] hover:bg-[#e15200]/15 dark:text-[#ff8d4c]'>
+              <Target className='size-3.5' />
+              <span>{periodTargetLabel}</span>
+            </Badge>
+          </div>
+
           <Button
+            type='button'
             variant='outline'
-            size='sm'
-            onClick={handleRefresh}
-            disabled={isFetchingReports}
-            className='gap-1.5 font-semibold'
+            size='icon'
+            onClick={() => void refetch()}
+            disabled={isFetching}
+            className='size-10 rounded-xl'
+            aria-label='تحديث'
           >
-            <RefreshCw className={cn('size-4', isFetchingReports && 'animate-spin')} />
-            تحديث
-          </Button>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => window.print()}
-            className='gap-1.5 font-semibold'
-          >
-            <Printer className='size-4' />
-            طباعة
-          </Button>
-          <Button
-            size='sm'
-            onClick={handleExportCSV}
-            disabled={!filteredRows.length}
-            className='gap-1.5 bg-emerald-600 font-bold text-white hover:bg-emerald-700'
-          >
-            <Download className='size-4' />
-            تصدير Excel
+            <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} />
           </Button>
         </div>
-      }
-    >
-      <div className='flex flex-col gap-5' dir={dir}>
-        {/* Period Filter Bar */}
-        <Card className='no-print border-border/70 shadow-xs'>
-          <CardContent className='p-4'>
-            <div className='flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between'>
-              {/* Period Preset Buttons */}
+
+        {/* Single-Row Period + Filters Toolbar */}
+        <div className='flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-border/80 bg-card p-3'>
+          <div className='flex flex-wrap items-center gap-1.5'>
+            {(
+              [
+                { key: 'today', label: 'اليوم' },
+                { key: 'week', label: 'الأسبوع' },
+                { key: 'month', label: 'الشهر' },
+                { key: 'custom', label: 'فترة مخصصة' }
+              ] as const
+            ).map((p) => {
+              const active = periodPreset === p.key;
+              return (
+                <button
+                  key={p.key}
+                  type='button'
+                  onClick={() => setPeriodPreset(p.key)}
+                  className={cn(
+                    'min-h-9 cursor-pointer rounded-full border px-3.5 py-1 text-xs font-extrabold transition-all',
+                    active
+                      ? 'border-[#e15200] bg-[#e15200] text-white'
+                      : 'border-border bg-muted/40 text-foreground hover:bg-muted'
+                  )}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+
+            {periodPreset === 'month' && (
+              <input
+                type='month'
+                value={selectedMonth}
+                onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
+                className='h-9 rounded-xl border border-input bg-background px-2.5 font-mono text-base font-bold text-foreground md:text-xs'
+              />
+            )}
+
+            {periodPreset === 'custom' && (
               <div className='flex flex-wrap items-center gap-1.5'>
-                <span className='text-muted-foreground me-1 flex items-center gap-1.5 text-xs font-bold'>
-                  <Calendar className='size-4 text-primary' />
-                  الفترة الزمنية:
-                </span>
-                {(
-                  [
-                    { id: 'month', label: 'حسب الشهر' },
-                    { id: 'today', label: 'اليوم' },
-                    { id: 'week', label: 'هذا الأسبوع' },
-                    { id: 'custom', label: 'فترة مخصصة' },
-                    { id: 'all', label: 'كل الأوقات' }
-                  ] as const
-                ).map((item) => (
-                  <Button
-                    key={item.id}
-                    type='button'
-                    size='sm'
-                    variant={periodPreset === item.id ? 'default' : 'outline'}
-                    onClick={() => setPeriodPreset(item.id)}
-                    className='min-h-9 text-xs font-bold md:h-8'
-                  >
-                    {item.label}
-                  </Button>
-                ))}
+                <input
+                  type='date'
+                  value={customStartDate}
+                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  className='h-9 rounded-xl border border-input bg-background px-2 font-mono text-base font-bold text-foreground md:text-xs'
+                />
+                <span className='text-xs text-muted-foreground'>←</span>
+                <input
+                  type='date'
+                  value={customEndDate}
+                  onChange={(e) => setCustomEndDate(e.target.value)}
+                  className='h-9 rounded-xl border border-input bg-background px-2 font-mono text-base font-bold text-foreground md:text-xs'
+                />
               </div>
+            )}
+          </div>
 
-              {/* Dynamic Date Picker based on periodPreset */}
-              <div className='flex flex-wrap items-center gap-2'>
-                {periodPreset === 'month' && (
-                  <div className='bg-muted/50 flex items-center gap-1 rounded-xl border px-1.5 py-1'>
-                    <Button
-                      variant='ghost'
-                      size='icon-sm'
-                      onClick={handlePrevMonth}
-                      title='الشهر السابق'
-                    >
-                      <Icons.chevronRight className='size-4' />
-                    </Button>
-                    <input
-                      type='month'
-                      value={selectedMonth}
-                      onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-                      className='bg-transparent px-2 py-1 text-center font-mono text-sm font-bold focus:outline-none'
-                    />
-                    <Button
-                      variant='ghost'
-                      size='icon-sm'
-                      onClick={handleNextMonth}
-                      title='الشهر التالي'
-                    >
-                      <Icons.chevronLeft className='size-4' />
-                    </Button>
-                  </div>
-                )}
+          <div className='flex flex-wrap items-center gap-2'>
+            <select
+              aria-label='التطبيق'
+              value={selectedApp}
+              onChange={(e) => setSelectedApp(e.target.value)}
+              className='h-9 rounded-xl border border-input bg-background px-3 text-base font-bold text-foreground md:text-xs'
+            >
+              <option value='ALL'>كل التطبيقات</option>
+              <option value='KEETA'>كيتا</option>
+              <option value='NINJA'>نينجا</option>
+              <option value='HUNGER'>هنقرستيشن</option>
+              <option value='TOYOU'>تو يو</option>
+            </select>
 
-                {periodPreset === 'custom' && (
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <div className='flex items-center gap-1.5'>
-                      <span className='text-muted-foreground text-xs font-semibold'>من:</span>
-                      <Input
-                        type='date'
-                        value={customStartDate}
-                        onChange={(e) => setCustomStartDate(e.target.value)}
-                        className='w-[155px] font-mono text-xs'
-                      />
-                    </div>
-                    <div className='flex items-center gap-1.5'>
-                      <span className='text-muted-foreground text-xs font-semibold'>إلى:</span>
-                      <Input
-                        type='date'
-                        value={customEndDate}
-                        onChange={(e) => setCustomEndDate(e.target.value)}
-                        className='w-[155px] font-mono text-xs'
-                      />
-                    </div>
-                  </div>
-                )}
+            <select
+              aria-label='الفلتر'
+              value={activityFilter}
+              onChange={(e) => setActivityFilter(e.target.value as ActivityFilter)}
+              className='h-9 rounded-xl border border-input bg-background px-3 text-base font-bold text-foreground md:text-xs'
+            >
+              <option value='all'>الكل ({rows.length})</option>
+              <option value='target_achieved'>حقق التارجت</option>
+              <option value='with_orders'>لديه طلبات</option>
+              <option value='has_pending'>بانتظار اعتماد</option>
+              <option value='zero_orders'>بدون طلبات (0)</option>
+            </select>
+          </div>
+        </div>
 
-                <Badge variant='secondary' className='px-2.5 py-1 text-xs font-bold'>
-                  {dateRange.label}
-                </Badge>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        {/* Compact Single-Line Summary Strip */}
+        <div className='flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-border/80 bg-card px-4 py-2.5 text-xs font-bold'>
+          <span className='inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400'>
+            <Package className='size-4' />
+            إجمالي الطلبات:{' '}
+            <strong className='font-mono text-sm'>{totals.orders.toLocaleString('en-US')}</strong>
+          </span>
+          <span className='inline-flex items-center gap-1.5 text-[#e15200] dark:text-[#ff8d4c]'>
+            <Trophy className='size-4' />
+            حققوا التارجت: <strong className='font-mono text-sm'>{totals.achieved}</strong>
+          </span>
+          {totals.pending > 0 && (
+            <span className='inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400'>
+              <Clock className='size-4' />
+              بانتظار الاعتماد: <strong className='font-mono text-sm'>{totals.pending}</strong>
+            </span>
+          )}
+          <span className='inline-flex items-center gap-1.5 text-sky-600 dark:text-sky-400'>
+            <Route className='size-4' />
+            المسافة: <strong className='font-mono text-sm'>{totals.km.toFixed(0)}</strong> كم
+          </span>
+          <span className='inline-flex items-center gap-1.5 text-muted-foreground'>
+            <Fuel className='size-4' />
+            الوقود:{' '}
+            <strong className='font-mono text-sm text-foreground'>{totals.fuel.toFixed(0)}</strong>{' '}
+            ر.س
+          </span>
+        </div>
 
-        {/* Branch, App, Status & Sort Filters (Search is in Header) */}
-        <div className='no-print grid grid-cols-2 gap-2 lg:grid-cols-4'>
-
-              {/* Branch Filter */}
-              <Select value={selectedBranch} onValueChange={(v) => setSelectedBranch(v || 'ALL')}>
-                <SelectTrigger className='w-full text-xs font-semibold'>
-                  <SelectValue placeholder='جميع الفروع' />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='ALL'>جميع الفروع</SelectItem>
-                  {branches.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>
-                      {b.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {/* App Filter */}
-              <Select value={selectedApp} onValueChange={(v) => setSelectedApp(v || 'ALL')}>
-                <SelectTrigger className='w-full text-xs font-semibold'>
-                  <SelectValue placeholder='جميع التطبيقات' />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='ALL'>جميع التطبيقات</SelectItem>
-                  <SelectItem value='keeta'>كيتا (Keeta)</SelectItem>
-                  <SelectItem value='ninja'>نينجا (Ninja)</SelectItem>
-                  <SelectItem value='hunger'>هنقرستيشن (HungerStation)</SelectItem>
-                  <SelectItem value='jahez'>جاهز (Jahez)</SelectItem>
-                  <SelectItem value='toyo'>تويو (ToYou)</SelectItem>
-                  <SelectItem value='mrsool'>مرسول (Mrsool)</SelectItem>
-                </SelectContent>
-              </Select>
-
-              {/* Sort By */}
-              <Select
-                value={sortBy}
-                onValueChange={(v) => setSortBy((v as SortByOption) || 'total_orders_desc')}
-              >
-                <SelectTrigger className='w-full text-xs font-semibold'>
-                  <SelectValue placeholder='الترتيب حسب' />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='total_orders_desc'>الأعلى في إجمالي الطلبات</SelectItem>
-                  <SelectItem value='approved_orders_desc'>الأعلى في الطلبات المعتمدة</SelectItem>
-                  <SelectItem value='pending_orders_desc'>الأعلى في الطلبات المعلقة</SelectItem>
-                  <SelectItem value='shifts_desc'>الأعلى في عدد الشفتات</SelectItem>
-                  <SelectItem value='distance_desc'>الأعلى في المسافة المقطوعة</SelectItem>
-                  <SelectItem value='name_asc'>الاسم أبجدياً (أ - ي)</SelectItem>
-                </SelectContent>
-              </Select>
-
-              {/* Status Filter */}
-              <Select
-                value={activityFilter}
-                onValueChange={(v) => setActivityFilter((v as typeof activityFilter) || 'all')}
-              >
-                <SelectTrigger className='w-full text-xs font-semibold'>
-                  <SelectValue placeholder='تصفية الحالة' />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='all'>جميع الموظفين ({aggregatedRows.length})</SelectItem>
-                  <SelectItem value='with_orders'>
-                    لديهم طلبات ({aggregatedRows.filter((r) => r.total_orders > 0).length})
-                  </SelectItem>
-                  <SelectItem value='has_pending'>
-                    بانتظار المصادقة (
-                    {
-                      aggregatedRows.filter(
-                        (r) => r.pending_orders > 0 || r.pending_shifts_count > 0
-                      ).length
-                    }
-                    )
-                  </SelectItem>
-                  <SelectItem value='target_achieved'>
-                    حققوا التارجت 460+ (
-                    {aggregatedRows.filter((r) => r.total_orders >= MONTHLY_TARGET_ORDERS).length})
-                  </SelectItem>
-                  <SelectItem value='zero_orders'>
-                    بدون طلبات ({aggregatedRows.filter((r) => r.total_orders === 0).length})
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-        {/* Main Content: Table & Mobile Cards */}
+        {/* Clean Uncluttered Table (Desktop) + Cards (Mobile) */}
         {isLoading ? (
-          <TableSkeleton rows={10} />
-        ) : !filteredRows.length ? (
-          <Card className='py-14 text-center'>
-            <CardContent>
-              <div className='bg-muted text-muted-foreground mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl'>
-                <Package className='size-8' />
-              </div>
-              <h3 className='text-lg font-bold'>لا توجد نتائج مطابقة</h3>
-              <p className='text-muted-foreground mx-auto mt-1.5 max-w-md text-sm'>
-                لم يتم العثور على موظفين أو طلبات تطابق معايير البحث والفلترة الحالية. جرّب تغيير
-                الفترة الزمنية أو إزالة الفلاتر.
-              </p>
-            </CardContent>
-          </Card>
+          <TableSkeleton rows={8} />
+        ) : rows.length === 0 ? (
+          <div className='flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-14 text-center'>
+            <Package className='size-8 text-muted-foreground/50' />
+            <p className='text-sm font-bold text-muted-foreground'>لا توجد بيانات مطابقة للفلتر</p>
+          </div>
         ) : (
           <>
-            {/* Mobile Cards */}
-            <div className='space-y-3 md:hidden'>
-              {filteredRows.map((row, idx) => {
-                const rank = idx + 1;
-                return (
-                  <Card
-                    key={row.employee_id}
-                    className={cn(
-                      'overflow-hidden transition-all',
-                      row.pending_orders > 0 && 'border-amber-300 dark:border-amber-800'
-                    )}
-                  >
-                    <CardContent className='space-y-3 p-4'>
-                      <div className='flex items-start justify-between gap-2'>
-                        <div className='flex items-center gap-2.5 min-w-0'>
-                          <div className='bg-muted flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-black'>
-                            {rank === 1 && row.total_orders > 0 ? (
-                              <Crown className='size-4 text-amber-500' />
-                            ) : (
-                              rank
+            {/* Desktop Table — ONLY 6 clean columns */}
+            <div className='hidden overflow-x-auto rounded-2xl border border-border/80 bg-card md:block'>
+              <Table>
+                <TableHeader>
+                  <TableRow className='bg-muted/40 hover:bg-muted/40'>
+                    <TableHead className='w-[50px] text-center font-mono text-xs'>#</TableHead>
+                    <TableHead className='text-xs font-bold'>المندوب</TableHead>
+                    <TableHead className='text-center text-xs font-bold'>الطلبات</TableHead>
+                    <TableHead className='min-w-[200px] text-xs font-bold'>
+                      التارجت ({periodTarget})
+                    </TableHead>
+                    <TableHead className='text-center text-xs font-bold'>المسافة والوقود</TableHead>
+                    <TableHead className='w-[90px] text-end text-xs font-bold'>تفاصيل</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row, idx) => {
+                    const vis = getAppVisual(row.application_type, row.application_id);
+                    const achieved = row.total_orders >= periodTarget;
+                    const remaining = Math.max(0, periodTarget - row.total_orders);
+                    return (
+                      <TableRow
+                        key={row.employee_id}
+                        className='cursor-pointer transition-colors hover:bg-muted/35'
+                        onClick={() => setSelectedEmployeeId(row.employee_id)}
+                      >
+                        <TableCell className='text-center'>
+                          <span
+                            className={cn(
+                              'inline-flex size-7 items-center justify-center rounded-full font-mono text-xs font-black',
+                              idx === 0 && row.total_orders > 0
+                                ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                                : idx === 1 && row.total_orders > 0
+                                  ? 'bg-slate-400/20 text-slate-700 dark:text-slate-300'
+                                  : idx === 2 && row.total_orders > 0
+                                    ? 'bg-orange-500/20 text-orange-700 dark:text-orange-300'
+                                    : 'text-muted-foreground'
+                            )}
+                          >
+                            {idx + 1}
+                          </span>
+                        </TableCell>
+
+                        <TableCell>
+                          <div className='flex items-center gap-2.5'>
+                            <Avatar className='size-9 shrink-0 border border-border'>
+                              {row.personal_image ? (
+                                <AvatarImage src={row.personal_image} alt={row.employee_name} />
+                              ) : null}
+                              <AvatarFallback className='bg-muted text-xs font-extrabold'>
+                                {row.employee_name.slice(0, 2)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className='min-w-0'>
+                              <div className='flex items-center gap-1.5'>
+                                <p className='truncate text-sm font-extrabold text-foreground'>
+                                  {row.employee_name}
+                                </p>
+                                {row.key_number && (
+                                  <span className='rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground'>
+                                    #{row.key_number}
+                                  </span>
+                                )}
+                              </div>
+                              <div className='mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground'>
+                                {vis.logo && (
+                                  <img
+                                    src={vis.logo}
+                                    alt={vis.label}
+                                    className='size-3.5 rounded-sm bg-white object-contain'
+                                  />
+                                )}
+                                <span className='font-semibold'>{vis.label}</span>
+                                {row.branch_name && (
+                                  <>
+                                    <span>·</span>
+                                    <span>{row.branch_name}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </TableCell>
+
+                        <TableCell className='text-center'>
+                          <div className='flex flex-col items-center gap-0.5'>
+                            <span
+                              className={cn(
+                                'inline-flex min-w-[48px] items-center justify-center rounded-full px-2.5 py-0.5 font-mono text-sm font-black',
+                                achieved
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : row.total_orders > 0
+                                    ? 'bg-muted text-foreground'
+                                    : 'bg-red-500/10 text-red-600 dark:text-red-400'
+                              )}
+                            >
+                              {row.total_orders}
+                            </span>
+                            {row.pending_orders > 0 && (
+                              <span className='font-mono text-[10px] font-bold text-amber-600 dark:text-amber-400'>
+                                +{row.pending_orders} معلق
+                              </span>
                             )}
                           </div>
-                          <Avatar className='size-10 border shrink-0'>
-                            <AvatarImage src={row.personal_image} alt={row.employee_name} />
-                            <AvatarFallback className='font-bold'>
-                              {row.employee_name.slice(0, 1)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className='min-w-0'>
-                            <Link
-                              href={`/dashboard/employees/${row.employee_id}`}
-                              className='hover:text-primary block truncate text-sm font-bold'
-                            >
-                              {row.employee_name}
-                            </Link>
-                            <p className='text-muted-foreground font-mono text-xs'>
-                              {row.national_id}
-                            </p>
+                        </TableCell>
+
+                        <TableCell>
+                          <div className='flex flex-col gap-1.5'>
+                            <div className='flex items-center justify-between text-[11px] font-bold'>
+                              <span
+                                className={
+                                  achieved
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-muted-foreground'
+                                }
+                              >
+                                {achieved ? 'حقق التارجت ✓' : `متبقي ${remaining}`}
+                              </span>
+                              <span className='font-mono text-foreground'>
+                                {row.target_percent}%
+                              </span>
+                            </div>
+                            <div className='h-2 w-full overflow-hidden rounded-full bg-muted'>
+                              <div
+                                className={cn(
+                                  'h-full rounded-full transition-all',
+                                  achieved
+                                    ? 'bg-emerald-500'
+                                    : row.target_percent >= 60
+                                      ? 'bg-[#e15200]'
+                                      : 'bg-amber-500'
+                                )}
+                                style={{ width: `${row.target_percent}%` }}
+                              />
+                            </div>
                           </div>
-                        </div>
-                        <Badge
-                          variant='outline'
-                          className={cn(
-                            'shrink-0 text-[10px] font-bold',
-                            getAppBadgeClass(row.application_type, row.application_id)
-                          )}
-                        >
-                          {getAppLabel(row.application_type, row.application_id)}
-                        </Badge>
-                      </div>
+                        </TableCell>
 
-                      <div className='grid grid-cols-3 gap-2 rounded-xl bg-muted/40 p-2.5 text-center'>
-                        <div>
-                          <p className='text-muted-foreground text-[10px] font-semibold'>
-                            المعتمدة
-                          </p>
-                          <p className='text-base font-black text-emerald-600 tabular-nums dark:text-emerald-400'>
-                            {row.approved_orders}
-                          </p>
-                        </div>
-                        <div>
-                          <p className='text-muted-foreground text-[10px] font-semibold'>
-                            قيد المراجعة
-                          </p>
-                          <p className='text-base font-black text-amber-600 tabular-nums dark:text-amber-400'>
-                            {row.pending_orders}
-                          </p>
-                        </div>
-                        <div>
-                          <p className='text-muted-foreground text-[10px] font-semibold'>الإجمالي</p>
-                          <p className='text-primary text-base font-black tabular-nums'>
-                            {row.total_orders}
-                          </p>
-                        </div>
-                      </div>
+                        <TableCell className='text-center'>
+                          <div className='font-mono text-xs font-bold text-foreground'>
+                            {row.total_distance_km.toFixed(0)} كم · {row.total_fuel_cost.toFixed(0)}{' '}
+                            ر.س
+                          </div>
+                          <div className='text-[10px] text-muted-foreground'>
+                            {row.working_days_count} {row.working_days_count === 1 ? 'يوم' : 'أيام'}{' '}
+                            عمل
+                          </div>
+                        </TableCell>
 
-                      <div className='flex items-center justify-between text-xs'>
-                        <span className='text-muted-foreground'>
-                          أيام العمل:{' '}
-                          <strong className='text-foreground'>{row.working_days_count}</strong> ·
-                          الشفتات:{' '}
-                          <strong className='text-foreground'>{row.total_shifts_count}</strong>
+                        <TableCell className='text-end'>
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='sm'
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedEmployeeId(row.employee_id);
+                            }}
+                            className='h-8 gap-1 rounded-lg px-2.5 text-xs font-bold'
+                          >
+                            <Eye className='size-3.5' />
+                            <span>عرض</span>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+                <TableFooter>
+                  <TableRow className='bg-muted/50 font-extrabold'>
+                    <TableCell colSpan={2} className='text-xs'>
+                      الإجمالي ({rows.length} مندوب)
+                    </TableCell>
+                    <TableCell className='text-center font-mono text-sm text-emerald-600 dark:text-emerald-400'>
+                      {totals.orders.toLocaleString('en-US')}
+                    </TableCell>
+                    <TableCell className='text-xs text-muted-foreground'>
+                      حقق التارجت: <strong className='text-foreground'>{totals.achieved}</strong>
+                    </TableCell>
+                    <TableCell className='text-center font-mono text-xs'>
+                      {totals.km.toFixed(0)} كم · {totals.fuel.toFixed(0)} ر.س
+                    </TableCell>
+                    <TableCell />
+                  </TableRow>
+                </TableFooter>
+              </Table>
+            </div>
+
+            {/* Mobile Card View (< md) */}
+            <div className='flex flex-col gap-2.5 md:hidden'>
+              {rows.map((row, idx) => {
+                const achieved = row.total_orders >= periodTarget;
+                const remaining = Math.max(0, periodTarget - row.total_orders);
+                return (
+                  <button
+                    key={`m-${row.employee_id}`}
+                    type='button'
+                    onClick={() => setSelectedEmployeeId(row.employee_id)}
+                    className='flex w-full cursor-pointer flex-col gap-2.5 rounded-2xl border border-border/80 bg-card p-3.5 text-start'
+                  >
+                    <div className='flex items-center justify-between gap-2'>
+                      <div className='flex min-w-0 items-center gap-2.5'>
+                        <span className='inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs font-black'>
+                          {idx + 1}
                         </span>
-                        <span className='font-mono font-bold tabular-nums'>
-                          {row.total_distance_km} كم
-                        </span>
+                        <div className='min-w-0'>
+                          <p className='truncate text-sm font-extrabold text-foreground'>
+                            {row.employee_name}
+                          </p>
+                          <p className='text-[11px] text-muted-foreground'>
+                            {row.working_days_count} أيام · {row.total_distance_km.toFixed(0)} كم
+                          </p>
+                        </div>
                       </div>
-
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        onClick={() => setSelectedEmployeeId(row.employee_id)}
-                        className='w-full gap-1.5 text-xs font-bold'
+                      <span
+                        className={cn(
+                          'shrink-0 rounded-full px-3 py-1 font-mono text-sm font-black',
+                          achieved
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-muted text-foreground'
+                        )}
                       >
-                        <Eye className='size-3.5' />
-                        عرض كشف شفتات الموظف ({row.total_shifts_count})
-                      </Button>
-                    </CardContent>
-                  </Card>
+                        {row.total_orders} / {periodTarget}
+                      </span>
+                    </div>
+
+                    <div className='h-2 w-full overflow-hidden rounded-full bg-muted'>
+                      <div
+                        className={cn(
+                          'h-full rounded-full',
+                          achieved ? 'bg-emerald-500' : 'bg-[#e15200]'
+                        )}
+                        style={{ width: `${row.target_percent}%` }}
+                      />
+                    </div>
+
+                    <div className='flex items-center justify-between text-[11px] font-bold text-muted-foreground'>
+                      <span>{achieved ? 'حقق التارجت ✓' : `متبقي ${remaining} طلب`}</span>
+                      <span className='font-mono'>{row.target_percent}%</span>
+                    </div>
+                  </button>
                 );
               })}
             </div>
-
-            {/* Desktop Table */}
-            <Card className='hidden overflow-hidden md:block'>
-              <div className='overflow-x-auto'>
-                <Table>
-                  <TableHeader>
-                    <TableRow className='bg-muted/40'>
-                      <TableHead className='w-[55px] text-center font-bold'>#</TableHead>
-                      <TableHead className='min-w-[210px] text-start font-bold'>الموظف</TableHead>
-                      <TableHead className='min-w-[100px] text-center font-bold'>الفرع</TableHead>
-                      <TableHead className='min-w-[120px] text-center font-bold'>التطبيق</TableHead>
-                      <TableHead className='min-w-[95px] text-center font-bold'>
-                        أيام العمل / الشفتات
-                      </TableHead>
-                      <TableHead className='min-w-[105px] text-center font-bold text-emerald-700 dark:text-emerald-400'>
-                        الطلبات المعتمدة
-                      </TableHead>
-                      <TableHead className='min-w-[105px] text-center font-bold text-amber-700 dark:text-amber-400'>
-                        قيد المراجعة
-                      </TableHead>
-                      <TableHead className='min-w-[115px] text-center font-bold'>
-                        إجمالي الطلبات
-                      </TableHead>
-                      <TableHead className='min-w-[90px] text-center font-bold'>
-                        المتوسط/يوم
-                      </TableHead>
-                      <TableHead className='min-w-[150px] text-center font-bold'>
-                        التارجت (460) والراتب
-                      </TableHead>
-                      <TableHead className='min-w-[100px] text-center font-bold'>
-                        المسافة / الوقود
-                      </TableHead>
-                      <TableHead className='no-print w-[115px] text-center font-bold'>
-                        التفاصيل
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredRows.map((row, index) => {
-                      const rank = index + 1;
-                      const isTopThree = rank <= 3 && row.total_orders > 0;
-
-                      return (
-                        <TableRow
-                          key={row.employee_id}
-                          className={cn(
-                            'hover:bg-muted/30 cursor-pointer transition-colors',
-                            row.pending_orders > 0 && 'bg-amber-50/30 dark:bg-amber-950/10'
-                          )}
-                          onClick={() => setSelectedEmployeeId(row.employee_id)}
-                        >
-                          {/* Rank */}
-                          <TableCell className='text-center font-mono text-xs font-bold'>
-                            {rank === 1 && row.total_orders > 0 ? (
-                              <span className='mx-auto flex size-6 items-center justify-center rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400'>
-                                <Crown className='size-3.5' />
-                              </span>
-                            ) : isTopThree ? (
-                              <span className='bg-primary/10 text-primary mx-auto flex size-6 items-center justify-center rounded-lg font-black'>
-                                {rank}
-                              </span>
-                            ) : (
-                              <span className='text-muted-foreground'>{rank}</span>
-                            )}
-                          </TableCell>
-
-                          {/* Employee Info */}
-                          <TableCell className='py-2.5'>
-                            <div className='flex items-center gap-2.5'>
-                              <Avatar className='size-9 border shrink-0'>
-                                <AvatarImage
-                                  src={row.personal_image}
-                                  alt={row.employee_name}
-                                  className='object-cover'
-                                />
-                                <AvatarFallback className='bg-muted text-xs font-bold'>
-                                  {row.employee_name.slice(0, 1)}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div className='min-w-0'>
-                                <div className='flex items-center gap-1.5'>
-                                  <Link
-                                    href={`/dashboard/employees/${row.employee_id}`}
-                                    onClick={(e) => e.stopPropagation()}
-                                    className='hover:text-primary truncate text-sm font-bold transition-colors'
-                                  >
-                                    {row.employee_name}
-                                  </Link>
-                                  {row.active_shifts_count > 0 && (
-                                    <span
-                                      className='size-2 rounded-full bg-emerald-500 animate-pulse'
-                                      title='يعمل الآن في الميدان'
-                                    />
-                                  )}
-                                </div>
-                                <div className='text-muted-foreground flex items-center gap-2 font-mono text-[11px]'>
-                                  <span>{row.national_id}</span>
-                                  {row.motorcycle_number && (
-                                    <span className='flex items-center gap-0.5 text-[10px]'>
-                                      · <Bike className='size-3' /> {row.motorcycle_number}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          </TableCell>
-
-                          {/* Branch */}
-                          <TableCell className='text-center'>
-                            <Badge variant='outline' className='text-[11px] font-semibold'>
-                              {row.branch_name}
-                            </Badge>
-                          </TableCell>
-
-                          {/* Application */}
-                          <TableCell className='text-center'>
-                            <div className='flex flex-col items-center gap-0.5'>
-                              <Badge
-                                variant='outline'
-                                className={cn(
-                                  'text-[10px] font-bold',
-                                  getAppBadgeClass(row.application_type, row.application_id)
-                                )}
-                              >
-                                {getAppLabel(row.application_type, row.application_id)}
-                              </Badge>
-                              {row.application_id && (
-                                <span className='text-muted-foreground font-mono text-[10px]'>
-                                  {row.application_id}
-                                </span>
-                              )}
-                            </div>
-                          </TableCell>
-
-                          {/* Working Days & Shifts */}
-                          <TableCell className='text-center'>
-                            <div className='flex flex-col items-center'>
-                              <span className='text-xs font-bold tabular-nums'>
-                                {row.working_days_count} يوم
-                              </span>
-                              <span className='text-muted-foreground text-[11px] tabular-nums'>
-                                {row.total_shifts_count} شفت
-                              </span>
-                            </div>
-                          </TableCell>
-
-                          {/* Approved Orders */}
-                          <TableCell className='text-center'>
-                            <span className='inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-2.5 py-1 font-mono text-sm font-black text-emerald-700 tabular-nums dark:text-emerald-400'>
-                              {row.approved_orders.toLocaleString('ar-SA')}
-                            </span>
-                          </TableCell>
-
-                          {/* Pending Orders */}
-                          <TableCell className='text-center'>
-                            {row.pending_orders > 0 || row.pending_shifts_count > 0 ? (
-                              <div className='flex flex-col items-center'>
-                                <span className='inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2.5 py-0.5 font-mono text-sm font-black text-amber-700 tabular-nums dark:text-amber-400'>
-                                  {row.pending_orders.toLocaleString('ar-SA')}
-                                </span>
-                                <span className='text-[10px] font-semibold text-amber-600 dark:text-amber-400'>
-                                  {row.pending_shifts_count} شفت معلق
-                                </span>
-                              </div>
-                            ) : (
-                              <span className='text-muted-foreground font-mono text-xs'>0</span>
-                            )}
-                          </TableCell>
-
-                          {/* Overall Total Orders */}
-                          <TableCell className='text-center'>
-                            <span
-                              className={cn(
-                                'inline-flex min-w-[54px] items-center justify-center rounded-xl px-3 py-1 font-mono text-base font-black tabular-nums',
-                                row.total_orders > 0
-                                  ? 'bg-primary/15 text-primary'
-                                  : 'bg-muted text-muted-foreground text-xs'
-                              )}
-                            >
-                              {row.total_orders.toLocaleString('ar-SA')}
-                            </span>
-                          </TableCell>
-
-                          {/* Average Orders / Day */}
-                          <TableCell className='text-center font-mono text-xs font-bold tabular-nums'>
-                            {row.avg_orders_per_day > 0 ? `${row.avg_orders_per_day}` : '—'}
-                          </TableCell>
-
-                          {/* Monthly Target Progress & Expected Salary */}
-                          <TableCell className='py-2.5'>
-                            <div className='mx-auto flex max-w-[140px] flex-col gap-1'>
-                              <div className='flex items-center justify-between text-[11px] font-bold'>
-                                <span
-                                  className={cn(
-                                    row.target_percent >= 100
-                                      ? 'text-emerald-600 dark:text-emerald-400'
-                                      : 'text-muted-foreground'
-                                  )}
-                                >
-                                  {row.target_percent}%
-                                </span>
-                                <span className='font-mono text-[11px] text-emerald-700 dark:text-emerald-400'>
-                                  {row.expected_salary.toLocaleString('ar-SA')} ر.س
-                                </span>
-                              </div>
-                              <div className='bg-muted h-1.5 w-full overflow-hidden rounded-full'>
-                                <div
-                                  className={cn(
-                                    'h-full rounded-full transition-all',
-                                    row.target_percent >= 100
-                                      ? 'bg-emerald-500'
-                                      : row.target_percent >= 60
-                                        ? 'bg-primary'
-                                        : 'bg-amber-500'
-                                  )}
-                                  style={{ width: `${row.target_percent}%` }}
-                                />
-                              </div>
-                            </div>
-                          </TableCell>
-
-                          {/* Distance & Fuel */}
-                          <TableCell className='text-center'>
-                            <div className='flex flex-col items-center font-mono text-xs tabular-nums'>
-                              <span className='font-bold'>{row.total_distance_km} كم</span>
-                              <span className='text-muted-foreground text-[11px]'>
-                                {row.total_fuel_cost} ر.س
-                              </span>
-                            </div>
-                          </TableCell>
-
-                          {/* Action: Open Employee Shifts Side Sheet */}
-                          <TableCell
-                            className='no-print text-center'
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <Button
-                              variant='outline'
-                              size='sm'
-                              onClick={() => setSelectedEmployeeId(row.employee_id)}
-                              className='h-8 gap-1 text-xs font-bold'
-                            >
-                              <Eye className='size-3.5' />
-                              الشفتات ({row.total_shifts_count})
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                  <TableFooter className='bg-muted/60 font-bold'>
-                    <TableRow>
-                      <TableCell colSpan={4} className='text-start text-sm font-black'>
-                        الإجمالي الكلي ({filteredRows.length} موظف)
-                      </TableCell>
-                      <TableCell className='text-center font-mono text-xs font-black tabular-nums'>
-                        {summaryStats.totalShifts.toLocaleString('ar-SA')} شفت
-                      </TableCell>
-                      <TableCell className='text-center font-mono text-sm font-black text-emerald-600 tabular-nums dark:text-emerald-400'>
-                        {summaryStats.totalApprovedOrders.toLocaleString('ar-SA')}
-                      </TableCell>
-                      <TableCell className='text-center font-mono text-sm font-black text-amber-600 tabular-nums dark:text-amber-400'>
-                        {summaryStats.totalPendingOrders.toLocaleString('ar-SA')}
-                      </TableCell>
-                      <TableCell className='text-primary text-center font-mono text-base font-black tabular-nums'>
-                        {summaryStats.overallOrders.toLocaleString('ar-SA')}
-                      </TableCell>
-                      <TableCell className='text-center font-mono text-xs'>—</TableCell>
-                      <TableCell className='text-center font-mono text-xs'>
-                        حقق التارجت: {summaryStats.targetAchievedCount}
-                      </TableCell>
-                      <TableCell className='text-center font-mono text-xs font-bold tabular-nums'>
-                        {summaryStats.totalDistance.toLocaleString('ar-SA')} كم
-                      </TableCell>
-                      <TableCell className='no-print' />
-                    </TableRow>
-                  </TableFooter>
-                </Table>
-              </div>
-            </Card>
           </>
         )}
       </div>
 
-      {/* Employee Detailed Shifts Side Sheet (مديول من الجنب) */}
+      {/* Delegate Details Side Sheet (Slides from Left) */}
       <Sheet
-        open={!!selectedEmployee}
-        onOpenChange={(open) => !open && setSelectedEmployeeId(null)}
+        open={Boolean(selectedRow)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedEmployeeId(null);
+        }}
       >
         <SheetContent
-          side={dir === 'rtl' ? 'left' : 'right'}
-          className='flex w-full flex-col gap-0 p-0 sm:max-w-xl md:max-w-2xl'
+          side='left'
+          showCloseButton={false}
+          className='flex h-full flex-col gap-4 overflow-y-auto p-5 sm:max-w-md'
         >
-          {selectedEmployee && (
-            <>
-              <SheetHeader className='bg-muted/30 border-b p-5 text-start'>
-                <div className='flex items-start justify-between gap-3'>
-                  <div className='flex items-center gap-3'>
-                    <Avatar className='size-12 border'>
-                      <AvatarImage
-                        src={selectedEmployee.personal_image}
-                        alt={selectedEmployee.employee_name}
-                      />
-                      <AvatarFallback className='text-base font-bold'>
-                        {selectedEmployee.employee_name.slice(0, 1)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <SheetTitle className='flex items-center gap-2 text-lg font-black'>
-                        <span>{selectedEmployee.employee_name}</span>
-                        <Badge variant='outline' className='text-xs'>
-                          {selectedEmployee.branch_name}
-                        </Badge>
-                      </SheetTitle>
-                      <SheetDescription className='mt-0.5 font-mono text-xs'>
-                        الهوية: {selectedEmployee.national_id} · التطبيق:{' '}
-                        {getAppLabel(
-                          selectedEmployee.application_type,
-                          selectedEmployee.application_id
-                        )}{' '}
-                        · {dateRange.label}
-                      </SheetDescription>
-                    </div>
-                  </div>
+          <SheetHeader className='p-0'>
+            <SheetTitle className='text-base font-extrabold'>
+              {selectedRow?.employee_name}
+            </SheetTitle>
+          </SheetHeader>
+
+          {selectedRow && (
+            <div className='flex flex-col gap-4'>
+              <div className='grid grid-cols-3 gap-2 rounded-2xl border border-border bg-muted/35 p-3 text-center'>
+                <div>
+                  <span className='block text-[10px] font-bold text-muted-foreground'>الطلبات</span>
+                  <span className='font-mono text-lg font-black text-emerald-600 dark:text-emerald-400'>
+                    {selectedRow.total_orders}
+                  </span>
                 </div>
-
-                {/* Employee Period Summary Mini Cards */}
-                <div className='mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4'>
-                  <div className='bg-background rounded-xl border p-2.5 text-center'>
-                    <p className='text-muted-foreground text-[11px] font-semibold'>
-                      إجمالي الطلبات
-                    </p>
-                    <p className='text-primary mt-0.5 font-mono text-xl font-black tabular-nums'>
-                      {selectedEmployee.total_orders}
-                    </p>
-                  </div>
-                  <div className='rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-2.5 text-center'>
-                    <p className='text-[11px] font-semibold text-emerald-700 dark:text-emerald-400'>
-                      المعتمدة
-                    </p>
-                    <p className='mt-0.5 font-mono text-xl font-black text-emerald-600 tabular-nums dark:text-emerald-400'>
-                      {selectedEmployee.approved_orders}
-                    </p>
-                  </div>
-                  <div className='rounded-xl border border-amber-500/30 bg-amber-500/5 p-2.5 text-center'>
-                    <p className='text-[11px] font-semibold text-amber-700 dark:text-amber-400'>
-                      بانتظار المصادقة
-                    </p>
-                    <p className='mt-0.5 font-mono text-xl font-black text-amber-600 tabular-nums dark:text-amber-400'>
-                      {selectedEmployee.pending_orders}
-                    </p>
-                  </div>
-                  <div className='bg-background rounded-xl border p-2.5 text-center'>
-                    <p className='text-muted-foreground text-[11px] font-semibold'>
-                      أيام العمل / الشفتات
-                    </p>
-                    <p className='mt-0.5 font-mono text-base font-black tabular-nums'>
-                      {selectedEmployee.working_days_count} يوم /{' '}
-                      {selectedEmployee.total_shifts_count} شفت
-                    </p>
-                  </div>
+                <div>
+                  <span className='block text-[10px] font-bold text-muted-foreground'>
+                    التارجت
+                  </span>
+                  <span className='font-mono text-lg font-black text-[#e15200]'>
+                    {periodTarget}
+                  </span>
                 </div>
+                <div>
+                  <span className='block text-[10px] font-bold text-muted-foreground'>المسافة</span>
+                  <span className='font-mono text-lg font-black text-foreground'>
+                    {selectedRow.total_distance_km.toFixed(0)}
+                  </span>
+                </div>
+              </div>
 
-                {/* Bulk Approve Button if employee has pending shifts */}
-                {selectedEmployee.pending_shifts_count > 0 && (
-                  <div className='mt-3 flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5'>
-                    <div className='text-xs font-bold text-amber-800 dark:text-amber-300'>
-                      يوجد {selectedEmployee.pending_shifts_count} شفت مكتمل بانتظار مصادقة المشرف (
-                      {selectedEmployee.pending_orders} طلب)
-                    </div>
-                    <Button
-                      size='sm'
-                      onClick={() => handleApproveAllForEmployee(selectedEmployee)}
-                      disabled={approvingAllForEmp}
-                      className='h-8 gap-1.5 bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700'
-                    >
-                      {approvingAllForEmp ? (
-                        <Icons.spinner className='size-3.5 animate-spin' />
-                      ) : (
-                        <CheckCircle2 className='size-3.5' />
-                      )}
-                      اعتماد الكل ({selectedEmployee.pending_shifts_count})
-                    </Button>
-                  </div>
-                )}
-              </SheetHeader>
-
-              {/* Scrollable Shifts List */}
-              <div className='flex-1 space-y-3 overflow-y-auto p-5'>
-                {!selectedEmployee.sessions.length ? (
-                  <div className='text-muted-foreground py-12 text-center text-sm'>
-                    لا توجد شفتات مسجلة لهذا الموظف في الفترة المحددة.
-                  </div>
+              <div className='flex flex-col gap-2'>
+                <h4 className='text-xs font-extrabold text-muted-foreground'>
+                  الشفتات المسجلة ({selectedRow.sessions.length})
+                </h4>
+                {selectedRow.sessions.length === 0 ? (
+                  <p className='rounded-xl border border-dashed py-8 text-center text-xs text-muted-foreground'>
+                    لا توجد شفتات في هذه الفترة
+                  </p>
                 ) : (
-                  selectedEmployee.sessions.map((session) => (
+                  selectedRow.sessions.map((s) => (
                     <div
-                      key={session.id}
-                      className={cn(
-                        'rounded-xl border p-3.5 transition-colors',
-                        !session.is_reviewed && session.status !== 'ACTIVE'
-                          ? 'border-amber-400/50 bg-amber-50/40 dark:bg-amber-950/15'
-                          : 'bg-card'
-                      )}
+                      key={s.id}
+                      className='flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-3'
                     >
-                      <div className='flex items-start justify-between gap-2'>
-                        <div>
-                          <p className='font-mono text-xs font-bold tabular-nums'>
-                            {formatRiyadh(new Date(session.start_time), 'EEEE yyyy-MM-dd', {
-                              locale: ar
-                            })}
-                          </p>
-                          <p className='text-muted-foreground mt-0.5 font-mono text-[11px] tabular-nums'>
-                            من{' '}
-                            {formatRiyadh(new Date(session.start_time), 'hh:mm a', { locale: ar })}{' '}
-                            {session.end_time
-                              ? `إلى ${formatRiyadh(new Date(session.end_time), 'hh:mm a', { locale: ar })}`
-                              : '— قائم الآن'}
-                          </p>
-                        </div>
-
-                        <div className='flex items-center gap-1.5'>
-                          {session.status === 'ACTIVE' ? (
-                            <Badge className='bg-blue-500/15 text-blue-600 dark:text-blue-400'>
-                              شفت قائم الآن
-                            </Badge>
-                          ) : session.is_reviewed ? (
-                            <Badge className='bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'>
-                              ✓ معتمد
-                            </Badge>
-                          ) : (
-                            <>
-                              <Badge
-                                variant='outline'
-                                className='border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400'
-                              >
-                                بانتظار المصادقة
-                              </Badge>
-                              <Button
-                                size='sm'
-                                variant='outline'
-                                onClick={() => reviewMutation.mutate(session.id)}
-                                disabled={reviewMutation.isPending}
-                                className='h-7 gap-1 border-emerald-500 px-2 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400'
-                              >
-                                <CheckCircle2 className='size-3' />
-                                اعتماد
-                              </Button>
-                            </>
-                          )}
-                        </div>
+                      <div className='min-w-0'>
+                        <p className='font-mono text-xs font-bold text-foreground'>
+                          {formatRiyadh(new Date(s.start_time), 'yyyy-MM-dd · hh:mm a', {
+                            locale: ar
+                          })}
+                        </p>
+                        <p className='mt-0.5 font-mono text-[11px] text-muted-foreground'>
+                          {Number(s.distance || 0).toFixed(1)} كم ·{' '}
+                          {Number(s.fuel_cost || 0).toFixed(1)} ر.س
+                        </p>
                       </div>
-
-                      <div className='mt-3 grid grid-cols-3 gap-2 rounded-lg bg-muted/40 p-2 text-center text-xs'>
-                        <div>
-                          <span className='text-muted-foreground block text-[10px]'>الطلبات</span>
-                          <span className='font-mono text-sm font-black tabular-nums'>
-                            {session.orders_count} طلب
-                          </span>
-                        </div>
-                        <div>
-                          <span className='text-muted-foreground block text-[10px]'>المسافة</span>
-                          <span className='font-mono text-sm font-bold tabular-nums'>
-                            {session.distance} كم
-                          </span>
-                        </div>
-                        <div>
-                          <span className='text-muted-foreground block text-[10px]'>الوقود</span>
-                          <span className='font-mono text-sm font-bold tabular-nums'>
-                            {session.fuel_cost} ر.س
-                          </span>
-                        </div>
+                      <div className='flex shrink-0 items-center gap-2'>
+                        <span className='rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-black text-emerald-700 dark:text-emerald-300'>
+                          {s.orders_count ?? 0} طلب
+                        </span>
+                        {!s.is_reviewed && s.status !== 'ACTIVE' && (
+                          <Button
+                            type='button'
+                            size='sm'
+                            onClick={() => reviewMutation.mutate(s.id)}
+                            disabled={reviewMutation.isPending}
+                            className='h-8 gap-1 rounded-lg bg-emerald-600 px-2 text-[11px] font-bold text-white hover:bg-emerald-700'
+                          >
+                            <CheckCircle2 className='size-3.5' />
+                            <span>اعتماد</span>
+                          </Button>
+                        )}
                       </div>
                     </div>
                   ))
                 )}
               </div>
-
-              <SheetFooter className='bg-muted/20 flex-row items-center justify-between border-t p-4'>
-                <Link
-                  href={`/dashboard/employees/${selectedEmployee.employee_id}`}
-                  className='text-primary flex items-center gap-1 text-xs font-bold hover:underline'
-                >
-                  <span>فتح ملف الموظف الكامل</span>
-                  <ArrowUpRight className='size-3.5' />
-                </Link>
-                <Button variant='outline' size='sm' onClick={() => setSelectedEmployeeId(null)}>
-                  إغلاق
-                </Button>
-              </SheetFooter>
-            </>
+            </div>
           )}
         </SheetContent>
       </Sheet>

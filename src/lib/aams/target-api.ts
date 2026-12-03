@@ -187,15 +187,16 @@ export const targetWebApi = {
       ).toUpperCase();
       const isBlocked = accStatus === 'SUSPENDED_PERM' || (!b.is_active && accStatus !== 'PRIMARY');
       const code = String(b.code || '').trim();
-      const appUpper = String(b.app_name || '')
-        .toUpperCase()
-        .includes('KEETA')
+      const rawApp = String(b.app_name || '').trim().toUpperCase();
+      const appUpper = rawApp.includes('KEETA')
         ? 'KEETA'
-        : String(b.app_name || '')
-              .toUpperCase()
-              .includes('HUNGER')
+        : rawApp.includes('HUNGER') || rawApp.includes('هنجر') || rawApp.includes('هنقر')
           ? 'HUNGER'
-          : 'NINJA';
+          : rawApp.includes('TOYOU') || rawApp.includes('TOYO') || rawApp.includes('تو يو')
+            ? 'TOYOU'
+            : rawApp.includes('NINJA') || rawApp.includes('نينجا')
+              ? 'NINJA'
+              : rawApp || 'NINJA';
 
       return {
         ...b,
@@ -281,6 +282,8 @@ export const targetWebApi = {
     mobile?: string;
     code?: string;
     app_name?: string;
+    image_url?: string;
+    avatar?: string;
     employee_id?: string | null;
     monthly_target?: number;
     daily_target?: number;
@@ -302,6 +305,8 @@ export const targetWebApi = {
       mobile?: string;
       code?: string;
       app_name?: string;
+      image_url?: string;
+      avatar?: string;
       employee_id?: string | null;
       monthly_target?: number;
       daily_target?: number;
@@ -356,6 +361,8 @@ export const targetWebApi = {
     try {
       const res = await apiClient.patch(`/target/identifiers/${id}/block`, {
         is_blocked,
+        is_active: !is_blocked,
+        account_status: is_blocked ? 'SUSPENDED_PERM' : 'ACTIVE',
         reason
       });
       return res.data;
@@ -363,6 +370,8 @@ export const targetWebApi = {
       try {
         const res = await apiClient.put(`/target/identifiers/${id}`, {
           is_blocked,
+          is_active: !is_blocked,
+          account_status: is_blocked ? 'SUSPENDED_PERM' : 'ACTIVE',
           blocked_reason: reason
         });
         return res.data;

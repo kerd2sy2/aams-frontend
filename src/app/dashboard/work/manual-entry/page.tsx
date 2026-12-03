@@ -1,14 +1,16 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef, type KeyboardEvent } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { Button } from '@/components/ui/button';
+import { LoadingButton } from '@/components/ui/loading-button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { ManualEntryCardsGridSkeleton } from '@/components/aams/dashboard-skeleton';
 import {
   Table,
   TableBody,
@@ -18,29 +20,46 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table';
-import { employeeApi, reportApi, workApi } from '@/lib/aams/services';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
+import { attendanceApi, employeeApi, reportApi, workApi } from '@/lib/aams/services';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { useLocale } from '@/components/layout/locale-provider';
+import { smartMatch } from '@/lib/aams/smart-search';
+import { toEnglishDigits } from '@/lib/aams/plate-utils';
 import { cn } from '@/lib/utils';
 import type { Employee, PaginatedResponse, WorkSessionDetail } from '@/types/aams';
 import {
-  Search,
-  Plus,
-  Trash2,
-  Save,
-  Calendar,
-  Package,
-  Route,
-  Fuel,
-  CheckCircle2,
-  Clock,
-  UserCheck,
-  Edit3,
-  RefreshCw,
+  ArrowLeft,
   Bike,
-  AlertCircle,
-  Sparkles
+  Calendar,
+  CheckCircle2,
+  Fuel,
+  KeyRound,
+  Package,
+  Plus,
+  RefreshCw,
+  Route,
+  Save,
+  Trash2,
+  UserX,
+  Users
 } from 'lucide-react';
+
+const ABSENCE_REASONS = [
+  'مريض (بتقرير طبي)',
+  'مريض بعذر دون تقرير',
+  'لا يوجد شفت',
+  'غياب بدون إذن',
+  'إجازة رسمية / طارئة',
+  'عطل في الدباب',
+  'عذر شخصي مقبول',
+  'أخرى'
+] as const;
 
 interface EntryRow {
   id: string;
@@ -50,6 +69,9 @@ interface EntryRow {
   fuel_cost: string;
   notes: string;
 }
+
+type GridColKey = 'orders_count' | 'distance' | 'fuel_cost' | 'notes';
+const GRID_COLS: GridColKey[] = ['orders_count', 'distance', 'fuel_cost', 'notes'];
 
 function formatDateInput(date: Date): string {
   const y = date.getFullYear();
@@ -90,7 +112,6 @@ function extractSessionDateKey(s: WorkSessionDetail): string {
   try {
     const d = new Date(s.start_time);
     if (isNaN(d.getTime())) return String(s.start_time).slice(0, 10);
-    // Always format in Asia/Riyadh (UTC+3) to match backend day boundaries
     const riyadhMs = d.getTime() + 3 * 60 * 60 * 1000;
     const rd = new Date(riyadhMs);
     const y = rd.getUTCFullYear();
@@ -118,7 +139,7 @@ function summarizeDaySessions(existingList?: WorkSessionDetail[]) {
 
 function parseKeyNumber(keyStr?: string | null): number | null {
   if (!keyStr) return null;
-  const match = String(keyStr).match(/\d+/);
+  const match = toEnglishDigits(String(keyStr)).match(/\d+/);
   if (match) {
     const n = parseInt(match[0], 10);
     return isNaN(n) ? null : n;
@@ -129,14 +150,12 @@ function parseKeyNumber(keyStr?: string | null): number | null {
 function compareEmployeesByKey(a: Employee, b: Employee): number {
   const keyA = parseKeyNumber(a.key_number);
   const keyB = parseKeyNumber(b.key_number);
-
   if (keyA !== null && keyB !== null) {
     if (keyA !== keyB) return keyA - keyB;
     return (a.name || '').localeCompare(b.name || '', 'ar');
   }
-  if (keyA !== null && keyB === null) return -1;
-  if (keyA === null && keyB !== null) return 1;
-
+  if (keyA !== null) return -1;
+  if (keyB !== null) return 1;
   return (a.name || '').localeCompare(b.name || '', 'ar');
 }
 
@@ -154,13 +173,10 @@ function generateMonthRows(
 
   let targetEndDay: number;
   if (y === currentY && m === currentM) {
-    // الشهر الحالي: العرض حتى اليوم السابق لليوم الحالي (مثلاً اليوم 16 يعرض حتى 15، اليوم 9 يعرض حتى 8)
     targetEndDay = Math.max(1, currentD - 1);
   } else if (y < currentY || (y === currentY && m < currentM)) {
-    // شهر سابق: عرض جميع أيام الشهر
     targetEndDay = new Date(y, m, 0).getDate();
   } else {
-    // شهر مستقبلي: يوم واحد كبداية
     targetEndDay = 1;
   }
 
@@ -168,7 +184,6 @@ function generateMonthRows(
   for (let d = 1; d <= targetEndDay; d++) {
     const dateKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const summary = summarizeDaySessions(sessionsMap?.get(dateKey));
-
     generatedRows.push({
       id: `row-${dateKey}-${d}`,
       date: dateKey,
@@ -178,7 +193,6 @@ function generateMonthRows(
       notes: summary?.notes || ''
     });
   }
-
   return generatedRows;
 }
 
@@ -186,12 +200,29 @@ export default function ManualOrdersEntryPage() {
   const { dir } = useLocale();
   const queryClient = useQueryClient();
 
-  const [searchTerm, setSearchTerm] = useState('');
+  // Unified Smart Header Search
+  const [headerSearch, setHeaderSearch] = usePageSearch(
+    'ابحث باسم المندوب، رقم المفتاح، الهوية، أو اللوحة...'
+  );
+
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
+  const [lastFocusedEmployeeId, setLastFocusedEmployeeId] = useState<string | null>(null);
+  const cardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [activeCol, setActiveCol] = useState<GridColKey>('orders_count');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   });
+  const todayStr = useMemo(() => formatDateInput(new Date()), []);
+
+  // Absence modal state (works both from delegate cards and per-row in the table)
+  const [absenceTarget, setAbsenceTarget] = useState<{
+    employee: Employee;
+    date: string;
+  } | null>(null);
+  const [absenceReason, setAbsenceReason] = useState<string>(ABSENCE_REASONS[0]);
+  const [customAbsenceReason, setCustomAbsenceReason] = useState('');
+  const [localAbsentDays, setLocalAbsentDays] = useState<Record<string, string>>({});
 
   const [rows, setRows] = useState<EntryRow[]>(() => {
     const now = new Date();
@@ -199,7 +230,103 @@ export default function ManualOrdersEntryPage() {
     return generateMonthRows(currentMonthStr);
   });
 
-  // 1. Fetch all employees for fast search
+  // Matrix of input refs for vertical column-first Tab/Enter navigation
+  const cellRefs = useRef<Record<GridColKey, Array<HTMLInputElement | null>>>({
+    orders_count: [],
+    distance: [],
+    fuel_cost: [],
+    notes: []
+  });
+
+  const focusCell = (col: GridColKey, rowIdx: number) => {
+    const el = cellRefs.current[col]?.[rowIdx];
+    if (el) {
+      el.focus();
+      el.select?.();
+      setActiveCol(col);
+    }
+  };
+
+  // Column-first vertical keyboard navigation:
+  // Tab / Enter moves DOWN within the same column, then jumps to Row 0 of the next column (Orders -> Distance -> Fuel -> Notes)
+  const handleCellKeyDown = (
+    e: KeyboardEvent<HTMLInputElement>,
+    colKey: GridColKey,
+    rowIdx: number
+  ) => {
+    const colIdx = GRID_COLS.indexOf(colKey);
+    const lastRow = rows.length - 1;
+
+    if (e.key === 'Tab' && !e.shiftKey) {
+      e.preventDefault();
+      if (rowIdx < lastRow) {
+        focusCell(colKey, rowIdx + 1);
+      } else if (colIdx < GRID_COLS.length - 1) {
+        focusCell(GRID_COLS[colIdx + 1], 0);
+      }
+      return;
+    }
+
+    if (e.key === 'Tab' && e.shiftKey) {
+      e.preventDefault();
+      if (rowIdx > 0) {
+        focusCell(colKey, rowIdx - 1);
+      } else if (colIdx > 0) {
+        focusCell(GRID_COLS[colIdx - 1], lastRow);
+      }
+      return;
+    }
+
+    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (rowIdx < lastRow) {
+        focusCell(colKey, rowIdx + 1);
+      } else if (e.key === 'Enter' && colIdx < GRID_COLS.length - 1) {
+        focusCell(GRID_COLS[colIdx + 1], 0);
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (rowIdx > 0) {
+        focusCell(colKey, rowIdx - 1);
+      }
+    }
+  };
+
+  // Expected date keys for the selected month up to YESTERDAY (e.g. today=3 -> days 1..2)
+  const expectedDateKeys = useMemo(() => {
+    const [y, m] = selectedMonth.split('-').map(Number);
+    if (!y || !m) return [] as string[];
+    const now = new Date();
+    const curY = now.getFullYear();
+    const curM = now.getMonth() + 1;
+    const curD = now.getDate();
+    let endDay: number;
+    if (y === curY && m === curM) {
+      endDay = Math.max(1, curD - 1);
+    } else if (y < curY || (y === curY && m < curM)) {
+      endDay = new Date(y, m, 0).getDate();
+    } else {
+      endDay = 1;
+    }
+    const keys: string[] = [];
+    for (let d = 1; d <= endDay; d++) {
+      keys.push(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+    }
+    return keys;
+  }, [selectedMonth]);
+
+  const expectedRangeBounds = useMemo(() => {
+    if (expectedDateKeys.length === 0) return { start_date: undefined, end_date: undefined };
+    return {
+      start_date: expectedDateKeys[0],
+      end_date: expectedDateKeys[expectedDateKeys.length - 1]
+    };
+  }, [expectedDateKeys]);
+
+  // 1. Fetch all delegates + live working status + month sessions up to yesterday
   const { data: employeesRes, isLoading: isLoadingEmployees } = useOfflineQuery<
     PaginatedResponse<Employee>
   >({
@@ -208,6 +335,133 @@ export default function ManualOrdersEntryPage() {
     cacheKey: 'employees_manual_entry',
     staleTime: 60 * 1000
   });
+
+  const { data: workingRes, isLoading: isLoadingWorking } = useQuery({
+    queryKey: ['employees-working'],
+    queryFn: () => employeeApi.getWorking(),
+    staleTime: 30 * 1000
+  });
+
+  const { data: monthAllReportsRes, isLoading: isLoadingMonthOverview } = useQuery({
+    queryKey: [
+      'manual-entry-month-overview',
+      expectedRangeBounds.start_date,
+      expectedRangeBounds.end_date
+    ],
+    queryFn: () =>
+      reportApi.getReports({
+        start_date: expectedRangeBounds.start_date,
+        end_date: expectedRangeBounds.end_date,
+        limit: 2000
+      }),
+    enabled: Boolean(expectedRangeBounds.start_date && expectedRangeBounds.end_date),
+    staleTime: 30 * 1000
+  });
+
+  const { data: monthAttendanceRes, isLoading: isLoadingMonthAttendance } = useQuery({
+    queryKey: ['attendance-month', selectedMonth],
+    queryFn: () => attendanceApi.getMonthAttendance(selectedMonth),
+    enabled: Boolean(selectedMonth),
+    staleTime: 30 * 1000
+  });
+
+  const isLoadingCards =
+    isLoadingEmployees ||
+    isLoadingWorking ||
+    isLoadingMonthOverview ||
+    isLoadingMonthAttendance;
+
+  // Merge persisted DB absences for the selected month + optimistic local absences
+  const absentDaysMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    const statusLabels: Record<string, string> = {
+      absent: 'غياب',
+      no_shift: 'بدون شيفت',
+      sick_with_report: 'مرضي بتقرير',
+      sick_without_report: 'مرضي بدون تقرير',
+      doc_issue: 'مشكلة أوراق'
+    };
+    (monthAttendanceRes?.data || []).forEach((rec) => {
+      if (rec.status && rec.status !== 'present' && rec.employee_id && rec.date) {
+        map[`${rec.employee_id}:${rec.date}`] =
+          rec.note?.trim() || statusLabels[rec.status] || 'غياب';
+      }
+    });
+    Object.entries(localAbsentDays).forEach(([k, v]) => {
+      if (v) map[k] = v;
+    });
+    return map;
+  }, [monthAttendanceRes, localAbsentDays]);
+
+  const workingSet = useMemo(() => {
+    const set = new Set<string>();
+    (workingRes?.data || []).forEach((w) => {
+      if (w?.id) set.add(String(w.id));
+    });
+    return set;
+  }, [workingRes]);
+
+  // Map employee_id -> Set of YYYY-MM-DD dates recorded in expectedDateKeys
+  const recordedDaysByEmp = useMemo(() => {
+    const expectedSet = new Set(expectedDateKeys);
+    const map = new Map<string, Set<string>>();
+    (monthAllReportsRes?.data || []).forEach((s) => {
+      const empId = String(s.employee_id || s.employee?.id || '');
+      const dateKey = extractSessionDateKey(s);
+      if (!empId || !dateKey || !expectedSet.has(dateKey)) return;
+      let days = map.get(empId);
+      if (!days) {
+        days = new Set<string>();
+        map.set(empId, days);
+      }
+      days.add(dateKey);
+    });
+    return map;
+  }, [monthAllReportsRes, expectedDateKeys]);
+
+  const absenceMutation = useMutation({
+    mutationFn: async () => {
+      if (!absenceTarget) throw new Error('لم يتم تحديد المندوب');
+      const finalReason =
+        absenceReason === 'أخرى' ? customAbsenceReason.trim() || 'غياب' : absenceReason;
+      return attendanceApi.toggle(
+        absenceTarget.employee.id,
+        absenceTarget.date,
+        'absent',
+        finalReason
+      );
+    },
+    onSuccess: () => {
+      if (!absenceTarget) return;
+      const finalReason =
+        absenceReason === 'أخرى' ? customAbsenceReason.trim() || 'غياب' : absenceReason;
+      const key = `${absenceTarget.employee.id}:${absenceTarget.date}`;
+      setLocalAbsentDays((prev) => ({ ...prev, [key]: finalReason }));
+      setRows((prev) =>
+        prev.map((r) =>
+          r.date === absenceTarget.date && selectedEmployee?.id === absenceTarget.employee.id
+            ? { ...r, notes: `غياب: ${finalReason}` }
+            : r
+        )
+      );
+      toast.success(`تم تسجيل غياب ${absenceTarget.employee.name} (${finalReason})`);
+      queryClient.invalidateQueries({ queryKey: ['attendance'] });
+      queryClient.invalidateQueries({ queryKey: ['attendance-month'] });
+      setAbsenceTarget(null);
+      setAbsenceReason(ABSENCE_REASONS[0]);
+      setCustomAbsenceReason('');
+    },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: { error?: string } }; message?: string };
+      toast.error(e.response?.data?.error || e.message || 'تعذر تسجيل الغياب');
+    }
+  });
+
+  const openAbsenceModal = (employee: Employee, date: string) => {
+    setAbsenceReason(ABSENCE_REASONS[0]);
+    setCustomAbsenceReason('');
+    setAbsenceTarget({ employee, date });
+  };
 
   const allEmployees = useMemo(() => {
     const list = employeesRes?.data || (Array.isArray(employeesRes) ? employeesRes : []);
@@ -220,20 +474,27 @@ export default function ManualOrdersEntryPage() {
   }, [employeesRes]);
 
   const filteredEmployees = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) return allEmployees;
-    return allEmployees.filter(
-      (e) =>
-        (e.name && e.name.toLowerCase().includes(q)) ||
-        (e.national_id && String(e.national_id).includes(q)) ||
-        (e.phone && String(e.phone).includes(q)) ||
-        (e.motorcycle_number && e.motorcycle_number.toLowerCase().includes(q)) ||
-        (e.key_number && String(e.key_number).toLowerCase().includes(q)) ||
-        (e.employee_number && String(e.employee_number).toLowerCase().includes(q))
+    const q = headerSearch.trim();
+    if (!q) {
+      // Show only drivers by default; supervisors/others appear only when explicitly searched
+      return allEmployees.filter((e) => {
+        const role = String(e.job_role || '').toUpperCase();
+        return !role || role === 'DRIVER';
+      });
+    }
+    return allEmployees.filter((e) =>
+      smartMatch(q, [
+        e.name,
+        e.national_id,
+        e.phone,
+        e.motorcycle_number,
+        e.key_number,
+        e.employee_number
+      ])
     );
-  }, [allEmployees, searchTerm]);
+  }, [allEmployees, headerSearch]);
 
-  // 2. Fetch existing recorded sessions for the selected employee
+  // 2. Fetch existing recorded sessions for selected delegate
   const monthBounds = useMemo(() => {
     const [y, m] = selectedMonth.split('-').map(Number);
     if (!y || !m) return { start_date: undefined, end_date: undefined };
@@ -273,7 +534,6 @@ export default function ManualOrdersEntryPage() {
     });
   }, [employeeReportsRes]);
 
-  // Map date (YYYY-MM-DD) -> existing session(s) for instant duplicate / pre-recorded detection
   const sessionsByDate = useMemo(() => {
     const map = new Map<string, WorkSessionDetail[]>();
     recordedSessions.forEach((s) => {
@@ -286,10 +546,20 @@ export default function ManualOrdersEntryPage() {
     return map;
   }, [recordedSessions]);
 
-  // Pre-fill existing values when a row's date matches an already recorded day
+  // Rebuild rows cleanly whenever employee, month, or loaded sessions change
+  useEffect(() => {
+    if (!selectedEmployee) return;
+    setRows(generateMonthRows(selectedMonth, sessionsByDate));
+  }, [selectedEmployee?.id, selectedMonth, sessionsByDate]);
+
+  const handleSelectEmployee = (emp: Employee) => {
+    setSelectedEmployee(emp);
+    setHeaderSearch('');
+    setTimeout(() => focusCell('orders_count', 0), 80);
+  };
+
   const handleDateChange = (rowId: string, newDate: string) => {
     const summary = summarizeDaySessions(sessionsByDate.get(newDate));
-
     setRows((prev) =>
       prev.map((r) => {
         if (r.id !== rowId) return r;
@@ -308,20 +578,22 @@ export default function ManualOrdersEntryPage() {
     );
   };
 
-  // Update row field
   const handleRowChange = (rowId: string, field: keyof EntryRow, value: string) => {
-    setRows((prev) => prev.map((r) => (r.id === rowId ? { ...r, [field]: value } : r)));
+    const cleanVal =
+      field === 'orders_count'
+        ? toEnglishDigits(value).replace(/[^0-9]/g, '')
+        : field === 'distance' || field === 'fuel_cost'
+          ? toEnglishDigits(value).replace(/[^0-9.]/g, '')
+          : value;
+    setRows((prev) => prev.map((r) => (r.id === rowId ? { ...r, [field]: cleanVal } : r)));
   };
 
-  // Add Next Day Row (+1 day after the last row's date)
   const handleAddNextDayRow = () => {
     setRows((prev) => {
       const lastRow = prev[prev.length - 1];
       const baseDate = lastRow?.date || `${selectedMonth}-01`;
       const nextDate = addDaysToDateStr(baseDate, 1);
-
       const summary = summarizeDaySessions(sessionsByDate.get(nextDate));
-
       return [
         ...prev,
         {
@@ -336,7 +608,6 @@ export default function ManualOrdersEntryPage() {
     });
   };
 
-  // Quick helper: Generate all remaining days of the month or 7 days starting from row 1
   const handleAddWeekDays = () => {
     setRows((prev) => {
       const lastRow = prev[prev.length - 1];
@@ -362,95 +633,9 @@ export default function ManualOrdersEntryPage() {
     setRows((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== rowId) : prev));
   };
 
-  // Load an existing session into the entry table for editing
-  const handleLoadSessionToEdit = (session: WorkSessionDetail) => {
-    const dateKey = extractSessionDateKey(session);
-    if (!dateKey) return;
-
-    setRows((prev) => {
-      const existingIdx = prev.findIndex((r) => r.date === dateKey);
-      if (existingIdx >= 0) {
-        const updated = [...prev];
-        updated[existingIdx] = {
-          ...updated[existingIdx],
-          orders_count: String(session.orders_count ?? 0),
-          distance: String(session.distance ?? 0),
-          fuel_cost: String(session.fuel_cost ?? 0),
-          notes: session.notes || ''
-        };
-        return updated;
-      }
-
-      // If first row is empty, replace it
-      if (
-        prev.length === 1 &&
-        prev[0].orders_count === '' &&
-        prev[0].distance === '' &&
-        prev[0].fuel_cost === ''
-      ) {
-        return [
-          {
-            id: prev[0].id,
-            date: dateKey,
-            orders_count: String(session.orders_count ?? 0),
-            distance: String(session.distance ?? 0),
-            fuel_cost: String(session.fuel_cost ?? 0),
-            notes: session.notes || ''
-          }
-        ];
-      }
-
-      return [
-        ...prev,
-        {
-          id: `row-${Date.now()}`,
-          date: dateKey,
-          orders_count: String(session.orders_count ?? 0),
-          distance: String(session.distance ?? 0),
-          fuel_cost: String(session.fuel_cost ?? 0),
-          notes: session.notes || ''
-        }
-      ];
-    });
-
-    toast.info(`تم تحميل بيانات يوم ${dateKey} للتعديل`);
-  };
-
-  // When selecting an employee or when session history finishes loading:
-  useEffect(() => {
-    if (!selectedEmployee) return;
-    setRows((prev) => {
-      if (prev.length === 0 || !prev[0]?.date.startsWith(selectedMonth)) {
-        return generateMonthRows(selectedMonth, sessionsByDate);
-      }
-      return prev.map((r) => {
-        const existingList = sessionsByDate.get(r.date);
-        const existing =
-          existingList && existingList.length > 0 ? existingList[existingList.length - 1] : null;
-        if (existing && r.orders_count === '' && r.distance === '' && r.fuel_cost === '') {
-          return {
-            ...r,
-            orders_count: String(existing.orders_count ?? 0),
-            distance: String(existing.distance ?? 0),
-            fuel_cost: String(existing.fuel_cost ?? 0),
-            notes: existing.notes || r.notes
-          };
-        }
-        return r;
-      });
-    });
-  }, [selectedEmployee, sessionsByDate, selectedMonth]);
-
-  const handleSelectEmployee = (emp: Employee) => {
-    setSelectedEmployee(emp);
-    setRows(generateMonthRows(selectedMonth, sessionsByDate));
-  };
-
-  // Save Mutation
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!selectedEmployee) throw new Error('يرجى اختيار المندوب أولاً');
-
       const validEntries = rows
         .filter(
           (r) =>
@@ -476,47 +661,58 @@ export default function ManualOrdersEntryPage() {
       });
     },
     onSuccess: (res) => {
+      const savedId = selectedEmployee?.id ? String(selectedEmployee.id) : null;
       toast.success(res.message || `تم حفظ بيانات (${res.count}) أيام عمل بنجاح`);
-      refetchEmployeeHistory();
+      if (savedId) {
+        // Immediately clear stale "يعمل الآن" status in cached working & employee lists
+        queryClient.setQueryData<PaginatedResponse<Employee>>(
+          ['all-employees-manual-entry'],
+          (old) =>
+            old
+              ? {
+                  ...old,
+                  data: (old.data || []).map((e) =>
+                    String(e.id) === savedId
+                      ? { ...e, is_working: false, is_shift_active: false }
+                      : e
+                  )
+                }
+              : old
+        );
+        queryClient.setQueryData<{ data?: Array<{ id?: string }> }>(
+          ['employees-working'],
+          (old) =>
+            old
+              ? {
+                  ...old,
+                  data: (old.data || []).filter((w) => String(w?.id) !== savedId)
+                }
+              : old
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ['employees-working'] });
+      queryClient.invalidateQueries({ queryKey: ['all-employees-manual-entry'] });
+      queryClient.invalidateQueries({ queryKey: ['employee-recorded-sessions'] });
+      queryClient.invalidateQueries({ queryKey: ['manual-entry-month-overview'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
       queryClient.invalidateQueries({ queryKey: ['daily-report'] });
       queryClient.invalidateQueries({ queryKey: ['employee-orders-reports'] });
+      queryClient.invalidateQueries({ queryKey: ['attendance'] });
+      if (savedId) setLastFocusedEmployeeId(savedId);
+      setSelectedEmployee(null);
+      setHeaderSearch('');
     },
-    onError: (err: any) => {
-      const msg =
-        err?.response?.data?.error ||
-        err?.response?.data?.message ||
-        err?.message ||
-        'حدث خطأ أثناء حفظ البيانات';
-      toast.error(msg);
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: { error?: string; message?: string } }; message?: string };
+      toast.error(
+        e.response?.data?.error ||
+          e.response?.data?.message ||
+          e.message ||
+          'حدث خطأ أثناء حفظ البيانات'
+      );
     }
   });
 
-  // Recorded summary stats for the selected month
-  const recordedStats = useMemo(() => {
-    let totalOrders = 0;
-    let totalKm = 0;
-    let totalFuel = 0;
-    const uniqueDays = new Set<string>();
-
-    recordedSessions.forEach((s) => {
-      totalOrders += Number(s.orders_count ?? 0);
-      totalKm += Number(s.distance ?? 0);
-      totalFuel += Number(s.fuel_cost ?? 0);
-      const dk = extractSessionDateKey(s);
-      if (dk) uniqueDays.add(dk);
-    });
-
-    return {
-      daysCount: uniqueDays.size,
-      shiftsCount: recordedSessions.length,
-      totalOrders,
-      totalKm,
-      totalFuel
-    };
-  }, [recordedSessions]);
-
-  // Current form totals
   const formTotals = useMemo(() => {
     let orders = 0;
     let km = 0;
@@ -529,542 +725,640 @@ export default function ManualOrdersEntryPage() {
     return { orders, km, fuel };
   }, [rows]);
 
-  return (
-    <PageContainer
-      pageTitle='تسجيل طلبات المناديب (يدوي)'
-      pageDescription='إدخال وتعديل الطلبات اليومية، المسافة المقطوعة، وتكلفة البنزين للمندوب يومياً بالتتابع مع عرض سجلاته المسجلة مسبقاً'
-    >
-      <div className='flex flex-col gap-6' dir={dir}>
-        {/* 1. Employee Search & Selection Card */}
-        <Card className='border-border/80 shadow-xs'>
-          <CardHeader className='pb-3'>
-            <CardTitle className='flex items-center gap-2 text-base font-bold'>
-              <UserCheck className='text-primary size-5' />
-              1. اختر المندوب
-            </CardTitle>
-            <CardDescription className='text-xs'>
-              ابحث باسم المندوب، رقم الهوية، رقم الجوال، رقم اللوحة، أو رقم المفتاح لعرض سجله وإضافة
-              أيام عمل جديدة
-            </CardDescription>
-          </CardHeader>
-          <CardContent className='space-y-4'>
-            <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
-              <div className='relative flex-1'>
-                <Search className='text-muted-foreground pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2' />
-                <Input
-                  placeholder='اكتب اسم المندوب أو رقم الإقامة أو اللوحة...'
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className='pe-9'
-                />
-              </div>
+  const showSearchResultsOverlay = Boolean(selectedEmployee && headerSearch.trim().length > 0);
 
-              <div className='flex items-center gap-2'>
-                <Calendar className='text-muted-foreground size-4 shrink-0' />
-                <span className='text-muted-foreground text-xs font-medium whitespace-nowrap'>
-                  شهر العرض:
-                </span>
-                <Input
-                  type='month'
-                  value={selectedMonth}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val) {
-                      setSelectedMonth(val);
-                      setRows(generateMonthRows(val, sessionsByDate));
-                    }
-                  }}
-                  className='w-[165px] font-mono text-sm'
-                />
-              </div>
+  // Scroll back to the exact delegate card after saving / returning to the list
+  useEffect(() => {
+    if (selectedEmployee || !lastFocusedEmployeeId) return;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        const el = cardRefs.current[lastFocusedEmployeeId];
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.focus({ preventScroll: true });
+        }
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [selectedEmployee, lastFocusedEmployeeId, filteredEmployees.length]);
+
+  return (
+    <PageContainer>
+      <div className='flex flex-col gap-4' dir={dir}>
+        {/* Single-Row Clean Toolbar */}
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+          <div className='flex items-center gap-2.5'>
+            <h1 className='text-xl font-black tracking-tight text-foreground'>
+              تسجيل الطلبات
+            </h1>
+            {selectedEmployee && (
+              <Badge className='rounded-full bg-[#e15200]/15 px-3 py-1 text-xs font-bold text-[#e15200] hover:bg-[#e15200]/15 dark:text-[#ff8d4c]'>
+                {selectedEmployee.name}
+              </Badge>
+            )}
+          </div>
+
+          <div className='flex flex-wrap items-center gap-2'>
+            <div className='flex items-center gap-1.5 rounded-xl border border-input bg-card px-2.5'>
+              <Calendar className='size-4 text-muted-foreground' />
+              <Input
+                type='month'
+                value={selectedMonth}
+                onChange={(e) => {
+                  if (e.target.value) setSelectedMonth(e.target.value);
+                }}
+                className='h-10 w-[148px] border-0 bg-transparent px-1 font-mono text-base font-bold shadow-none focus-visible:ring-0 md:text-sm'
+              />
             </div>
 
-            {/* Selected Employee Banner */}
-            {selectedEmployee ? (
-              <div className='bg-primary/5 border-primary/30 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-3.5'>
-                <div className='flex items-center gap-3'>
-                  <Avatar className='border-primary/20 size-12 border'>
-                    <AvatarImage
-                      src={selectedEmployee.personal_image}
-                      alt={selectedEmployee.name}
-                    />
-                    <AvatarFallback className='bg-primary/10 text-primary font-bold'>
-                      {selectedEmployee.name?.slice(0, 2)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <div className='flex flex-wrap items-center gap-2'>
-                      <h3 className='text-base font-bold'>{selectedEmployee.name}</h3>
-                      {selectedEmployee.branch?.name && (
-                        <Badge variant='secondary' className='text-xs'>
-                          {selectedEmployee.branch.name}
-                        </Badge>
-                      )}
-                      {selectedEmployee.application_type && (
-                        <Badge variant='outline' className='text-xs'>
-                          {selectedEmployee.application_type}
-                        </Badge>
-                      )}
-                    </div>
-                    <div className='text-muted-foreground mt-1 flex flex-wrap items-center gap-3 text-xs'>
-                      {selectedEmployee.national_id && (
-                        <span>الهوية: {selectedEmployee.national_id}</span>
-                      )}
-                      {selectedEmployee.motorcycle_number && (
-                        <span className='flex items-center gap-1 font-medium text-foreground'>
-                          <Bike className='size-3.5' />
-                          الدباب: {selectedEmployee.motorcycle_number}
-                        </span>
-                      )}
-                      {selectedEmployee.key_number && (
-                        <Badge
-                          variant='outline'
-                          className='font-mono font-bold text-primary border-primary/40'
-                        >
-                          مفتاح #{selectedEmployee.key_number}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                </div>
+            {selectedEmployee && (
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={() => {
+                  if (selectedEmployee?.id) setLastFocusedEmployeeId(String(selectedEmployee.id));
+                  setSelectedEmployee(null);
+                  setHeaderSearch('');
+                }}
+                className='min-h-10 gap-1.5 rounded-full px-4 font-bold'
+              >
+                <span>تغيير المندوب</span>
+                <ArrowLeft className='size-3.5 ltr:rotate-180' />
+              </Button>
+            )}
+          </div>
+        </div>
 
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => {
-                    setSelectedEmployee(null);
-                    setSearchTerm('');
-                  }}
-                >
-                  تغيير المندوب
-                </Button>
-              </div>
+        {/* Live Search Results When Searching Another Delegate While One Is Already Selected */}
+        {showSearchResultsOverlay && (
+          <div className='rounded-2xl border border-[#e15200]/35 bg-card p-3 shadow-sm'>
+            <div className='mb-2 flex items-center justify-between text-xs font-bold text-muted-foreground'>
+              <span>نتائج البحث ({filteredEmployees.length}) — اضغط للانتقال مباشرة:</span>
+              <button
+                type='button'
+                onClick={() => setHeaderSearch('')}
+                className='cursor-pointer text-[#e15200] hover:underline'
+              >
+                مسح البحث
+              </button>
+            </div>
+            {filteredEmployees.length === 0 ? (
+              <p className='py-3 text-center text-xs font-semibold text-muted-foreground'>
+                لا يوجد مندوب مطابق للبحث «{headerSearch}»
+              </p>
             ) : (
-              /* Employee Quick Selection Grid — Ordered by Key Number */
-              <div className='grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 max-h-[380px] overflow-y-auto p-1'>
-                {isLoadingEmployees ? (
-                  <p className='text-muted-foreground col-span-full py-4 text-center text-xs'>
-                    جاري تحميل قائمة المناديب...
-                  </p>
-                ) : filteredEmployees.length === 0 ? (
-                  <p className='text-muted-foreground col-span-full py-4 text-center text-xs'>
-                    لا يوجد مندوب مطابق للبحث
-                  </p>
-                ) : (
-                  filteredEmployees.map((emp) => (
+              <div className='grid max-h-[220px] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3'>
+                {filteredEmployees.slice(0, 18).map((emp) => {
+                  const isCurrent = selectedEmployee?.id === emp.id;
+                  return (
                     <button
                       key={emp.id}
                       type='button'
                       onClick={() => handleSelectEmployee(emp)}
-                      className='hover:border-primary/50 hover:bg-muted/50 flex items-center justify-between gap-2.5 rounded-xl border p-2.5 text-start transition-all'
+                      className={cn(
+                        'flex min-h-12 cursor-pointer items-center justify-between gap-2.5 rounded-xl border p-2.5 text-start transition-all active:scale-[0.99]',
+                        isCurrent
+                          ? 'border-[#e15200] bg-[#e15200]/10'
+                          : 'border-border/80 bg-background hover:border-[#e15200]/45 hover:bg-muted/40'
+                      )}
                     >
-                      <div className='flex items-center gap-2.5 min-w-0 flex-1'>
+                      <div className='flex min-w-0 items-center gap-2.5'>
                         <Avatar className='size-9 shrink-0'>
                           <AvatarImage src={emp.personal_image} alt={emp.name} />
                           <AvatarFallback className='text-xs font-bold'>
                             {emp.name?.slice(0, 2)}
                           </AvatarFallback>
                         </Avatar>
-                        <div className='min-w-0 flex-1'>
-                          <p className='truncate text-sm font-bold'>{emp.name}</p>
-                          <p className='text-muted-foreground truncate text-xs'>
-                            {emp.motorcycle_number
-                              ? `دباب: ${emp.motorcycle_number}`
-                              : emp.national_id || emp.phone || '—'}
+                        <div className='min-w-0'>
+                          <p className='truncate text-sm font-bold text-foreground'>{emp.name}</p>
+                          <p className='truncate font-mono text-[11px] text-muted-foreground'>
+                            {emp.motorcycle_number || emp.national_id || '—'}
                           </p>
                         </div>
                       </div>
-                      {emp.key_number ? (
-                        <Badge
-                          variant='outline'
-                          className='shrink-0 border-primary/40 bg-primary/10 text-primary font-mono text-xs font-bold'
-                        >
+                      {emp.key_number && (
+                        <Badge variant='secondary' className='shrink-0 font-mono text-xs font-bold'>
                           #{emp.key_number}
                         </Badge>
-                      ) : null}
+                      )}
                     </button>
-                  ))
-                )}
+                  );
+                })}
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        )}
 
-        {/* 2. Main Split Workspace when an Employee is selected */}
-        {selectedEmployee && (
-          <div className='grid grid-cols-1 gap-6 lg:grid-cols-12'>
-            {/* Left/Right Column (7 cols): Sequential Daily Entry Table */}
-            <Card className='border-border/80 shadow-xs lg:col-span-7'>
-              <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2 border-b pb-4'>
-                <div>
-                  <CardTitle className='flex items-center gap-2 text-base font-bold'>
-                    <Sparkles className='text-primary size-5' />
-                    2. إدخال البيانات اليومية بالتتابع
-                  </CardTitle>
-                  <CardDescription className='mt-1 text-xs'>
-                    يتم تلقائياً عرض الأيام حتى يوم أمس — استخدم زر &quot;إضافة يوم إضافي (+1)&quot;
-                    لإضافة اليوم الحالي أو أيام أخرى عند انتهاء الوردية
-                  </CardDescription>
-                </div>
+        {/* Idle State: Clean Delegates Grid (Filtered by Unified Header Search) */}
+        {!selectedEmployee && (
+          <>
+            {isLoadingCards ? (
+              <ManualEntryCardsGridSkeleton count={16} />
+            ) : filteredEmployees.length === 0 ? (
+              <div className='flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-14 text-center'>
+                <Users className='size-8 text-muted-foreground/60' />
+                <p className='text-sm font-bold text-muted-foreground'>
+                  لا يوجد مندوب مطابق للبحث
+                </p>
+              </div>
+            ) : (
+              <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
+                {filteredEmployees.map((emp) => {
+                  const isWorking =
+                    workingSet.has(String(emp.id)) ||
+                    Boolean(emp.is_working || emp.is_shift_active);
+                  const recordedDays = recordedDaysByEmp.get(String(emp.id));
+                  let coveredCount = 0;
+                  expectedDateKeys.forEach((dk) => {
+                    if (recordedDays?.has(dk) || absentDaysMap[`${emp.id}:${dk}`]) {
+                      coveredCount++;
+                    }
+                  });
+                  const missingDays = Math.max(0, expectedDateKeys.length - coveredCount);
+                  const needsRedFrame = !isWorking && missingDays > 0;
 
-                <div className='flex flex-wrap items-center gap-2'>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    onClick={handleAddNextDayRow}
-                    className='border-primary/40 text-primary hover:bg-primary/10 gap-1.5 font-bold shadow-xs'
-                  >
-                    <Plus className='size-4' />
-                    إضافة يوم إضافي (+1)
-                  </Button>
+                  const isLastFocused = lastFocusedEmployeeId === String(emp.id);
 
-                  <Button
-                    type='button'
-                    variant='secondary'
-                    size='sm'
-                    onClick={handleAddWeekDays}
-                    className='gap-1 text-xs font-bold'
-                  >
-                    +7 أيام متتالية
-                  </Button>
-                </div>
-              </CardHeader>
-
-              <CardContent className='space-y-4 pt-4'>
-                <div className='overflow-x-auto rounded-xl border'>
-                  <Table>
-                    <TableHeader>
-                      <TableRow className='bg-muted/50'>
-                        <TableHead className='w-[42px] text-center'>#</TableHead>
-                        <TableHead className='min-w-[155px]'>التاريخ (اليوم)</TableHead>
-                        <TableHead className='min-w-[110px]'>عدد الطلبات</TableHead>
-                        <TableHead className='min-w-[115px]'>المسافة (كم)</TableHead>
-                        <TableHead className='min-w-[115px]'>البنزين (ر.س)</TableHead>
-                        <TableHead className='min-w-[130px]'>ملاحظات</TableHead>
-                        <TableHead className='w-[50px]'></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rows.map((row, idx) => {
-                        const existingForDay = sessionsByDate.get(row.date);
-                        const hasExisting = Boolean(existingForDay && existingForDay.length > 0);
-                        const existingTotalOrders = existingForDay
-                          ? existingForDay.reduce((sum, s) => sum + Number(s.orders_count ?? 0), 0)
-                          : 0;
-
-                        return (
-                          <TableRow
-                            key={row.id}
-                            className={cn(hasExisting && 'bg-amber-500/5 dark:bg-amber-500/10')}
+                  return (
+                    <button
+                      key={emp.id}
+                      ref={(el) => {
+                        cardRefs.current[String(emp.id)] = el;
+                      }}
+                      type='button'
+                      onClick={() => handleSelectEmployee(emp)}
+                      className={cn(
+                        'flex min-h-[92px] w-full cursor-pointer flex-col justify-between gap-2 rounded-2xl border p-3 text-start transition-all active:scale-[0.99]',
+                        needsRedFrame
+                          ? 'border-2 border-red-500/80 bg-red-500/[0.05] hover:bg-red-500/[0.08]'
+                          : 'border-border/80 bg-card hover:border-[#e15200]/50 hover:bg-muted/35',
+                        isLastFocused &&
+                          'ring-2 ring-emerald-500 ring-offset-2 ring-offset-background'
+                      )}
+                    >
+                      <div className='flex w-full items-center justify-between gap-2.5'>
+                        <div className='flex min-w-0 flex-1 items-center gap-2.5'>
+                          <Avatar className='size-10 shrink-0 border border-border'>
+                            <AvatarImage src={emp.personal_image} alt={emp.name} />
+                            <AvatarFallback className='bg-[#212121] text-xs font-bold text-white dark:bg-[#f5f5f5] dark:text-[#141416]'>
+                              {emp.name?.slice(0, 2)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className='min-w-0 flex-1'>
+                            <p className='truncate text-sm font-extrabold text-foreground'>
+                              {emp.name}
+                            </p>
+                            <div className='mt-0.5 flex items-center gap-2 text-xs text-muted-foreground'>
+                              {emp.motorcycle_number ? (
+                                <span className='inline-flex items-center gap-1 truncate font-mono'>
+                                  <Bike className='size-3 shrink-0' />
+                                  {emp.motorcycle_number}
+                                </span>
+                              ) : (
+                                <span className='truncate font-mono'>{emp.national_id || '—'}</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        {emp.key_number && (
+                          <Badge
+                            variant='outline'
+                            className='shrink-0 border-[#e15200]/35 bg-[#e15200]/10 font-mono text-xs font-bold text-[#e15200] dark:text-[#ff8d4c]'
                           >
-                            <TableCell className='text-muted-foreground text-center font-mono text-xs font-bold'>
-                              {idx + 1}
-                            </TableCell>
+                            #{emp.key_number}
+                          </Badge>
+                        )}
+                      </div>
 
-                            <TableCell>
-                              <div className='space-y-1'>
-                                <Input
-                                  type='date'
-                                  value={row.date}
-                                  onChange={(e) => handleDateChange(row.id, e.target.value)}
-                                  className='h-9 font-mono text-xs font-bold'
-                                />
-                                <div className='flex items-center justify-between px-1'>
-                                  <span className='text-muted-foreground text-[11px]'>
-                                    {formatArabicDayName(row.date)}
-                                  </span>
-                                  {hasExisting && (
-                                    <Badge
-                                      variant='outline'
-                                      className={cn(
-                                        'px-1.5 py-0 text-[10px]',
-                                        existingForDay && existingForDay.length > 1
-                                          ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
-                                          : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                                      )}
-                                      title={
-                                        existingForDay && existingForDay.length > 1
-                                          ? `يوجد ${existingForDay.length} شفتات في هذا اليوم بإجمالي ${existingTotalOrders} طلب — عند الحفظ سيتم دمجها في سجل واحد`
-                                          : 'المندوب لديه بيانات مسجلة في هذا اليوم — سيتم تحديثها عند الحفظ'
-                                      }
-                                    >
-                                      {existingForDay && existingForDay.length > 1
-                                        ? `${existingForDay.length} شفتات (${existingTotalOrders} طلب)`
-                                        : `مسجل (${existingTotalOrders} طلب)`}
-                                    </Badge>
-                                  )}
-                                </div>
-                              </div>
-                            </TableCell>
+                      <div className='flex w-full items-center justify-between gap-2'>
+                        {isWorking ? (
+                          <span className='rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300'>
+                            يعمل الآن
+                          </span>
+                        ) : missingDays > 0 ? (
+                          <span className='rounded-full bg-red-500/15 px-2.5 py-0.5 text-[11px] font-bold text-red-700 dark:text-red-300'>
+                            ناقص {missingDays} {missingDays === 1 ? 'يوم' : 'أيام'} غير مسجلة
+                          </span>
+                        ) : (
+                          <span className='rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300'>
+                            مكتمل ({expectedDateKeys.length}/{expectedDateKeys.length})
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
 
-                            <TableCell>
-                              <Input
-                                type='number'
-                                min='0'
-                                placeholder='0'
-                                value={row.orders_count}
-                                onChange={(e) =>
-                                  handleRowChange(row.id, 'orders_count', e.target.value)
-                                }
-                                className='h-9 text-center font-mono text-sm font-bold'
-                              />
-                            </TableCell>
+        {/* Active Entry Workspace */}
+        {selectedEmployee && (
+          <div className='flex flex-col gap-3'>
+            {/* Compact Single-Line Summary & Actions Strip */}
+            <div className='flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card px-4 py-3'>
+              <div className='flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-bold'>
+                {selectedEmployee.key_number && (
+                  <span className='inline-flex items-center gap-1 font-mono text-foreground'>
+                    <KeyRound className='size-3.5 text-muted-foreground' />
+                    مفتاح #{selectedEmployee.key_number}
+                  </span>
+                )}
+                <span className='inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400'>
+                  <Package className='size-3.5' />
+                  الطلبات: <strong className='font-mono text-sm'>{formTotals.orders}</strong>
+                </span>
+                <span className='inline-flex items-center gap-1.5 text-sky-600 dark:text-sky-400'>
+                  <Route className='size-3.5' />
+                  المسافة: <strong className='font-mono text-sm'>{formTotals.km.toFixed(1)}</strong> كم
+                </span>
+                <span className='inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400'>
+                  <Fuel className='size-3.5' />
+                  البنزين: <strong className='font-mono text-sm'>{formTotals.fuel.toFixed(1)}</strong> ر.س
+                </span>
+                <span className='inline-flex items-center gap-1 text-muted-foreground'>
+                  <CheckCircle2 className='size-3.5 text-emerald-600' />
+                  مسجل مسبقاً: <strong className='font-mono text-foreground'>{sessionsByDate.size}</strong> يوم
+                </span>
+              </div>
 
-                            <TableCell>
-                              <Input
-                                type='number'
-                                min='0'
-                                step='0.1'
-                                placeholder='0'
-                                value={row.distance}
-                                onChange={(e) =>
-                                  handleRowChange(row.id, 'distance', e.target.value)
-                                }
-                                className='h-9 text-center font-mono text-sm'
-                              />
-                            </TableCell>
-
-                            <TableCell>
-                              <Input
-                                type='number'
-                                min='0'
-                                step='0.5'
-                                placeholder='0.00'
-                                value={row.fuel_cost}
-                                onChange={(e) =>
-                                  handleRowChange(row.id, 'fuel_cost', e.target.value)
-                                }
-                                className='h-9 text-center font-mono text-sm'
-                              />
-                            </TableCell>
-
-                            <TableCell>
-                              <Input
-                                type='text'
-                                placeholder='اختياري...'
-                                value={row.notes}
-                                onChange={(e) => handleRowChange(row.id, 'notes', e.target.value)}
-                                className='h-9 text-xs'
-                              />
-                            </TableCell>
-
-                            <TableCell className='text-center'>
-                              <Button
-                                type='button'
-                                variant='ghost'
-                                size='icon-sm'
-                                disabled={rows.length <= 1}
-                                onClick={() => handleRemoveRow(row.id)}
-                                className='text-destructive hover:bg-destructive/10'
-                                title='حذف السطر'
-                              >
-                                <Trash2 className='size-4' />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                    <TableFooter>
-                      <TableRow className='bg-muted/60 font-bold'>
-                        <TableCell colSpan={2} className='text-xs'>
-                          إجمالي المدخلات في الجدول ({rows.length} أيام)
-                        </TableCell>
-                        <TableCell className='text-center font-mono text-sm text-emerald-600 dark:text-emerald-400'>
-                          {formTotals.orders} طلب
-                        </TableCell>
-                        <TableCell className='text-center font-mono text-sm text-sky-600 dark:text-sky-400'>
-                          {formTotals.km.toFixed(1)} كم
-                        </TableCell>
-                        <TableCell className='text-center font-mono text-sm text-amber-600 dark:text-amber-400'>
-                          {formTotals.fuel.toFixed(2)} ر.س
-                        </TableCell>
-                        <TableCell colSpan={2}></TableCell>
-                      </TableRow>
-                    </TableFooter>
-                  </Table>
-                </div>
-
-                {/* Action Bar */}
-                <div className='flex flex-wrap items-center justify-between gap-3 pt-2'>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    onClick={handleAddNextDayRow}
-                    className='gap-1.5 font-bold'
-                  >
-                    <Plus className='size-4' />
-                    إضافة المزيد (اليوم التالي تلقائياً)
-                  </Button>
-
-                  <Button
-                    type='button'
-                    onClick={() => saveMutation.mutate()}
-                    disabled={saveMutation.isPending}
-                    className='min-w-[180px] gap-2 font-bold'
-                  >
-                    <Save className='size-4' />
-                    {saveMutation.isPending ? 'جاري الحفظ والاعتماد...' : 'حفظ واعتماد البيانات'}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Right/Left Column (5 cols): Previously Recorded Sessions for this Employee */}
-            <Card className='border-border/80 shadow-xs lg:col-span-5'>
-              <CardHeader className='flex flex-row items-center justify-between border-b pb-4'>
-                <div>
-                  <CardTitle className='flex items-center gap-2 text-base font-bold'>
-                    <CheckCircle2 className='size-5 text-emerald-600' />
-                    سجل طلبات المندوب المسجلة مسبقاً
-                  </CardTitle>
-                  <CardDescription className='mt-1 text-xs'>
-                    الأيام والطلبات التي سجلها المندوب أو المشرف في شهر ({selectedMonth}) لضمان دقة
-                    البيانات وعدم التكرار
-                  </CardDescription>
-                </div>
-
+              <div className='flex flex-wrap items-center gap-2'>
                 <Button
                   type='button'
                   variant='ghost'
-                  size='icon-sm'
-                  onClick={() => refetchEmployeeHistory()}
-                  title='تحديث السجل'
+                  size='icon'
+                  onClick={() => void refetchEmployeeHistory()}
+                  className='size-10 rounded-xl'
+                  aria-label='تحديث'
                 >
                   <RefreshCw className={cn('size-4', isLoadingHistory && 'animate-spin')} />
                 </Button>
-              </CardHeader>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={handleAddNextDayRow}
+                  className='h-10 gap-1 rounded-xl font-bold'
+                >
+                  <Plus className='size-4' />
+                  <span>+ يوم</span>
+                </Button>
+                <Button
+                  type='button'
+                  variant='secondary'
+                  size='sm'
+                  onClick={handleAddWeekDays}
+                  className='h-10 rounded-xl font-bold'
+                >
+                  +7 أيام
+                </Button>
+                <LoadingButton
+                  type='button'
+                  loading={saveMutation.isPending}
+                  loadingLabel='جاري الحفظ...'
+                  onClick={() => saveMutation.mutate()}
+                  className='h-10 gap-1.5 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-4 font-extrabold text-white hover:opacity-95'
+                >
+                  <Save className='size-4' />
+                  <span>حفظ واعتماد</span>
+                </LoadingButton>
+              </div>
+            </div>
 
-              <CardContent className='space-y-4 pt-4'>
-                {/* Summary Mini KPIs for Employee's Recorded Month */}
-                <div className='grid grid-cols-3 gap-2.5'>
-                  <div className='bg-emerald-500/10 border-emerald-500/20 rounded-xl border p-2.5 text-center'>
-                    <div className='text-muted-foreground flex items-center justify-center gap-1 text-[11px]'>
-                      <Package className='size-3.5 text-emerald-600' />
-                      إجمالي الطلبات
-                    </div>
-                    <p className='mt-1 font-mono text-lg font-bold text-emerald-600 dark:text-emerald-400'>
-                      {recordedStats.totalOrders}
-                    </p>
-                    <span className='text-muted-foreground text-[10px]'>
-                      في {recordedStats.daysCount} يوم عمل
-                    </span>
-                  </div>
+            {/* Vertical Tab Hint Bar */}
+            <div className='flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-semibold text-muted-foreground'>
+              <span>
+                ترتيب الإدخال السريع: <strong className='text-emerald-600 dark:text-emerald-400'>1. الطلبات</strong> ←{' '}
+                <strong className='text-sky-600 dark:text-sky-400'>2. المسافات</strong> ←{' '}
+                <strong className='text-amber-600 dark:text-amber-400'>3. البنزين</strong>
+              </span>
+              <span className='rounded-full bg-muted px-2.5 py-0.5 font-mono text-[11px]'>
+                Tab / Enter = السطر التالي في نفس العمود ↓
+              </span>
+            </div>
 
-                  <div className='bg-sky-500/10 border-sky-500/20 rounded-xl border p-2.5 text-center'>
-                    <div className='text-muted-foreground flex items-center justify-center gap-1 text-[11px]'>
-                      <Route className='size-3.5 text-sky-600' />
-                      المسافة المقطوعة
-                    </div>
-                    <p className='mt-1 font-mono text-lg font-bold text-sky-600 dark:text-sky-400'>
-                      {recordedStats.totalKm.toFixed(0)} كم
-                    </p>
-                    <span className='text-muted-foreground text-[10px]'>إجمالي الكيلومترات</span>
-                  </div>
+            {/* Clean Excel-Grade Entry Table */}
+            <div className='overflow-x-auto overscroll-x-contain rounded-2xl border border-border/80 bg-card'>
+              <Table>
+                <TableHeader>
+                  <TableRow className='bg-muted/40 hover:bg-muted/40'>
+                    <TableHead className='w-[44px] text-center font-mono text-xs'>#</TableHead>
+                    <TableHead className='min-w-[165px] text-xs font-bold'>اليوم / التاريخ</TableHead>
+                    <TableHead
+                      className={cn(
+                        'min-w-[125px] text-center text-xs font-extrabold transition-colors',
+                        activeCol === 'orders_count' &&
+                          'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      )}
+                    >
+                      1. الطلبات ↓
+                    </TableHead>
+                    <TableHead
+                      className={cn(
+                        'min-w-[125px] text-center text-xs font-extrabold transition-colors',
+                        activeCol === 'distance' && 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                      )}
+                    >
+                      2. المسافة (كم) ↓
+                    </TableHead>
+                    <TableHead
+                      className={cn(
+                        'min-w-[125px] text-center text-xs font-extrabold transition-colors',
+                        activeCol === 'fuel_cost' &&
+                          'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      )}
+                    >
+                      3. البنزين (ر.س) ↓
+                    </TableHead>
+                    <TableHead
+                      className={cn(
+                        'min-w-[150px] text-xs font-bold transition-colors',
+                        activeCol === 'notes' && 'bg-muted text-foreground'
+                      )}
+                    >
+                      ملاحظات
+                    </TableHead>
+                    <TableHead className='w-[110px] text-center text-xs font-bold'>إجراء</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row, idx) => {
+                    const existingForDay = sessionsByDate.get(row.date);
+                    const hasExisting = Boolean(existingForDay && existingForDay.length > 0);
+                    const rowAbsentReason =
+                      absentDaysMap[`${selectedEmployee.id}:${row.date}`] || '';
+                    const isAllZero =
+                      !hasExisting &&
+                      (!row.orders_count || Number(row.orders_count) === 0) &&
+                      (!row.distance || Number(row.distance) === 0) &&
+                      (!row.fuel_cost || Number(row.fuel_cost) === 0);
+                    const isEmpWorkingToday =
+                      row.date === todayStr &&
+                      (workingSet.has(String(selectedEmployee.id)) ||
+                        Boolean(selectedEmployee.is_working || selectedEmployee.is_shift_active));
+                    const isRowRed = isAllZero && !rowAbsentReason && !isEmpWorkingToday;
 
-                  <div className='bg-amber-500/10 border-amber-500/20 rounded-xl border p-2.5 text-center'>
-                    <div className='text-muted-foreground flex items-center justify-center gap-1 text-[11px]'>
-                      <Fuel className='size-3.5 text-amber-600' />
-                      إجمالي البنزين
-                    </div>
-                    <p className='mt-1 font-mono text-lg font-bold text-amber-600 dark:text-amber-400'>
-                      {recordedStats.totalFuel.toFixed(1)} ر.س
-                    </p>
-                    <span className='text-muted-foreground text-[10px]'>تكلفة الوقود</span>
-                  </div>
-                </div>
+                    return (
+                      <TableRow
+                        key={row.id}
+                        className={cn(
+                          'transition-colors',
+                          isRowRed
+                            ? 'bg-red-500/[0.06] ring-1 ring-inset ring-red-500/40'
+                            : rowAbsentReason
+                              ? 'bg-amber-500/[0.06]'
+                              : hasExisting && 'bg-emerald-500/[0.04]'
+                        )}
+                      >
+                        <TableCell className='text-center font-mono text-xs font-bold text-muted-foreground'>
+                          {idx + 1}
+                        </TableCell>
 
-                {/* Recorded Sessions List */}
-                {isLoadingHistory ? (
-                  <p className='text-muted-foreground py-8 text-center text-xs'>
-                    جاري فحص سجلات المندوب السابقة...
-                  </p>
-                ) : recordedSessions.length === 0 ? (
-                  <div className='bg-muted/30 flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed py-10 text-center'>
-                    <AlertCircle className='text-muted-foreground size-7' />
-                    <p className='text-sm font-bold'>
-                      لا توجد طلبات مسجلة لهذا المندوب في هذا الشهر
-                    </p>
-                    <p className='text-muted-foreground max-w-xs text-xs'>
-                      يمكنك البدء بإدخال أيام العمل من يوم 1 في الجدول المجاور والضغط على إضافة
-                      اليوم التالي
-                    </p>
-                  </div>
-                ) : (
-                  <div className='max-h-[460px] overflow-y-auto rounded-xl border'>
-                    <Table>
-                      <TableHeader>
-                        <TableRow className='bg-muted/50'>
-                          <TableHead>التاريخ</TableHead>
-                          <TableHead className='text-center'>الطلبات</TableHead>
-                          <TableHead className='text-center'>المسافة</TableHead>
-                          <TableHead className='text-center'>البنزين</TableHead>
-                          <TableHead className='text-center'>الحالة</TableHead>
-                          <TableHead className='w-[50px]'></TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {recordedSessions.map((sess) => {
-                          const dateKey = extractSessionDateKey(sess);
-                          return (
-                            <TableRow key={sess.id}>
-                              <TableCell className='font-mono text-xs font-bold'>
-                                <div>{dateKey}</div>
-                                <div className='text-muted-foreground text-[10px] font-normal'>
-                                  {formatArabicDayName(dateKey)}
-                                </div>
-                              </TableCell>
-                              <TableCell className='text-center font-mono text-sm font-bold text-emerald-600 dark:text-emerald-400'>
-                                {sess.orders_count ?? 0}
-                              </TableCell>
-                              <TableCell className='text-center font-mono text-xs'>
-                                {Number(sess.distance ?? 0).toFixed(0)} كم
-                              </TableCell>
-                              <TableCell className='text-center font-mono text-xs'>
-                                {Number(sess.fuel_cost ?? 0).toFixed(1)} ر.س
-                              </TableCell>
-                              <TableCell className='text-center'>
-                                {sess.is_reviewed ? (
-                                  <Badge
-                                    variant='outline'
-                                    className='border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-300'
-                                  >
-                                    معتمد
-                                  </Badge>
-                                ) : (
-                                  <Badge
-                                    variant='outline'
-                                    className='border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-300'
-                                  >
-                                    <Clock className='me-1 size-3' />
-                                    بانتظار الاعتماد
-                                  </Badge>
-                                )}
-                              </TableCell>
-                              <TableCell className='text-center'>
-                                <Button
-                                  type='button'
-                                  variant='ghost'
-                                  size='icon-sm'
-                                  onClick={() => handleLoadSessionToEdit(sess)}
-                                  title='تحميل هذا اليوم في جدول الإدخال لتعديله'
-                                >
-                                  <Edit3 className='size-3.5' />
-                                </Button>
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                        <TableCell className='py-2'>
+                          <div className='flex items-center gap-2'>
+                            <Input
+                              type='date'
+                              value={row.date}
+                              onChange={(e) => handleDateChange(row.id, e.target.value)}
+                              className='h-10 w-[134px] rounded-lg font-mono text-xs font-bold'
+                            />
+                            <div className='flex flex-col'>
+                              <span className='text-[11px] font-bold text-foreground whitespace-nowrap'>
+                                {formatArabicDayName(row.date)}
+                              </span>
+                              {hasExisting && (
+                                <span className='text-[10px] font-bold text-emerald-600 dark:text-emerald-400'>
+                                  مسجل
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </TableCell>
+
+                        {/* 1. Orders Column */}
+                        <TableCell
+                          className={cn(
+                            'py-2',
+                            activeCol === 'orders_count' && 'bg-emerald-500/[0.04]'
+                          )}
+                        >
+                          <Input
+                            ref={(el) => {
+                              cellRefs.current.orders_count[idx] = el;
+                            }}
+                            type='text'
+                            inputMode='numeric'
+                            placeholder='0'
+                            value={row.orders_count}
+                            onFocus={() => setActiveCol('orders_count')}
+                            onKeyDown={(e) => handleCellKeyDown(e, 'orders_count', idx)}
+                            onChange={(e) => handleRowChange(row.id, 'orders_count', e.target.value)}
+                            className='h-10 rounded-lg text-center font-mono text-base font-extrabold focus-visible:ring-emerald-500 md:text-sm'
+                          />
+                        </TableCell>
+
+                        {/* 2. Distance Column */}
+                        <TableCell
+                          className={cn(
+                            'py-2',
+                            activeCol === 'distance' && 'bg-sky-500/[0.04]'
+                          )}
+                        >
+                          <Input
+                            ref={(el) => {
+                              cellRefs.current.distance[idx] = el;
+                            }}
+                            type='text'
+                            inputMode='decimal'
+                            placeholder='0'
+                            value={row.distance}
+                            onFocus={() => setActiveCol('distance')}
+                            onKeyDown={(e) => handleCellKeyDown(e, 'distance', idx)}
+                            onChange={(e) => handleRowChange(row.id, 'distance', e.target.value)}
+                            className='h-10 rounded-lg text-center font-mono text-base font-bold focus-visible:ring-sky-500 md:text-sm'
+                          />
+                        </TableCell>
+
+                        {/* 3. Fuel Column */}
+                        <TableCell
+                          className={cn(
+                            'py-2',
+                            activeCol === 'fuel_cost' && 'bg-amber-500/[0.04]'
+                          )}
+                        >
+                          <Input
+                            ref={(el) => {
+                              cellRefs.current.fuel_cost[idx] = el;
+                            }}
+                            type='text'
+                            inputMode='decimal'
+                            placeholder='0'
+                            value={row.fuel_cost}
+                            onFocus={() => setActiveCol('fuel_cost')}
+                            onKeyDown={(e) => handleCellKeyDown(e, 'fuel_cost', idx)}
+                            onChange={(e) => handleRowChange(row.id, 'fuel_cost', e.target.value)}
+                            className='h-10 rounded-lg text-center font-mono text-base font-bold focus-visible:ring-amber-500 md:text-sm'
+                          />
+                        </TableCell>
+
+                        {/* 4. Notes Column */}
+                        <TableCell className='py-2'>
+                          <Input
+                            ref={(el) => {
+                              cellRefs.current.notes[idx] = el;
+                            }}
+                            type='text'
+                            placeholder='اختياري...'
+                            value={row.notes}
+                            onFocus={() => setActiveCol('notes')}
+                            onKeyDown={(e) => handleCellKeyDown(e, 'notes', idx)}
+                            onChange={(e) => handleRowChange(row.id, 'notes', e.target.value)}
+                            className='h-10 rounded-lg text-base md:text-xs'
+                          />
+                        </TableCell>
+
+                        <TableCell className='py-2 text-center'>
+                          <div className='inline-flex items-center justify-center gap-1'>
+                            <Button
+                              type='button'
+                              size='sm'
+                              variant='outline'
+                              onClick={() => openAbsenceModal(selectedEmployee, row.date)}
+                              className={cn(
+                                'h-9 gap-1 rounded-lg px-2 text-[11px] font-bold',
+                                rowAbsentReason
+                                  ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                  : 'border-red-500/40 text-red-600 hover:bg-red-500/10 dark:text-red-400'
+                              )}
+                            >
+                              <UserX className='size-3.5' />
+                              <span>{rowAbsentReason ? 'غائب' : 'غياب'}</span>
+                            </Button>
+                            <Button
+                              type='button'
+                              variant='ghost'
+                              size='icon'
+                              disabled={rows.length <= 1}
+                              onClick={() => handleRemoveRow(row.id)}
+                              className='size-9 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive'
+                              aria-label='حذف السطر'
+                            >
+                              <Trash2 className='size-4' />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+                <TableFooter>
+                  <TableRow className='bg-muted/50 font-extrabold'>
+                    <TableCell colSpan={2} className='text-xs'>
+                      الإجمالي ({rows.length} أيام)
+                    </TableCell>
+                    <TableCell className='text-center font-mono text-sm text-emerald-600 dark:text-emerald-400'>
+                      {formTotals.orders} طلب
+                    </TableCell>
+                    <TableCell className='text-center font-mono text-sm text-sky-600 dark:text-sky-400'>
+                      {formTotals.km.toFixed(1)} كم
+                    </TableCell>
+                    <TableCell className='text-center font-mono text-sm text-amber-600 dark:text-amber-400'>
+                      {formTotals.fuel.toFixed(1)} ر.س
+                    </TableCell>
+                    <TableCell colSpan={2}></TableCell>
+                  </TableRow>
+                </TableFooter>
+              </Table>
+            </div>
           </div>
         )}
       </div>
+
+      {/* Absence Reason Modal (Dropdown + Custom Note) */}
+      <Dialog
+        open={Boolean(absenceTarget)}
+        onOpenChange={(open) => {
+          if (!open) setAbsenceTarget(null);
+        }}
+      >
+        <DialogContent dir={dir} showCloseButton={false} className='p-5 sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle className='flex items-center gap-2 text-base font-extrabold'>
+              <UserX className='size-5 text-red-600' />
+              <span>تسجيل غياب للمندوب</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          {absenceTarget && (
+            <div className='flex flex-col gap-4'>
+              <div className='flex items-center justify-between rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-sm'>
+                <span className='font-extrabold text-foreground'>
+                  {absenceTarget.employee.name}
+                </span>
+                <span className='font-mono text-xs font-bold text-muted-foreground'>
+                  {absenceTarget.date}
+                </span>
+              </div>
+
+              <div className='flex flex-col gap-1.5'>
+                <label className='text-xs font-bold text-foreground'>سبب الغياب</label>
+                <select
+                  value={absenceReason}
+                  onChange={(e) => setAbsenceReason(e.target.value)}
+                  className='h-11 w-full rounded-xl border border-input bg-background px-3 text-base font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring md:text-sm'
+                >
+                  {ABSENCE_REASONS.map((reason) => (
+                    <option key={reason} value={reason}>
+                      {reason}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {absenceReason === 'أخرى' && (
+                <div className='flex flex-col gap-1.5'>
+                  <label className='text-xs font-bold text-foreground'>اكتب سبب الغياب</label>
+                  <Input
+                    type='text'
+                    value={customAbsenceReason}
+                    onChange={(e) => setCustomAbsenceReason(e.target.value)}
+                    placeholder='اكتب السبب هنا...'
+                    className='h-11 rounded-xl text-base md:text-sm'
+                    autoFocus
+                  />
+                </div>
+              )}
+
+              <div className='flex items-center justify-end gap-2 pt-1'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  onClick={() => setAbsenceTarget(null)}
+                  className='h-11 rounded-xl px-4 font-bold'
+                >
+                  إلغاء
+                </Button>
+                <LoadingButton
+                  type='button'
+                  loading={absenceMutation.isPending}
+                  loadingLabel='جاري التسجيل...'
+                  onClick={() => absenceMutation.mutate()}
+                  className='h-11 rounded-xl bg-red-600 px-5 font-extrabold text-white hover:bg-red-700'
+                >
+                  تأكيد تسجيل الغياب
+                </LoadingButton>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </PageContainer>
   );
 }
