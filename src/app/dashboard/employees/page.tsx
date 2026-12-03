@@ -366,11 +366,25 @@ export default function EmployeesPage() {
     return searched.sort(sortEmployeesByKey);
   }, [allEmployees, selectedDept, selectedBranch, search]);
 
-  // Group filtered employees by branch
+  // Group filtered employees by branch, with Supervisors / Mechanics / Cleaners in their own bottom card
   const branchGroups = useMemo<BranchGroup[]>(() => {
     const map = new Map<string, BranchGroup>();
+    const supportRoles = new Set(['SUPERVISOR', 'MECHANIC', 'CLEANER', 'WORKER']);
 
     filteredEmployees.forEach((emp) => {
+      const roleUpper = (emp.job_role || 'DRIVER').toUpperCase();
+      if (supportRoles.has(roleUpper)) {
+        if (!map.has('support_staff')) {
+          map.set('support_staff', {
+            id: 'support_staff',
+            name: 'المشرفين والميكانيكية والكلينر',
+            employees: []
+          });
+        }
+        map.get('support_staff')!.employees.push(emp);
+        return;
+      }
+
       const branchId = emp.branch?.id || emp.branch_id || 'unassigned';
       let branchName = emp.branch?.name || branchMap.get(branchId);
       if (!branchName) {
@@ -395,12 +409,32 @@ export default function EmployeesPage() {
       map.get(branchId)!.employees.push(emp);
     });
 
+    const roleOrder: Record<string, number> = {
+      SUPERVISOR: 0,
+      MECHANIC: 1,
+      CLEANER: 2,
+      WORKER: 2
+    };
+
     return Array.from(map.values())
       .map((g) => ({
         ...g,
-        employees: [...g.employees].sort(sortEmployeesByKey)
+        employees:
+          g.id === 'support_staff'
+            ? [...g.employees].sort((a, b) => {
+                const aOut = isAbscondedOrResigned(a);
+                const bOut = isAbscondedOrResigned(b);
+                if (aOut !== bOut) return aOut ? 1 : -1;
+                const ra = roleOrder[(a.job_role || '').toUpperCase()] ?? 9;
+                const rb = roleOrder[(b.job_role || '').toUpperCase()] ?? 9;
+                if (ra !== rb) return ra - rb;
+                return (a.name || '').localeCompare(b.name || '', 'ar');
+              })
+            : [...g.employees].sort(sortEmployeesByKey)
       }))
       .sort((a, b) => {
+        if (a.id === 'support_staff') return 1;
+        if (b.id === 'support_staff') return -1;
         if (a.id === 'unassigned') return 1;
         if (b.id === 'unassigned') return -1;
         if (a.name.includes('الأول')) return -1;
@@ -544,9 +578,11 @@ export default function EmployeesPage() {
                             <span>{group.name}</span>
                           </h3>
                           <p className='text-xs text-muted-foreground mt-0.5'>
-                            {isUnassigned
-                              ? 'الموظفون غير المسندين لفرع محدد'
-                              : `قائمة موظفي ${group.name}`}
+                            {group.id === 'support_staff'
+                              ? 'المشرفين والميكانيكية وعمال النظافة'
+                              : isUnassigned
+                                ? 'الموظفون غير المسندين لفرع محدد'
+                                : `قائمة موظفي ${group.name}`}
                           </p>
                         </div>
                       </div>

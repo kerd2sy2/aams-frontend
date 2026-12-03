@@ -407,7 +407,8 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                   >
                     <option value='DRIVER'>مندوب توصيل (سائق)</option>
                     <option value='SUPERVISOR'>مشرف وردية / ميداني</option>
-                    <option value='CLEANER'>عامل نظافة</option>
+                    <option value='MECHANIC'>ميكانيكي</option>
+                    <option value='CLEANER'>كلينر (عامل نظافة)</option>
                     <option value='ACCOUNTANT'>حسابات / إدارة مالية</option>
                     <option value='OWNER'>مالك المؤسسة</option>
                   </select>
@@ -475,7 +476,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               </div>
 
               {/* ربط الصلاحيات الإدارية للأقسام */}
-              {jobRole !== 'DRIVER' && jobRole !== 'CLEANER' && (
+              {jobRole !== 'DRIVER' && jobRole !== 'CLEANER' && jobRole !== 'MECHANIC' && (
                 <div className='p-4 rounded-xl border border-primary/30 bg-primary/5 space-y-3'>
                   <div className='flex items-center gap-2'>
                     <ShieldCheck className='size-5 text-primary' />
