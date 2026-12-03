@@ -204,24 +204,60 @@ export default function EmployeesPage() {
     }
   }, [allEmployees.length]);
 
+  const isAbscondedOrResigned = (emp: Employee) =>
+    String((emp as { work_status?: string }).work_status || '').toUpperCase() ===
+    'ABSCONDED_RESIGNED';
+
+  const getWorkStatusBadge = (emp: Employee) => {
+    const ws = String((emp as { work_status?: string }).work_status || 'ACTIVE').toUpperCase();
+    if (ws === 'ABSCONDED_RESIGNED') {
+      return (
+        <span className='inline-flex items-center rounded-md border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'>
+          هروب / استقالة
+        </span>
+      );
+    }
+    if (ws === 'SICK_LEAVE') {
+      return (
+        <span className='inline-flex items-center rounded-md border border-amber-300/70 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'>
+          مريض / حادث
+        </span>
+      );
+    }
+    if (ws === 'DOC_ISSUE') {
+      return (
+        <span className='inline-flex items-center rounded-md border border-rose-300/70 bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'>
+          مشكلة رخصة / إقامة
+        </span>
+      );
+    }
+    return null;
+  };
+
+  // Countable employees (exclude هروب / استقالة from totals unless actively searching)
+  const countableEmployees = useMemo(
+    () => (search.trim() ? allEmployees : allEmployees.filter((e) => !isAbscondedOrResigned(e))),
+    [allEmployees, search]
+  );
+
   // Branch counts for filter
   const branchCounts = useMemo(() => {
     const counts: Record<string, number> = {
-      ALL: allEmployees.length,
+      ALL: countableEmployees.length,
       '0b52c83c-4a37-4950-8040-fcb00fa718b3': 0,
       '33b1e65f-074c-4c51-af38-32e13c1fb9a6': 0
     };
-    allEmployees.forEach((emp) => {
+    countableEmployees.forEach((emp) => {
       const bId = emp.branch?.id || emp.branch_id || 'unassigned';
       counts[bId] = (counts[bId] || 0) + 1;
     });
     return counts;
-  }, [allEmployees]);
+  }, [countableEmployees]);
 
   // Department counts
   const deptCounts = useMemo(() => {
     const counts = {
-      ALL: allEmployees.length,
+      ALL: countableEmployees.length,
       DRIVER: 0,
       SUPERVISOR: 0,
       MECHANIC: 0,
@@ -229,7 +265,7 @@ export default function EmployeesPage() {
       ACCOUNTANT: 0,
       OWNER: 0
     };
-    allEmployees.forEach((emp) => {
+    countableEmployees.forEach((emp) => {
       const r = (emp.job_role || 'DRIVER').toUpperCase();
       if (r === 'SUPERVISOR') counts.SUPERVISOR++;
       else if (r === 'MECHANIC') counts.MECHANIC++;
@@ -239,7 +275,7 @@ export default function EmployeesPage() {
       else counts.DRIVER++;
     });
     return counts;
-  }, [allEmployees]);
+  }, [countableEmployees]);
 
   // Helper to compare key numbers numerically (e.g. 1, 2, ... 10, 11) with empty keys last
   const compareKeys = (a?: string | null, b?: string | null): number => {
@@ -270,6 +306,10 @@ export default function EmployeesPage() {
   };
 
   const sortEmployeesByKey = (a: Employee, b: Employee): number => {
+    // Always push هروب / استقالة to the very bottom of every list
+    const aOut = isAbscondedOrResigned(a);
+    const bOut = isAbscondedOrResigned(b);
+    if (aOut !== bOut) return aOut ? 1 : -1;
     const keyComp = compareKeys(a.key_number, b.key_number);
     if (keyComp !== 0) return keyComp;
     return (a.name || '').localeCompare(b.name || '', 'ar');
@@ -517,7 +557,12 @@ export default function EmployeesPage() {
                           className='font-mono font-bold text-xs gap-1.5 px-3 py-1 bg-muted/80'
                         >
                           <Users className='size-3.5 text-primary' />
-                          <span>{group.employees.length} موظف</span>
+                          <span>
+                            {search.trim()
+                              ? group.employees.length
+                              : group.employees.filter((e) => !isAbscondedOrResigned(e)).length}{' '}
+                            موظف
+                          </span>
                         </Badge>
                       </div>
                     </div>
@@ -561,9 +606,12 @@ export default function EmployeesPage() {
                                   <div className='flex items-center justify-start gap-3'>
                                     <EmployeeAvatar emp={emp} />
                                     <div className='min-w-0 text-right'>
-                                      <span className='block font-bold text-sm text-foreground group-hover:text-primary transition-colors'>
-                                        {emp.name}
-                                      </span>
+                                      <div className='flex flex-wrap items-center gap-1.5'>
+                                        <span className='font-bold text-sm text-foreground group-hover:text-primary transition-colors'>
+                                          {emp.name}
+                                        </span>
+                                        {getWorkStatusBadge(emp)}
+                                      </div>
                                       {phoneNum && (
                                         <span
                                           className='text-muted-foreground block text-xs font-mono'

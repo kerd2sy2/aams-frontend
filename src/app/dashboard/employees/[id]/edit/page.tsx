@@ -70,7 +70,9 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   const [branchId, setBranchId] = useState('');
   const [applicationType, setApplicationType] = useState('ninja');
   const [jobRole, setJobRole] = useState('DRIVER');
-  const [workStatus, setWorkStatus] = useState<'ACTIVE' | 'SICK_LEAVE' | 'DOC_ISSUE'>('ACTIVE');
+  const [workStatus, setWorkStatus] = useState<
+    'ACTIVE' | 'SICK_LEAVE' | 'DOC_ISSUE' | 'ABSCONDED_RESIGNED'
+  >('ACTIVE');
   const [iqamaExpirationDate, setIqamaExpirationDate] = useState('');
   const [licenseExpirationDate, setLicenseExpirationDate] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
@@ -199,7 +201,9 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
       setJobRole(employee.job_role || 'DRIVER');
       const rawWS = String((employee as any).work_status || 'ACTIVE').toUpperCase();
       setWorkStatus(
-        rawWS === 'SICK_LEAVE' || rawWS === 'DOC_ISSUE' ? rawWS : 'ACTIVE'
+        rawWS === 'SICK_LEAVE' || rawWS === 'DOC_ISSUE' || rawWS === 'ABSCONDED_RESIGNED'
+          ? rawWS
+          : 'ACTIVE'
       );
       setApplicationType(employee.application_type || 'ninja');
       setIqamaExpirationDate(
@@ -534,10 +538,10 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                         الحالة الميدانية للمندوب
                       </Label>
                       <p className='text-xs text-muted-foreground'>
-                        المناديب بحالة «مريض / حادث» أو «مشكلة رخصة / إقامة» يتم استبعادهم تلقائياً من قوائم الخروج للميدان والحضور والإدخال اليدوي.
+                        المناديب بحالة «مريض / حادث» أو «مشكلة رخصة / إقامة» أو «هروب / استقالة» يتم استبعادهم تلقائياً من قوائم الميدان والحضور والإحصائيات مع الاحتفاظ بكامل طلباتهم ومخالفاتهم وسجلاتهم.
                       </p>
                     </div>
-                    <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
+                    <div className='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4'>
                       {(
                         [
                           {
@@ -560,6 +564,13 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                             desc: 'مستبعد حتى حل المشكلة',
                             activeClass:
                               'border-rose-500 bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500/30'
+                          },
+                          {
+                            value: 'ABSCONDED_RESIGNED',
+                            label: 'هروب / استقالة',
+                            desc: 'يظهر بالآخر مع حفظ كل سجلاته',
+                            activeClass:
+                              'border-slate-500 bg-slate-500/15 text-slate-800 dark:text-slate-200 ring-1 ring-slate-500/30'
                           }
                         ] as const
                       ).map((opt) => {
