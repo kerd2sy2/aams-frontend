@@ -42,13 +42,15 @@ import {
   EyeOff,
   FileCheck,
   KeyRound,
-  Lock,
   MessageCircle,
   Package,
   Trash2,
   User,
   X
 } from 'lucide-react';
+
+const DASHBOARD_CARD =
+  'rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none';
 
 function resolveEmployeeImageUrl(rawUrl?: string, useDirectBackend = false): string {
   if (!rawUrl) return '';
@@ -116,30 +118,51 @@ function formatAppName(appType?: string) {
   return appType;
 }
 
-function getWorkStatusPill(wsRaw?: string) {
+function getWorkStatusMeta(wsRaw?: string) {
   const ws = String(wsRaw || 'ACTIVE').toUpperCase();
   if (ws === 'SICK_LEAVE') {
     return {
       label: 'مريض / حادث',
-      cls: 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+      dot: 'bg-amber-500',
+      cls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
     };
   }
   if (ws === 'DOC_ISSUE') {
     return {
       label: 'مشكلة رخصة / إقامة',
-      cls: 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+      dot: 'bg-rose-500',
+      cls: 'bg-rose-500/15 text-rose-800 dark:text-rose-300'
     };
   }
   if (ws === 'ABSCONDED_RESIGNED') {
     return {
       label: 'هروب / استقالة',
-      cls: 'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+      dot: 'bg-slate-400',
+      cls: 'bg-muted text-muted-foreground'
     };
   }
   return {
-    label: 'نشط (قوة أساسية)',
-    cls: 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+    label: 'نشط',
+    dot: 'bg-emerald-500',
+    cls: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
   };
+}
+
+function getExpiryStatus(dateStr?: string | null) {
+  if (!dateStr) return null;
+  const parsed = new Date(dateStr.slice(0, 10));
+  if (Number.isNaN(parsed.getTime())) return null;
+  const days = Math.ceil((parsed.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+  if (days < 0) {
+    return { label: 'منتهية', cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' };
+  }
+  if (days <= 30) {
+    return {
+      label: `تنتهي خلال ${days} يوم`,
+      cls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+    };
+  }
+  return { label: 'سارية', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' };
 }
 
 export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -248,380 +271,419 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
               ? 'كلينر'
               : 'مندوب توصيل';
 
-  const workStatusPill = getWorkStatusPill(
-    (employee as { work_status?: string }).work_status
-  );
+  const workStatus = getWorkStatusMeta((employee as { work_status?: string }).work_status);
+  const iqamaStatus = getExpiryStatus(employee.iqama_expiration_date);
+  const licenseStatus = getExpiryStatus(employee.license_expiration_date);
 
   const docs = [
     { key: 'nid', label: 'الهوية الوطنية / الإقامة', src: nationalImg },
     ...(isDriver ? [{ key: 'license', label: 'رخصة القيادة', src: licenseImg }] : [])
   ];
 
+  const shiftLabel =
+    employee.shift === 'evening' ? 'مسائي' : employee.shift === 'night' ? 'ليلي' : 'صباحي';
+
   return (
     <PageContainer>
-      <div className='flex w-full flex-col gap-4 pb-10' dir='rtl'>
-        {/* Clean Single-Row Header Bar */}
-        <div className='flex flex-wrap items-center justify-between gap-3'>
-          <div className='flex min-w-0 items-center gap-3'>
-            <Button
-              type='button'
-              variant='outline'
-              size='icon'
-              onClick={() => router.push('/dashboard/employees')}
-              className='size-10 shrink-0 rounded-full'
-              title='العودة للموظفين'
-            >
-              <ArrowRight className='size-4' />
-            </Button>
-            <div className='min-w-0'>
-              <div className='flex flex-wrap items-center gap-2'>
-                <h1 className='truncate text-lg font-black text-foreground md:text-xl'>
-                  {employee.name}
-                </h1>
-                {isDriver && (
-                  <span
-                    className={cn(
-                      'inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold',
-                      workStatusPill.cls
-                    )}
-                  >
-                    {workStatusPill.label}
-                  </span>
-                )}
-              </div>
-              <p className='text-xs text-muted-foreground'>
-                {roleLabel}
-                {employee.branch?.name ? ` · ${employee.branch.name}` : ''}
-                {employee.key_number ? ` · مفتاح #${employee.key_number}` : ''}
-              </p>
-            </div>
-          </div>
+      <div className='flex w-full flex-col gap-4 pb-8' dir='rtl'>
+        {/* Top Bar Card — exact /dashboard Corbel style */}
+        <section className={DASHBOARD_CARD}>
+          <div className='flex flex-wrap items-center justify-between gap-4'>
+            <div className='flex min-w-0 items-center gap-3.5'>
+              <Button
+                type='button'
+                variant='outline'
+                size='icon'
+                onClick={() => router.push('/dashboard/employees')}
+                className='size-9 shrink-0 rounded-full'
+                title='العودة للموظفين'
+              >
+                <ArrowRight className='size-4' />
+              </Button>
 
-          <div className='flex flex-wrap items-center gap-2'>
-            {waUrl && (
-              <a
-                href={waUrl}
-                target='_blank'
-                rel='noopener noreferrer'
+              <button
+                type='button'
+                onClick={() => personalImg && setLightbox({ src: personalImg, alt: employee.name })}
+                className={cn(
+                  'flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted',
+                  personalImg && 'cursor-pointer transition-opacity hover:opacity-90'
+                )}
+              >
+                {personalImg ? (
+                  <EmployeeDocImage
+                    src={personalImg}
+                    alt={employee.name}
+                    className='size-full object-cover'
+                  />
+                ) : (
+                  <User className='size-6 text-muted-foreground' />
+                )}
+              </button>
+
+              <div className='min-w-0'>
+                <div className='flex flex-wrap items-center gap-2'>
+                  <h1 className='truncate text-[17px] font-extrabold text-foreground'>
+                    {employee.name}
+                  </h1>
+                  {isDriver && (
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+                        workStatus.cls
+                      )}
+                    >
+                      <span className={cn('size-1.5 rounded-full', workStatus.dot)} />
+                      {workStatus.label}
+                    </span>
+                  )}
+                </div>
+                <p className='truncate text-xs font-medium text-muted-foreground'>
+                  {roleLabel}
+                  {employee.branch?.name ? ` · ${employee.branch.name}` : ''}
+                  {employee.key_number ? ` · مفتاح #${employee.key_number}` : ''}
+                </p>
+              </div>
+            </div>
+
+            <div className='flex flex-wrap items-center gap-2'>
+              {waUrl && (
+                <a
+                  href={waUrl}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className={cn(
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                    'h-9 gap-1.5 rounded-full px-3.5 text-xs font-bold'
+                  )}
+                >
+                  <MessageCircle className='size-3.5' />
+                  <span>واتساب</span>
+                </a>
+              )}
+              <Link
+                href={`/dashboard/employee-orders?employeeId=${employee.id}`}
                 className={cn(
                   buttonVariants({ variant: 'outline', size: 'sm' }),
                   'h-9 gap-1.5 rounded-full px-3.5 text-xs font-bold'
                 )}
               >
-                <MessageCircle className='size-3.5' />
-                <span>واتساب</span>
-              </a>
-            )}
-            <Link
-              href={`/dashboard/employee-orders?employeeId=${employee.id}`}
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'sm' }),
-                'h-9 gap-1.5 rounded-full px-3.5 text-xs font-bold'
-              )}
-            >
-              <Package className='size-3.5' />
-              <span>الطلبات</span>
-            </Link>
-            <Link
-              href={`/dashboard/employees/${id}/edit`}
-              className={cn(
-                buttonVariants({ variant: 'brand', size: 'sm' }),
-                'h-9 gap-1.5 rounded-full px-4 text-xs font-bold'
-              )}
-            >
-              <Edit className='size-3.5' />
-              <span>تعديل البيانات</span>
-            </Link>
-            <Button
-              type='button'
-              variant='outline'
-              size='icon'
-              onClick={() => setDeleteModalOpen(true)}
-              className='size-9 rounded-full text-muted-foreground hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40'
-              title='أرشفة الموظف'
-            >
-              <Trash2 className='size-3.5' />
-            </Button>
-          </div>
-        </div>
-
-        {/* 2-Column Clean Layout matching /dashboard */}
-        <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
-          {/* Main Column (8 cols) */}
-          <div className='flex flex-col gap-4 lg:col-span-8'>
-            {/* Profile & Key Info Card */}
-            <section className='rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
-              <div className='flex flex-col items-center gap-5 sm:flex-row sm:items-start'>
-                <div
-                  onClick={() =>
-                    personalImg && setLightbox({ src: personalImg, alt: employee.name })
-                  }
-                  className={cn(
-                    'relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted',
-                    personalImg && 'cursor-pointer'
-                  )}
-                >
-                  {personalImg ? (
-                    <EmployeeDocImage
-                      src={personalImg}
-                      alt={employee.name}
-                      className='size-full object-cover'
-                    />
-                  ) : (
-                    <User className='size-8 text-muted-foreground' />
-                  )}
-                </div>
-
-                <div className='grid w-full flex-1 grid-cols-1 divide-y divide-border/50 sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0'>
-                  {/* National ID */}
-                  <button
-                    type='button'
-                    onClick={() =>
-                      employee.national_id && copyToClipboard(employee.national_id, 'nid')
-                    }
-                    className='flex cursor-pointer items-center justify-between border-b border-border/50 py-2.5 text-right transition-colors hover:opacity-80'
-                  >
-                    <div className='min-w-0'>
-                      <span className='block text-[11px] text-muted-foreground'>
-                        الهوية / الإقامة
-                      </span>
-                      <span className='block truncate font-mono text-sm font-bold text-foreground'>
-                        {employee.national_id || '—'}
-                      </span>
-                    </div>
-                    {copiedField === 'nid' ? (
-                      <Check className='size-3.5 shrink-0 text-emerald-600' />
-                    ) : (
-                      <Copy className='size-3.5 shrink-0 text-muted-foreground/50' />
-                    )}
-                  </button>
-
-                  {/* Phone */}
-                  <button
-                    type='button'
-                    onClick={() => empPhone && copyToClipboard(empPhone, 'phone')}
-                    className='flex cursor-pointer items-center justify-between border-b border-border/50 py-2.5 text-right transition-colors hover:opacity-80'
-                  >
-                    <div className='min-w-0'>
-                      <span className='block text-[11px] text-muted-foreground'>رقم الجوال</span>
-                      <span
-                        className='block truncate font-mono text-sm font-bold text-foreground'
-                        dir='ltr'
-                      >
-                        {empPhone || '—'}
-                      </span>
-                    </div>
-                    {copiedField === 'phone' ? (
-                      <Check className='size-3.5 shrink-0 text-emerald-600' />
-                    ) : (
-                      <Copy className='size-3.5 shrink-0 text-muted-foreground/50' />
-                    )}
-                  </button>
-
-                  {/* App & Identifier */}
-                  {isDriver && (
-                    <button
-                      type='button'
-                      onClick={() =>
-                        employee.application_id && copyToClipboard(employee.application_id, 'appid')
-                      }
-                      className='flex cursor-pointer items-center justify-between border-b border-border/50 py-2.5 text-right transition-colors hover:opacity-80'
-                    >
-                      <div className='min-w-0'>
-                        <span className='block text-[11px] text-muted-foreground'>
-                          التطبيق والمعرّف
-                        </span>
-                        <span className='block truncate text-sm font-bold text-foreground'>
-                          {formatAppName(employee.application_type)}
-                          {employee.application_id ? ` · ${employee.application_id}` : ''}
-                        </span>
-                      </div>
-                      {copiedField === 'appid' ? (
-                        <Check className='size-3.5 shrink-0 text-emerald-600' />
-                      ) : (
-                        <Copy className='size-3.5 shrink-0 text-muted-foreground/50' />
-                      )}
-                    </button>
-                  )}
-
-                  {/* Vehicle & Key */}
-                  {isDriver && (
-                    <div className='flex items-center justify-between border-b border-border/50 py-2.5'>
-                      <div className='min-w-0'>
-                        <span className='block text-[11px] text-muted-foreground'>
-                          المركبة والمفتاح
-                        </span>
-                        <span className='block truncate font-mono text-sm font-bold text-foreground'>
-                          {employee.motorcycle_number || '—'}
-                          {employee.key_number ? ` · مفتاح ${employee.key_number}` : ''}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Shift */}
-                  <div className='flex items-center justify-between py-2.5'>
-                    <div className='min-w-0'>
-                      <span className='block text-[11px] text-muted-foreground'>الوردية</span>
-                      <span className='block truncate text-sm font-bold text-foreground'>
-                        {employee.shift === 'evening'
-                          ? 'مسائي'
-                          : employee.shift === 'night'
-                            ? 'ليلي'
-                            : 'صباحي'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Document Expiry */}
-                  <div className='flex items-center justify-between py-2.5'>
-                    <div className='min-w-0'>
-                      <span className='block text-[11px] text-muted-foreground'>
-                        انتهاء الإقامة / الرخصة
-                      </span>
-                      <span className='block truncate font-mono text-sm font-bold text-foreground'>
-                        {employee.iqama_expiration_date?.slice(0, 10) || '—'} /{' '}
-                        {employee.license_expiration_date?.slice(0, 10) || '—'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Official Attached Documents */}
-            <section className='rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
-              <div className='mb-4 flex items-center gap-2.5'>
-                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
-                  <FileCheck className='size-4' strokeWidth={2.2} />
-                </div>
-                <h2 className='text-[15px] font-extrabold text-foreground'>المستندات المرفقة</h2>
-              </div>
-
-              <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-                {docs.map((doc) => (
-                  <div key={doc.key} className='space-y-2'>
-                    <div className='flex items-center justify-between text-xs font-bold'>
-                      <span className='text-foreground'>{doc.label}</span>
-                      {doc.src ? (
-                        <span className='text-[11px] text-emerald-600 dark:text-emerald-400'>
-                          مرفوع
-                        </span>
-                      ) : (
-                        <span className='text-[11px] text-muted-foreground'>غير مرفوع</span>
-                      )}
-                    </div>
-                    {doc.src ? (
-                      <div
-                        onClick={() => setLightbox({ src: doc.src, alt: doc.label })}
-                        className='group relative flex h-40 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-border/60 bg-muted/15'
-                      >
-                        <EmployeeDocImage
-                          src={doc.src}
-                          alt={doc.label}
-                          className='size-full object-contain p-2 transition-transform group-hover:scale-105'
-                        />
-                        <div className='absolute inset-0 flex items-center justify-center gap-1 bg-black/40 text-xs font-bold text-white opacity-0 transition-opacity group-hover:opacity-100'>
-                          <ExternalLink className='size-4' />
-                          <span>تكبير</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className='flex h-40 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-border bg-muted/10 text-xs text-muted-foreground'>
-                        <FileCheck className='size-6 opacity-35' />
-                        <span>لا توجد صورة</span>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
+                <Package className='size-3.5' />
+                <span>الطلبات</span>
+              </Link>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={() => setPasswordSheetOpen(true)}
+                className='h-9 gap-1.5 rounded-full px-3.5 text-xs font-bold'
+              >
+                <KeyRound className='size-3.5' />
+                <span>كلمة المرور</span>
+              </Button>
+              <Link
+                href={`/dashboard/employees/${id}/edit`}
+                className={cn(
+                  buttonVariants({ variant: 'brand', size: 'sm' }),
+                  'h-9 gap-1.5 rounded-full px-4 text-xs font-bold'
+                )}
+              >
+                <Edit className='size-3.5' />
+                <span>تعديل البيانات</span>
+              </Link>
+              <Button
+                type='button'
+                variant='outline'
+                size='icon'
+                onClick={() => setDeleteModalOpen(true)}
+                className='size-9 rounded-full text-muted-foreground hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40'
+                title='أرشفة الموظف'
+              >
+                <Trash2 className='size-3.5' />
+              </Button>
+            </div>
           </div>
 
-          {/* Side Column (4 cols) */}
-          <div className='flex flex-col gap-4 lg:col-span-4'>
-            {/* Identity & Dates Summary */}
-            <section className='rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
-              <div className='mb-3 flex items-center gap-2.5'>
-                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
-                  <Calendar className='size-4' strokeWidth={2.2} />
-                </div>
-                <h2 className='text-[15px] font-extrabold text-foreground'>تفاصيل إضافية</h2>
+          {lastResetPassword && (
+            <div className='mt-4 flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs'>
+              <div className='flex items-center gap-2'>
+                <span className='font-bold text-emerald-800 dark:text-emerald-300'>
+                  كلمة المرور الجديدة:
+                </span>
+                <span className='font-mono font-extrabold text-emerald-900 dark:text-emerald-200'>
+                  {lastResetPassword}
+                </span>
               </div>
+              <button
+                type='button'
+                onClick={() => copyToClipboard(lastResetPassword, 'pwd')}
+                className='cursor-pointer rounded-full bg-background px-3 py-1 font-bold text-emerald-700 hover:opacity-80 dark:text-emerald-300'
+              >
+                {copiedField === 'pwd' ? 'تم النسخ' : 'نسخ'}
+              </button>
+            </div>
+          )}
+        </section>
 
-              <div className='divide-y divide-border/50 text-sm'>
-                <div className='flex items-center justify-between py-2.5'>
-                  <span className='text-xs text-muted-foreground'>الجنسية</span>
-                  <span className='font-bold text-foreground'>{employee.nationality || '—'}</span>
-                </div>
-                <div className='flex items-center justify-between py-2.5'>
-                  <span className='text-xs text-muted-foreground'>تاريخ الميلاد</span>
-                  <span className='font-mono text-xs font-bold text-foreground'>
-                    {employee.date_of_birth?.slice(0, 10) || '—'}
+        {/* Row 1: Key Details (8 cols) + Dates & Validity (4 cols) */}
+        <div className='grid grid-cols-1 gap-4 lg:grid-cols-12'>
+          {/* Info Tiles Card */}
+          <section className={cn(DASHBOARD_CARD, 'lg:col-span-8')}>
+            <div className='mb-4 flex items-center gap-2.5'>
+              <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
+                <User className='size-4' strokeWidth={2.2} />
+              </div>
+              <h2 className='text-[15px] font-extrabold text-foreground'>
+                البيانات الأساسية والتشغيل
+              </h2>
+            </div>
+
+            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+              {/* National ID */}
+              <button
+                type='button'
+                onClick={() => employee.national_id && copyToClipboard(employee.national_id, 'nid')}
+                className='flex cursor-pointer items-center justify-between gap-2 rounded-2xl border border-border/80 bg-muted/35 p-3.5 text-right transition-colors hover:bg-muted/60'
+              >
+                <div className='min-w-0'>
+                  <span className='block text-[11px] font-semibold text-muted-foreground'>
+                    الهوية / الإقامة
+                  </span>
+                  <span className='mt-0.5 block truncate font-mono text-sm font-extrabold text-foreground'>
+                    {employee.national_id || '—'}
                   </span>
                 </div>
-                <div className='flex items-center justify-between py-2.5'>
-                  <span className='text-xs text-muted-foreground'>انتهاء الإقامة</span>
-                  <span className='font-mono text-xs font-bold text-foreground'>
+                {copiedField === 'nid' ? (
+                  <Check className='size-4 shrink-0 text-emerald-600' />
+                ) : (
+                  <Copy className='size-3.5 shrink-0 text-muted-foreground/60' />
+                )}
+              </button>
+
+              {/* Phone */}
+              <button
+                type='button'
+                onClick={() => empPhone && copyToClipboard(empPhone, 'phone')}
+                className='flex cursor-pointer items-center justify-between gap-2 rounded-2xl border border-border/80 bg-muted/35 p-3.5 text-right transition-colors hover:bg-muted/60'
+              >
+                <div className='min-w-0'>
+                  <span className='block text-[11px] font-semibold text-muted-foreground'>
+                    رقم الجوال
+                  </span>
+                  <span
+                    className='mt-0.5 block truncate font-mono text-sm font-extrabold text-foreground'
+                    dir='ltr'
+                  >
+                    {empPhone || '—'}
+                  </span>
+                </div>
+                {copiedField === 'phone' ? (
+                  <Check className='size-4 shrink-0 text-emerald-600' />
+                ) : (
+                  <Copy className='size-3.5 shrink-0 text-muted-foreground/60' />
+                )}
+              </button>
+
+              {/* Nationality */}
+              <div className='rounded-2xl border border-border/80 bg-muted/35 p-3.5'>
+                <span className='block text-[11px] font-semibold text-muted-foreground'>
+                  الجنسية
+                </span>
+                <span className='mt-0.5 block truncate text-sm font-extrabold text-foreground'>
+                  {employee.nationality || '—'}
+                </span>
+              </div>
+
+              {/* App & Identifier */}
+              {isDriver && (
+                <button
+                  type='button'
+                  onClick={() =>
+                    employee.application_id && copyToClipboard(employee.application_id, 'appid')
+                  }
+                  className='flex cursor-pointer items-center justify-between gap-2 rounded-2xl border border-border/80 bg-muted/35 p-3.5 text-right transition-colors hover:bg-muted/60'
+                >
+                  <div className='min-w-0'>
+                    <span className='block text-[11px] font-semibold text-muted-foreground'>
+                      التطبيق والمعرّف
+                    </span>
+                    <span className='mt-0.5 block truncate text-sm font-extrabold text-foreground'>
+                      {formatAppName(employee.application_type)}
+                      {employee.application_id ? ` · ${employee.application_id}` : ''}
+                    </span>
+                  </div>
+                  {copiedField === 'appid' ? (
+                    <Check className='size-4 shrink-0 text-emerald-600' />
+                  ) : (
+                    <Copy className='size-3.5 shrink-0 text-muted-foreground/60' />
+                  )}
+                </button>
+              )}
+
+              {/* Vehicle & Key */}
+              {isDriver && (
+                <div className='rounded-2xl border border-border/80 bg-muted/35 p-3.5'>
+                  <span className='block text-[11px] font-semibold text-muted-foreground'>
+                    المركبة والمفتاح
+                  </span>
+                  <span className='mt-0.5 block truncate font-mono text-sm font-extrabold text-foreground'>
+                    {employee.motorcycle_number || '—'}
+                    {employee.key_number ? ` · #${employee.key_number}` : ''}
+                  </span>
+                </div>
+              )}
+
+              {/* Shift */}
+              <div className='rounded-2xl border border-border/80 bg-muted/35 p-3.5'>
+                <span className='block text-[11px] font-semibold text-muted-foreground'>
+                  الوردية
+                </span>
+                <span className='mt-0.5 block truncate text-sm font-extrabold text-foreground'>
+                  {shiftLabel}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* Dates & Validity Card */}
+          <section className={cn(DASHBOARD_CARD, 'lg:col-span-4')}>
+            <div className='mb-4 flex items-center gap-2.5'>
+              <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
+                <Calendar className='size-4' strokeWidth={2.2} />
+              </div>
+              <h2 className='text-[15px] font-extrabold text-foreground'>التواريخ والصلاحية</h2>
+            </div>
+
+            <div className='space-y-2.5'>
+              <div className='flex items-center justify-between gap-2 rounded-2xl border border-border/80 bg-muted/35 px-4 py-3'>
+                <span className='text-xs font-semibold text-muted-foreground'>تاريخ الميلاد</span>
+                <span className='font-mono text-xs font-extrabold text-foreground'>
+                  {employee.date_of_birth?.slice(0, 10) || '—'}
+                </span>
+              </div>
+
+              <div className='flex items-center justify-between gap-2 rounded-2xl border border-border/80 bg-muted/35 px-4 py-3'>
+                <div>
+                  <span className='block text-xs font-semibold text-muted-foreground'>
+                    انتهاء الإقامة
+                  </span>
+                  <span className='font-mono text-xs font-extrabold text-foreground'>
                     {employee.iqama_expiration_date?.slice(0, 10) || '—'}
                   </span>
                 </div>
-                {isDriver && (
-                  <div className='flex items-center justify-between py-2.5'>
-                    <span className='text-xs text-muted-foreground'>انتهاء الرخصة</span>
-                    <span className='font-mono text-xs font-bold text-foreground'>
+                {iqamaStatus && (
+                  <span
+                    className={cn(
+                      'rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                      iqamaStatus.cls
+                    )}
+                  >
+                    {iqamaStatus.label}
+                  </span>
+                )}
+              </div>
+
+              {isDriver && (
+                <div className='flex items-center justify-between gap-2 rounded-2xl border border-border/80 bg-muted/35 px-4 py-3'>
+                  <div>
+                    <span className='block text-xs font-semibold text-muted-foreground'>
+                      انتهاء الرخصة
+                    </span>
+                    <span className='font-mono text-xs font-extrabold text-foreground'>
                       {employee.license_expiration_date?.slice(0, 10) || '—'}
                     </span>
                   </div>
-                )}
-              </div>
-            </section>
-
-            {/* Password Reset Card */}
-            <section className='rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
-              <div className='mb-3 flex items-center gap-2.5'>
-                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
-                  <KeyRound className='size-4' strokeWidth={2.2} />
-                </div>
-                <h2 className='text-[15px] font-extrabold text-foreground'>كلمة مرور التطبيق</h2>
-              </div>
-
-              <div className='space-y-3'>
-                <p className='text-xs text-muted-foreground'>
-                  كلمة المرور الافتراضية هي رقم الهوية، ويمكنك تعيين كلمة مرور جديدة من هنا.
-                </p>
-                {lastResetPassword && (
-                  <div className='flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs dark:border-emerald-900 dark:bg-emerald-950/30'>
-                    <span className='font-mono font-bold text-emerald-800 dark:text-emerald-300'>
-                      {lastResetPassword}
-                    </span>
-                    <button
-                      type='button'
-                      onClick={() => copyToClipboard(lastResetPassword, 'pwd')}
-                      className='cursor-pointer text-emerald-700 hover:underline dark:text-emerald-300'
+                  {licenseStatus && (
+                    <span
+                      className={cn(
+                        'rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                        licenseStatus.cls
+                      )}
                     >
-                      نسخ
-                    </button>
+                      {licenseStatus.label}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* Row 2: Official Documents Card */}
+        <section className={DASHBOARD_CARD}>
+          <div className='mb-4 flex items-center justify-between gap-3'>
+            <div className='flex items-center gap-2.5'>
+              <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
+                <FileCheck className='size-4' strokeWidth={2.2} />
+              </div>
+              <h2 className='text-[15px] font-extrabold text-foreground'>المستندات المرفقة</h2>
+            </div>
+            <span className='text-xs font-medium text-muted-foreground'>
+              اضغط على أي مستند للتكبير
+            </span>
+          </div>
+
+          <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+            {docs.map((doc) => (
+              <div
+                key={doc.key}
+                className='flex flex-col gap-3 rounded-2xl border border-border/80 bg-muted/35 p-4'
+              >
+                <div className='flex items-center justify-between gap-2'>
+                  <span className='text-xs font-extrabold text-foreground'>{doc.label}</span>
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold',
+                      doc.src
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-background text-muted-foreground'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'size-1.5 rounded-full',
+                        doc.src ? 'bg-emerald-500' : 'bg-muted-foreground/40'
+                      )}
+                    />
+                    {doc.src ? 'مرفوع' : 'غير مرفوع'}
+                  </span>
+                </div>
+
+                {doc.src ? (
+                  <button
+                    type='button'
+                    onClick={() => setLightbox({ src: doc.src, alt: doc.label })}
+                    className='group relative flex h-44 w-full cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-background'
+                  >
+                    <EmployeeDocImage
+                      src={doc.src}
+                      alt={doc.label}
+                      className='size-full object-contain p-2 transition-transform group-hover:scale-105'
+                    />
+                    <div className='absolute inset-0 flex items-center justify-center gap-1.5 bg-black/40 text-xs font-bold text-white opacity-0 transition-opacity group-hover:opacity-100'>
+                      <ExternalLink className='size-4' />
+                      <span>تكبير</span>
+                    </div>
+                  </button>
+                ) : (
+                  <div className='flex h-44 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border bg-background/60 text-xs text-muted-foreground'>
+                    <FileCheck className='size-6 opacity-35' />
+                    <span>لا توجد صورة</span>
                   </div>
                 )}
-                <Button
-                  type='button'
-                  variant='outline'
-                  onClick={() => setPasswordSheetOpen(true)}
-                  className='h-10 w-full gap-2 rounded-full text-xs font-bold'
-                >
-                  <Lock className='size-3.5' />
-                  <span>تعيين / إعادة تعيين كلمة المرور</span>
-                </Button>
               </div>
-            </section>
+            ))}
           </div>
-        </div>
+        </section>
       </div>
 
       {/* Left-Sliding Sheet for Password Reset */}
       <Sheet open={passwordSheetOpen} onOpenChange={setPasswordSheetOpen}>
-        <SheetContent side='left' showCloseButton={false} className='flex w-full flex-col sm:max-w-md' dir='rtl'>
+        <SheetContent
+          side='left'
+          showCloseButton={false}
+          className='flex w-full flex-col sm:max-w-md'
+          dir='rtl'
+        >
           <SheetHeader className='border-b border-border/60 pb-4 text-right'>
             <SheetTitle>تعيين كلمة مرور جديدة</SheetTitle>
             <SheetDescription>
@@ -710,14 +772,14 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className='relative max-h-[90vh] max-w-4xl overflow-hidden rounded-2xl bg-card p-3'
+            className='relative max-h-[90vh] max-w-4xl overflow-hidden rounded-[22px] bg-card p-3'
           >
             <div className='mb-2 flex items-center justify-between gap-4 px-1'>
               <span className='text-sm font-bold text-foreground'>{lightbox.alt}</span>
               <button
                 type='button'
                 onClick={() => setLightbox(null)}
-                className='flex size-8 cursor-pointer items-center justify-center rounded-lg bg-muted text-foreground hover:bg-muted/80'
+                className='flex size-8 cursor-pointer items-center justify-center rounded-full bg-muted text-foreground hover:bg-muted/80'
               >
                 <X className='size-4' />
               </button>
