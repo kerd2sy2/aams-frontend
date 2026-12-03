@@ -4,52 +4,59 @@ import React, { use, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useOfflineQuery } from '@/hooks/use-offline-query';
+import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
 import { employeeApi } from '@/lib/aams/services';
 import { DetailSkeleton } from '@/components/aams/skeletons';
 import { QRCodeImage } from '@/components/aams/employee-codes';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { getWhatsAppURL } from '@/lib/utils';
-import { PageHeader } from '@/components/layout/page-header';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle
+} from '@/components/ui/sheet';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog';
+import { getWhatsAppURL, cn } from '@/lib/utils';
 import PageContainer from '@/components/layout/page-container';
 import {
-  User,
-  Bike,
-  Key,
-  Printer,
-  Edit,
-  Trash2,
   ArrowRight,
-  QrCode,
-  FileCheck,
-  IdCard,
-  Car,
-  X,
-  Copy,
-  Check,
-  MessageCircle,
-  AlertTriangle,
-  Phone,
+  Bike,
   Building2,
   Calendar,
-  Gauge,
-  Wrench,
+  Check,
   Clock,
-  ShieldCheck,
+  Copy,
+  Edit,
   ExternalLink,
-  KeyRound,
-  Lock,
   Eye,
   EyeOff,
-  Sparkles,
-  PackageCheck,
-  CheckCircle2,
-  History,
-  TrendingUp,
-  ShoppingBag
+  FileCheck,
+  IdCard,
+  Key,
+  KeyRound,
+  Lock,
+  MessageCircle,
+  Package,
+  Phone,
+  Printer,
+  QrCode,
+  Trash2,
+  User,
+  X
 } from 'lucide-react';
 
 function resolveEmployeeImageUrl(rawUrl?: string, useDirectBackend = false): string {
@@ -97,23 +104,62 @@ function EmployeeDocImage({
       alt={alt}
       referrerPolicy='no-referrer'
       onError={() => {
-        if (!useDirectBackend) {
-          setUseDirectBackend(true);
-        }
+        if (!useDirectBackend) setUseDirectBackend(true);
       }}
       className={className}
     />
   );
 }
 
+function formatAppName(appType?: string) {
+  if (!appType) return '—';
+  const a = appType.toLowerCase().trim();
+  if (a === 'ninja' || a === 'نينجا') return 'نينجا';
+  if (a === 'keeta' || a === 'كيتا') return 'كيتا';
+  if (a === 'toyou' || a === 'تويو') return 'تو يو';
+  if (a === 'hungerstation' || a === 'هنقرستيشن' || a === 'hunger') return 'هنقرستيشن';
+  if (a === 'jahez' || a === 'جاهز') return 'جاهز';
+  if (a === 'mrsool' || a === 'مرسول') return 'مرسول';
+  if (a === 'shgardi' || a === 'شقردي') return 'شقردي';
+  if (a === 'other' || a === 'عام') return 'عام';
+  return appType;
+}
+
+function getWorkStatusPill(wsRaw?: string) {
+  const ws = String(wsRaw || 'ACTIVE').toUpperCase();
+  if (ws === 'SICK_LEAVE') {
+    return {
+      label: 'مريض / حادث',
+      cls: 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+    };
+  }
+  if (ws === 'DOC_ISSUE') {
+    return {
+      label: 'مشكلة رخصة / إقامة',
+      cls: 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+    };
+  }
+  if (ws === 'ABSCONDED_RESIGNED') {
+    return {
+      label: 'هروب / استقالة',
+      cls: 'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+    };
+  }
+  return {
+    label: 'نشط (قوة أساسية)',
+    cls: 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+  };
+}
+
 export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const queryClient = useQueryClient();
+
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [passwordSheetOpen, setPasswordSheetOpen] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [lastResetPassword, setLastResetPassword] = useState<string | null>(null);
@@ -133,32 +179,33 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
   const resetPasswordMutation = useMutation({
     mutationFn: (newPass: string) => employeeApi.resetPassword(id, newPass),
     onSuccess: () => {
-      toast.success('تم تحديث وتعيين كلمة مرور المندوب بنجاح!');
-      setLastResetPassword(newPassword);
-      setPasswordModalOpen(false);
+      toast.success('تم تحديث كلمة مرور الموظف بنجاح');
+      setLastResetPassword(newPassword || employee?.national_id || null);
+      setPasswordSheetOpen(false);
+      setNewPassword('');
     },
-    onError: (err: any) => {
-      toast.error(err?.response?.data?.error || 'فشل في تحديث كلمة المرور');
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: { error?: string } } };
+      toast.error(e?.response?.data?.error || 'فشل في تحديث كلمة المرور');
     }
   });
 
   const deleteMutation = useMutation({
     mutationFn: () => employeeApi.delete(id),
     onSuccess: () => {
-      toast.success('تم حذف الموظف بنجاح');
+      clearOfflineMemoryCache();
+      toast.success('تم أرشفة الموظف مع الاحتفاظ بجميع طلباته وسجلاته');
       queryClient.invalidateQueries({ queryKey: ['employees'] });
       router.push('/dashboard/employees');
     },
-    onError: () => {
-      toast.error('حدث خطأ أثناء حذف الموظف');
-    }
+    onError: () => toast.error('حدث خطأ أثناء أرشفة الموظف')
   });
 
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
     setCopiedField(field);
-    toast.success('تم النسخ إلى الحافظة');
-    setTimeout(() => setCopiedField(null), 2000);
+    toast.success('تم النسخ');
+    setTimeout(() => setCopiedField(null), 1800);
   };
 
   if (isLoading) {
@@ -170,15 +217,13 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
   }
 
   if (isError || !employee || !employee.id) {
-    const errorMsg =
-      (error as any)?.response?.data?.error ||
-      (error as any)?.message ||
-      'الموظف غير موجود أو متعذر التحميل';
+    const e = error as { response?: { data?: { error?: string } }; message?: string } | null;
+    const errorMsg = e?.response?.data?.error || e?.message || 'الموظف غير موجود أو متعذر التحميل';
     return (
       <PageContainer>
-        <div className='p-8 text-center text-destructive space-y-4' dir='rtl'>
-          <p className='font-bold text-lg'>{errorMsg}</p>
-          <div className='flex items-center justify-center gap-3'>
+        <div className='space-y-4 p-8 text-center' dir='rtl'>
+          <p className='text-base font-bold text-destructive'>{errorMsg}</p>
+          <div className='flex items-center justify-center gap-2'>
             <Button variant='outline' onClick={() => refetch()}>
               إعادة المحاولة
             </Button>
@@ -199,730 +244,538 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
 
   const empPhone = employee.phone || employee.employee_number || '';
   const waUrl = empPhone ? getWhatsAppURL(empPhone) : null;
+  const isDriver = !employee.job_role || employee.job_role === 'DRIVER';
 
   const roleLabel =
     employee.job_role === 'SUPERVISOR'
       ? 'مشرف وردية'
-      : employee.job_role === 'ACCOUNTANT'
-        ? 'إدارة مالية وحسابات'
-        : employee.job_role === 'OWNER' || employee.job_role === 'MANAGEMENT'
-          ? 'مالك المؤسسة'
-          : employee.job_role === 'CLEANER' || employee.job_role === 'WORKER'
-            ? 'عامل نظافة'
-            : 'مندوب توصيل';
+      : employee.job_role === 'MECHANIC'
+        ? 'ميكانيكي'
+        : employee.job_role === 'ACCOUNTANT'
+          ? 'حسابات'
+          : employee.job_role === 'OWNER' || employee.job_role === 'MANAGEMENT'
+            ? 'إدارة'
+            : employee.job_role === 'CLEANER' || employee.job_role === 'WORKER'
+              ? 'كلينر'
+              : 'مندوب توصيل';
 
-  const formatAppName = (appType?: string) => {
-    if (!appType) return 'نينجا (Ninja)';
-    const a = appType.toLowerCase().trim();
-    if (a === 'ninja' || a === 'نينجا') return 'نينجا (Ninja)';
-    if (a === 'keeta' || a === 'كيتا') return 'كيتا (Keeta)';
-    if (a === 'toyou' || a === 'تويو') return 'تويو (ToYou)';
-    if (a === 'hungerstation' || a === 'هنقرستيشن') return 'هنقرستيشن (HungerStation)';
-    if (a === 'jahez' || a === 'جاهز') return 'جاهز (Jahez)';
-    if (a === 'mrsool' || a === 'مرسول') return 'مرسول (Mrsool)';
-    if (a === 'shgardi' || a === 'شقرردي') return 'شقرردي (Shgardi)';
-    if (a === 'other' || a === 'عام') return 'عام';
-    return appType;
-  };
+  const workStatusPill = getWorkStatusPill(
+    (employee as { work_status?: string }).work_status
+  );
+
+  const docs = [
+    { key: 'nid', label: 'الهوية الوطنية / الإقامة', src: nationalImg },
+    { key: 'passport', label: 'جواز السفر', src: passportImg },
+    ...(isDriver
+      ? [
+          { key: 'license', label: 'رخصة القيادة', src: licenseImg },
+          { key: 'reg', label: 'استمارة المركبة', src: vehicleRegImg }
+        ]
+      : [])
+  ];
 
   return (
     <PageContainer>
-      <div className='space-y-6 w-full max-w-7xl mx-auto pb-10' dir='rtl'>
-        {/* Top Header & Actions */}
-        <PageHeader
-          category='لوحة التحكم / الموظفين'
-          title={employee.name || 'مندوب'}
-          description={`رقم الهوية: ${employee.national_id || '-'} ${empPhone ? `| الجوال: ${empPhone}` : ''}`}
-          actions={
-            <div className='flex flex-wrap items-center gap-2'>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => {
-                  if (typeof window !== 'undefined' && window.history.length > 1) {
-                    router.back();
-                  } else {
-                    router.push('/dashboard/employees');
-                  }
-                }}
-                className='gap-1.5'
-              >
-                <ArrowRight className='size-4' />
-                رجوع
-              </Button>
-              {waUrl && (
-                <a href={waUrl} target='_blank' rel='noopener noreferrer'>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    className='gap-1.5 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
+      <div className='mx-auto flex w-full max-w-6xl flex-col gap-5 pb-12' dir='rtl'>
+        {/* Clean Single-Row Header Bar */}
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+          <div className='flex min-w-0 items-center gap-3'>
+            <Button
+              type='button'
+              variant='outline'
+              size='icon'
+              onClick={() => router.push('/dashboard/employees')}
+              className='size-10 shrink-0 rounded-xl'
+              title='العودة للموظفين'
+            >
+              <ArrowRight className='size-4' />
+            </Button>
+            <div className='min-w-0'>
+              <div className='flex flex-wrap items-center gap-2'>
+                <h1 className='truncate text-lg font-black text-foreground md:text-xl'>
+                  {employee.name}
+                </h1>
+                {isDriver && (
+                  <span
+                    className={cn(
+                      'inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold',
+                      workStatusPill.cls
+                    )}
                   >
-                    <MessageCircle className='size-4' />
-                    واتساب
-                  </Button>
-                </a>
-              )}
-              <Link href={`/dashboard/employees/${id}/edit`}>
-                <Button size='sm' className='gap-1.5 font-bold shadow-xs'>
-                  <Edit className='size-4' />
-                  تعديل
-                </Button>
-              </Link>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => setDeleteModalOpen(true)}
-                className='gap-1.5 text-destructive hover:bg-destructive/10 border-destructive/20'
-              >
-                <Trash2 className='size-4' />
-                حذف
-              </Button>
+                    {workStatusPill.label}
+                  </span>
+                )}
+              </div>
+              <p className='text-xs text-muted-foreground'>
+                {roleLabel}
+                {employee.branch?.name ? ` · ${employee.branch.name}` : ''}
+                {employee.key_number ? ` · مفتاح #${employee.key_number}` : ''}
+              </p>
             </div>
-          }
-        />
-
-        {/* Main 2-Column Responsive Grid */}
-        <div className='grid grid-cols-1 lg:grid-cols-12 gap-6 items-start'>
-          {/* Main Info Column (8 cols) */}
-          <div className='lg:col-span-8 space-y-6'>
-            {/* Hero Profile Card */}
-            <Card className='overflow-hidden border-border shadow-xs'>
-              <CardContent className='p-6'>
-                <div className='flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-right'>
-                  <div
-                    className='relative size-28 sm:size-32 rounded-2xl bg-muted overflow-hidden shrink-0 border-2 border-border shadow-md flex items-center justify-center cursor-pointer group'
-                    onClick={() =>
-                      personalImg && setLightbox({ src: personalImg, alt: employee.name })
-                    }
-                  >
-                    {personalImg ? (
-                      <EmployeeDocImage
-                        src={personalImg}
-                        alt={employee.name}
-                        className='size-full object-cover transition-transform duration-300 group-hover:scale-105'
-                      />
-                    ) : (
-                      <User className='size-14 text-muted-foreground' />
-                    )}
-                  </div>
-
-                  <div className='space-y-3 flex-1 min-w-0'>
-                    <div>
-                      <div className='flex flex-wrap items-center justify-center sm:justify-start gap-2.5 mb-1.5'>
-                        <h2 className='text-2xl sm:text-3xl font-black tracking-tight text-foreground'>
-                          {employee.name}
-                        </h2>
-                        <Badge variant='default' className='font-bold text-xs bg-primary/90'>
-                          {roleLabel}
-                        </Badge>
-                        <Badge
-                          variant='outline'
-                          className='font-bold text-xs bg-primary/5 text-primary border-primary/20'
-                        >
-                          تطبيق: {formatAppName(employee.application_type || 'ninja')}
-                        </Badge>
-                        <Badge
-                          variant='outline'
-                          className={`font-bold text-xs gap-1 py-1 px-2.5 ${
-                            employee.shift === 'evening' || employee.shift === 'night'
-                              ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/20'
-                              : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
-                          }`}
-                        >
-                          <Clock className='size-3 inline ml-1' />
-                          {employee.shift === 'evening'
-                            ? 'وردية مسائية (ليل)'
-                            : employee.shift === 'night'
-                              ? 'وردية ليلية'
-                              : 'وردية صباحية (صبح)'}
-                        </Badge>
-                        {employee.branch?.name && (
-                          <Badge variant='secondary' className='gap-1 text-xs font-bold'>
-                            <Building2 className='size-3' />
-                            {employee.branch.name}
-                          </Badge>
-                        )}
-                      </div>
-                      <p className='text-sm text-muted-foreground'>
-                        مسجل في النظام برقم المعرف:{' '}
-                        <span className='font-mono font-bold text-foreground'>
-                          {(employee.id || '').slice(0, 8)}
-                        </span>
-                      </p>
-                    </div>
-
-                    <div className='flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1'>
-                      {employee.national_id && (
-                        <button
-                          type='button'
-                          onClick={() => copyToClipboard(employee.national_id, 'nid')}
-                          className='inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-muted/60 hover:bg-muted text-xs font-mono font-bold transition-colors border border-border/60'
-                          title='انقر لنسخ رقم الهوية'
-                        >
-                          <IdCard className='size-3.5 text-primary' />
-                          <span>الهوية: {employee.national_id}</span>
-                          {copiedField === 'nid' ? (
-                            <Check className='size-3 text-emerald-500' />
-                          ) : (
-                            <Copy className='size-3 text-muted-foreground opacity-70' />
-                          )}
-                        </button>
-                      )}
-
-                      {empPhone && (
-                        <button
-                          type='button'
-                          onClick={() => copyToClipboard(empPhone, 'phone')}
-                          className='inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-muted/60 hover:bg-muted text-xs font-mono font-bold transition-colors border border-border/60'
-                          title='انقر لنسخ رقم الجوال'
-                        >
-                          <Phone className='size-3.5 text-primary' />
-                          <span>الجوال: {empPhone}</span>
-                          {copiedField === 'phone' ? (
-                            <Check className='size-3 text-emerald-500' />
-                          ) : (
-                            <Copy className='size-3 text-muted-foreground opacity-70' />
-                          )}
-                        </button>
-                      )}
-
-                      {employee.application_id && (
-                        <button
-                          type='button'
-                          onClick={() => copyToClipboard(employee.application_id, 'appid')}
-                          className='inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-muted/60 hover:bg-muted text-xs font-mono font-bold transition-colors border border-border/60'
-                          title='انقر لنسخ معرف التطبيق'
-                        >
-                          <span className='size-2 rounded-full bg-primary inline-block' />
-                          <span>معرف التطبيق: {employee.application_id}</span>
-                          {copiedField === 'appid' ? (
-                            <Check className='size-3 text-emerald-500' />
-                          ) : (
-                            <Copy className='size-3 text-muted-foreground opacity-70' />
-                          )}
-                        </button>
-                      )}
-
-                      {employee.motorcycle_number && (
-                        <Badge variant='outline' className='gap-1 font-bold text-xs py-1 px-3'>
-                          <Bike className='size-3.5 text-primary' />
-                          لوحة:{' '}
-                          <span className='font-mono font-black'>{employee.motorcycle_number}</span>
-                        </Badge>
-                      )}
-
-                      {employee.key_number && (
-                        <Badge variant='outline' className='gap-1 font-bold text-xs py-1 px-3'>
-                          <Key className='size-3.5 text-amber-500' />
-                          مفتاح: <span className='font-mono'>{employee.key_number}</span>
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Official Attached Documents Gallery */}
-            <Card className='border-border shadow-xs'>
-              <CardHeader className='pb-4 border-b border-border/40'>
-                <CardTitle className='text-lg flex items-center gap-2'>
-                  <FileCheck className='size-5 text-primary' />
-                  المستندات والوثائق الرسمية المرفقة
-                </CardTitle>
-              </CardHeader>
-              <CardContent className='pt-6'>
-                <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-                  {/* National ID Document */}
-                  <div className='space-y-2'>
-                    <div className='flex items-center justify-between text-xs font-bold text-foreground'>
-                      <span className='flex items-center gap-1.5'>
-                        <IdCard className='size-4 text-primary' />
-                        صورة الهوية الوطنية / الإقامة
-                      </span>
-                      {nationalImg && (
-                        <span className='text-emerald-600 dark:text-emerald-400 font-medium'>
-                          مرفوع ✓
-                        </span>
-                      )}
-                    </div>
-                    {nationalImg ? (
-                      <div
-                        className='rounded-xl overflow-hidden border border-border h-44 bg-muted/20 cursor-pointer flex items-center justify-center relative group'
-                        onClick={() => setLightbox({ src: nationalImg, alt: 'الهوية الوطنية' })}
-                      >
-                        <EmployeeDocImage
-                          src={nationalImg}
-                          alt='الهوية الوطنية'
-                          className='size-full object-contain p-2 group-hover:scale-105 transition-transform'
-                        />
-                        <div className='absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1'>
-                          <ExternalLink className='size-4' />
-                          تكبير الصورة
-                        </div>
-                      </div>
-                    ) : (
-                      <div className='h-44 rounded-xl border border-dashed border-border flex flex-col items-center justify-center text-muted-foreground text-xs gap-1 bg-muted/5'>
-                        <IdCard className='size-8 opacity-40' />
-                        <span>لم يتم رفع صورة الهوية</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Driving License */}
-                  <div className='space-y-2'>
-                    <div className='flex items-center justify-between text-xs font-bold text-foreground'>
-                      <span className='flex items-center gap-1.5'>
-                        <FileCheck className='size-4 text-primary' />
-                        صورة رخصة القيادة
-                      </span>
-                      {licenseImg && (
-                        <span className='text-emerald-600 dark:text-emerald-400 font-medium'>
-                          مرفوع ✓
-                        </span>
-                      )}
-                    </div>
-                    {licenseImg ? (
-                      <div
-                        className='rounded-xl overflow-hidden border border-border h-44 bg-muted/20 cursor-pointer flex items-center justify-center relative group'
-                        onClick={() => setLightbox({ src: licenseImg, alt: 'رخصة القيادة' })}
-                      >
-                        <EmployeeDocImage
-                          src={licenseImg}
-                          alt='رخصة القيادة'
-                          className='size-full object-contain p-2 group-hover:scale-105 transition-transform'
-                        />
-                        <div className='absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1'>
-                          <ExternalLink className='size-4' />
-                          تكبير الصورة
-                        </div>
-                      </div>
-                    ) : (
-                      <div className='h-44 rounded-xl border border-dashed border-border flex flex-col items-center justify-center text-muted-foreground text-xs gap-1 bg-muted/5'>
-                        <FileCheck className='size-8 opacity-40' />
-                        <span>لم يتم رفع صورة الرخصة</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Passport Document */}
-                  <div className='space-y-2'>
-                    <div className='flex items-center justify-between text-xs font-bold text-foreground'>
-                      <span className='flex items-center gap-1.5'>
-                        <IdCard className='size-4 text-primary' />
-                        صورة جواز السفر
-                      </span>
-                      {passportImg && (
-                        <span className='text-emerald-600 dark:text-emerald-400 font-medium'>
-                          مرفوع ✓
-                        </span>
-                      )}
-                    </div>
-                    {passportImg ? (
-                      <div
-                        className='rounded-xl overflow-hidden border border-border h-44 bg-muted/20 cursor-pointer flex items-center justify-center relative group'
-                        onClick={() => setLightbox({ src: passportImg, alt: 'جواز السفر' })}
-                      >
-                        <EmployeeDocImage
-                          src={passportImg}
-                          alt='جواز السفر'
-                          className='size-full object-contain p-2 group-hover:scale-105 transition-transform'
-                        />
-                        <div className='absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1'>
-                          <ExternalLink className='size-4' />
-                          تكبير الصورة
-                        </div>
-                      </div>
-                    ) : (
-                      <div className='h-44 rounded-xl border border-dashed border-border flex flex-col items-center justify-center text-muted-foreground text-xs gap-1 bg-muted/5'>
-                        <IdCard className='size-8 opacity-40' />
-                        <span>لم يتم رفع صورة جواز السفر</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Vehicle Registration */}
-                  <div className='space-y-2'>
-                    <div className='flex items-center justify-between text-xs font-bold text-foreground'>
-                      <span className='flex items-center gap-1.5'>
-                        <FileCheck className='size-4 text-primary' />
-                        صورة رخصة السير (الاستمارة)
-                      </span>
-                      {vehicleRegImg && (
-                        <span className='text-emerald-600 dark:text-emerald-400 font-medium'>
-                          مرفوع ✓
-                        </span>
-                      )}
-                    </div>
-                    {vehicleRegImg ? (
-                      <div
-                        className='rounded-xl overflow-hidden border border-border h-44 bg-muted/20 cursor-pointer flex items-center justify-center relative group'
-                        onClick={() =>
-                          setLightbox({ src: vehicleRegImg, alt: 'رخصة السير (الاستمارة)' })
-                        }
-                      >
-                        <EmployeeDocImage
-                          src={vehicleRegImg}
-                          alt='رخصة السير (الاستمارة)'
-                          className='size-full object-contain p-2 group-hover:scale-105 transition-transform'
-                        />
-                        <div className='absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1'>
-                          <ExternalLink className='size-4' />
-                          تكبير الصورة
-                        </div>
-                      </div>
-                    ) : (
-                      <div className='h-44 rounded-xl border border-dashed border-border flex flex-col items-center justify-center text-muted-foreground text-xs gap-1 bg-muted/5'>
-                        <FileCheck className='size-8 opacity-40' />
-                        <span>لم يتم رفع صورة رخصة السير</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
           </div>
 
-          {/* Side Column (4 cols) */}
-          <div className='lg:col-span-4 space-y-6'>
-            {/* Dedicated QR & ID Card */}
-            <Card className='border-border shadow-xs'>
-              <CardHeader className='pb-3 border-b border-border/40'>
-                <CardTitle className='text-base flex items-center gap-2'>
-                  <QrCode className='size-4 text-primary' />
-                  رمز الاستجابة السريعة (UUID QR)
-                </CardTitle>
-              </CardHeader>
-              <CardContent className='pt-5 flex flex-col items-center text-center space-y-4'>
-                <div className='bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800'>
-                  <QRCodeImage value={employee.id} size={140} />
-                </div>
-
-                <div className='w-full space-y-1 text-center'>
-                  <p className='text-xs font-bold text-foreground'>المعرف الرقمي الموحد</p>
-                  <p className='text-[11px] font-mono text-muted-foreground select-all break-all bg-muted/50 p-2 rounded-lg border border-border/50'>
-                    {employee.id}
-                  </p>
-                </div>
-
-                <div className='w-full grid grid-cols-2 gap-2 pt-1'>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    onClick={() => copyToClipboard(employee.id, 'uuid')}
-                    className='gap-1.5 text-xs w-full font-bold'
-                  >
-                    {copiedField === 'uuid' ? (
-                      <>
-                        <Check className='size-3.5 text-emerald-500' />
-                        تم النسخ
-                      </>
-                    ) : (
-                      <>
-                        <Copy className='size-3.5' />
-                        نسخ المعرف
-                      </>
-                    )}
-                  </Button>
-
-                  <Link href={`/dashboard/employees/${id}/card`} className='w-full'>
-                    <Button
-                      variant='default'
-                      size='sm'
-                      className='gap-1.5 text-xs w-full font-bold shadow-xs'
-                    >
-                      <Printer className='size-3.5' />
-                      طباعة البطاقة
-                    </Button>
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Employment & System Metadata */}
-            <Card className='border-border shadow-xs'>
-              <CardHeader className='pb-3 border-b border-border/40'>
-                <CardTitle className='text-base flex items-center gap-2'>
-                  <ShieldCheck className='size-4 text-primary' />
-                  بيانات التعيين والنظام
-                </CardTitle>
-              </CardHeader>
-              <CardContent className='pt-4 text-sm divide-y divide-border/40'>
-                <div className='py-2.5 flex items-center justify-between'>
-                  <span className='text-muted-foreground text-xs'>الفرع التابع له</span>
-                  <span className='font-bold text-foreground'>
-                    {employee.branch?.name || (employee.branch_id ? 'فرع محدد' : 'بدون فرع (عام)')}
-                  </span>
-                </div>
-
-                <div className='py-2.5 flex items-center justify-between'>
-                  <span className='text-muted-foreground text-xs'>وردية العمل (الشفت)</span>
-                  <span className='font-bold text-foreground flex items-center gap-1.5'>
-                    <Clock className='size-3.5 text-primary' />
-                    {employee.shift === 'evening'
-                      ? 'وردية مسائية (ليل)'
-                      : employee.shift === 'night'
-                        ? 'وردية ليلية'
-                        : 'وردية صباحية (صبح)'}
-                  </span>
-                </div>
-
-                <div className='py-2.5 flex items-center justify-between'>
-                  <span className='text-muted-foreground text-xs'>الوظيفة</span>
-                  <span className='font-bold text-foreground'>{roleLabel}</span>
-                </div>
-
-                <div className='py-2.5 flex items-center justify-between'>
-                  <span className='text-muted-foreground text-xs'>التطبيق</span>
-                  <span className='font-bold text-foreground'>
-                    {formatAppName(employee.application_type || 'ninja')}
-                  </span>
-                </div>
-
-                <div className='py-2.5 flex items-center justify-between'>
-                  <span className='text-muted-foreground text-xs'>معرف التطبيق (ID)</span>
-                  <span className='font-mono font-bold text-foreground'>
-                    {employee.application_id || '—'}
-                  </span>
-                </div>
-
-                <div className='py-2.5 flex items-center justify-between'>
-                  <span className='text-muted-foreground text-xs'>تاريخ انتهاء الإقامة</span>
-                  <span className='font-mono font-bold text-foreground'>
-                    {employee.iqama_expiration_date
-                      ? employee.iqama_expiration_date.slice(0, 10)
-                      : 'غير محدد'}
-                  </span>
-                </div>
-
-                <div className='py-2.5 flex items-center justify-between'>
-                  <span className='text-muted-foreground text-xs'>تاريخ التسجيل</span>
-                  <span className='font-mono text-xs text-muted-foreground'>
-                    {employee.created_at
-                      ? new Date(employee.created_at).toLocaleDateString('ar-SA')
-                      : '-'}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Security & Password Card */}
-            <Card className='border-border shadow-xs'>
-              <CardHeader className='pb-3 border-b border-border/40'>
-                <CardTitle className='text-base flex items-center gap-2'>
-                  <KeyRound className='size-4 text-amber-500' />
-                  أمان الحساب وكلمة المرور
-                </CardTitle>
-              </CardHeader>
-              <CardContent className='pt-4 text-sm space-y-3'>
-                <p className='text-xs text-muted-foreground leading-relaxed'>
-                  يمكن للمشرف تعيين كلمة مرور جديدة للمندوب لتسجيل الدخول إلى تطبيق الهاتف.
-                </p>
-
-                {lastResetPassword && (
-                  <div className='p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-center justify-between gap-2'>
-                    <div>
-                      <div className='text-xs text-emerald-600 dark:text-emerald-400 font-bold'>
-                        كلمة المرور المعينة حديثاً:
-                      </div>
-                      <div className='font-mono font-bold text-sm tracking-wider'>
-                        {lastResetPassword}
-                      </div>
-                    </div>
-                    <Button
-                      variant='ghost'
-                      size='sm'
-                      onClick={() => copyToClipboard(lastResetPassword, 'last_pass')}
-                      className='h-8 px-2 text-xs'
-                    >
-                      {copiedField === 'last_pass' ? (
-                        <Check className='size-3.5 text-emerald-500' />
-                      ) : (
-                        <Copy className='size-3.5' />
-                      )}
-                    </Button>
-                  </div>
-                )}
-
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => {
-                    setNewPassword('');
-                    setShowPassword(false);
-                    setPasswordModalOpen(true);
-                  }}
-                  className='w-full gap-2 font-bold border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
-                >
-                  <Lock className='size-4' />
-                  تعيين كلمة مرور جديدة
-                </Button>
-              </CardContent>
-            </Card>
+          <div className='flex flex-wrap items-center gap-2'>
+            {waUrl && (
+              <a
+                href={waUrl}
+                target='_blank'
+                rel='noopener noreferrer'
+                className='inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#dcfce7] px-3.5 text-xs font-bold text-[#212121] transition-colors hover:bg-[#bbf7d0] dark:bg-emerald-900/40 dark:text-[#f5f5f5]'
+              >
+                <MessageCircle className='size-4' />
+                <span>واتساب</span>
+              </a>
+            )}
+            <Link
+              href={`/dashboard/employee-orders?employeeId=${employee.id}`}
+              className='inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#e0f2fe] px-3.5 text-xs font-bold text-[#212121] transition-colors hover:bg-[#bae6fd] dark:bg-sky-900/40 dark:text-[#f5f5f5]'
+            >
+              <Package className='size-4' />
+              <span>الطلبات</span>
+            </Link>
+            <Link
+              href={`/dashboard/employees/${id}/edit`}
+              className={cn(
+                buttonVariants({ variant: 'brand' }),
+                'h-10 gap-1.5 rounded-xl px-4 text-xs font-bold'
+              )}
+            >
+              <Edit className='size-4' />
+              <span>تعديل البيانات</span>
+            </Link>
+            <button
+              type='button'
+              onClick={() => setDeleteModalOpen(true)}
+              className='inline-flex size-10 cursor-pointer items-center justify-center rounded-xl bg-[#ffe4e6] text-[#212121] transition-colors hover:bg-[#fecdd3] dark:bg-rose-900/40 dark:text-[#f5f5f5]'
+              title='أرشفة الموظف'
+            >
+              <Trash2 className='size-4' />
+            </button>
           </div>
         </div>
 
-        {/* Password Reset Modal */}
-        {passwordModalOpen && (
-          <div className='fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4'>
-            <Card className='max-w-md w-full p-6 space-y-5 shadow-2xl border-border'>
-              <div className='flex items-center justify-between border-b border-border/40 pb-3'>
-                <div className='flex items-center gap-2.5 text-primary'>
-                  <div className='size-9 rounded-xl bg-primary/10 flex items-center justify-center'>
-                    <KeyRound className='size-5 text-primary' />
-                  </div>
-                  <div>
-                    <h3 className='text-base font-bold text-foreground'>تعيين كلمة مرور للمندوب</h3>
-                    <p className='text-xs text-muted-foreground'>{employee.name}</p>
-                  </div>
-                </div>
-                <Button
-                  variant='ghost'
-                  size='icon'
-                  className='size-8 rounded-full'
-                  onClick={() => setPasswordModalOpen(false)}
+        {/* 2-Column Clean Layout */}
+        <div className='grid grid-cols-1 items-start gap-5 lg:grid-cols-12'>
+          {/* Main Column (8 cols) */}
+          <div className='flex flex-col gap-5 lg:col-span-8'>
+            {/* Profile & Key Info Card */}
+            <section className='overflow-hidden rounded-2xl border border-border/80 bg-card p-5'>
+              <div className='flex flex-col items-center gap-5 sm:flex-row sm:items-start'>
+                <div
+                  onClick={() =>
+                    personalImg && setLightbox({ src: personalImg, alt: employee.name })
+                  }
+                  className={cn(
+                    'relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-muted',
+                    personalImg && 'cursor-pointer'
+                  )}
                 >
-                  <X className='size-4' />
-                </Button>
-              </div>
-
-              <div className='space-y-3'>
-                <div className='space-y-1.5'>
-                  <label className='text-xs font-bold text-foreground'>كلمة المرور الجديدة</label>
-                  <div className='relative'>
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder='أدخل كلمة المرور الجديدة (4 أرقام / أحرف على الأقل)...'
-                      className='w-full h-10 px-3 pr-9 pl-10 rounded-xl border border-border bg-background text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/40'
-                      dir='ltr'
+                  {personalImg ? (
+                    <EmployeeDocImage
+                      src={personalImg}
+                      alt={employee.name}
+                      className='size-full object-cover'
                     />
+                  ) : (
+                    <User className='size-10 text-muted-foreground' />
+                  )}
+                </div>
+
+                <div className='grid w-full flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2'>
+                  {/* National ID */}
+                  <button
+                    type='button'
+                    onClick={() =>
+                      employee.national_id && copyToClipboard(employee.national_id, 'nid')
+                    }
+                    className='flex cursor-pointer items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5 text-right transition-colors hover:bg-muted/50'
+                  >
+                    <div className='flex min-w-0 items-center gap-2.5'>
+                      <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#e0f2fe] text-[#212121] dark:bg-sky-900/40 dark:text-[#f5f5f5]'>
+                        <IdCard className='size-4' />
+                      </span>
+                      <div className='min-w-0'>
+                        <span className='block text-[10px] font-semibold text-muted-foreground'>
+                          الهوية / الإقامة
+                        </span>
+                        <span className='block truncate font-mono text-xs font-bold text-foreground'>
+                          {employee.national_id || '—'}
+                        </span>
+                      </div>
+                    </div>
+                    {copiedField === 'nid' ? (
+                      <Check className='size-3.5 shrink-0 text-emerald-600' />
+                    ) : (
+                      <Copy className='size-3.5 shrink-0 text-muted-foreground/60' />
+                    )}
+                  </button>
+
+                  {/* Phone */}
+                  <button
+                    type='button'
+                    onClick={() => empPhone && copyToClipboard(empPhone, 'phone')}
+                    className='flex cursor-pointer items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5 text-right transition-colors hover:bg-muted/50'
+                  >
+                    <div className='flex min-w-0 items-center gap-2.5'>
+                      <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#dcfce7] text-[#212121] dark:bg-emerald-900/40 dark:text-[#f5f5f5]'>
+                        <Phone className='size-4' />
+                      </span>
+                      <div className='min-w-0'>
+                        <span className='block text-[10px] font-semibold text-muted-foreground'>
+                          رقم الجوال
+                        </span>
+                        <span
+                          className='block truncate font-mono text-xs font-bold text-foreground'
+                          dir='ltr'
+                        >
+                          {empPhone || '—'}
+                        </span>
+                      </div>
+                    </div>
+                    {copiedField === 'phone' ? (
+                      <Check className='size-3.5 shrink-0 text-emerald-600' />
+                    ) : (
+                      <Copy className='size-3.5 shrink-0 text-muted-foreground/60' />
+                    )}
+                  </button>
+
+                  {/* App & Identifier */}
+                  {isDriver && (
                     <button
                       type='button'
-                      onClick={() => setShowPassword(!showPassword)}
-                      className='absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground'
+                      onClick={() =>
+                        employee.application_id && copyToClipboard(employee.application_id, 'appid')
+                      }
+                      className='flex cursor-pointer items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5 text-right transition-colors hover:bg-muted/50'
                     >
-                      {showPassword ? <EyeOff className='size-4' /> : <Eye className='size-4' />}
+                      <div className='flex min-w-0 items-center gap-2.5'>
+                        <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#f3e8ff] text-[#212121] dark:bg-purple-900/40 dark:text-[#f5f5f5]'>
+                          <Building2 className='size-4' />
+                        </span>
+                        <div className='min-w-0'>
+                          <span className='block text-[10px] font-semibold text-muted-foreground'>
+                            التطبيق والمعرّف
+                          </span>
+                          <span className='block truncate text-xs font-bold text-foreground'>
+                            {formatAppName(employee.application_type)}
+                            {employee.application_id ? ` · ${employee.application_id}` : ''}
+                          </span>
+                        </div>
+                      </div>
+                      {copiedField === 'appid' ? (
+                        <Check className='size-3.5 shrink-0 text-emerald-600' />
+                      ) : (
+                        <Copy className='size-3.5 shrink-0 text-muted-foreground/60' />
+                      )}
                     </button>
+                  )}
+
+                  {/* Vehicle & Key */}
+                  {isDriver && (
+                    <div className='flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5'>
+                      <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#ffedd5] text-[#212121] dark:bg-orange-900/40 dark:text-[#f5f5f5]'>
+                        <Bike className='size-4' />
+                      </span>
+                      <div className='min-w-0'>
+                        <span className='block text-[10px] font-semibold text-muted-foreground'>
+                          المركبة والمفتاح
+                        </span>
+                        <span className='block truncate font-mono text-xs font-bold text-foreground'>
+                          {employee.motorcycle_number || '—'}
+                          {employee.key_number ? ` · مفتاح ${employee.key_number}` : ''}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Shift */}
+                  <div className='flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5'>
+                    <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#fef3c7] text-[#212121] dark:bg-amber-900/40 dark:text-[#f5f5f5]'>
+                      <Clock className='size-4' />
+                    </span>
+                    <div className='min-w-0'>
+                      <span className='block text-[10px] font-semibold text-muted-foreground'>
+                        الوردية
+                      </span>
+                      <span className='block truncate text-xs font-bold text-foreground'>
+                        {employee.shift === 'evening'
+                          ? 'مسائي'
+                          : employee.shift === 'night'
+                            ? 'ليلي'
+                            : 'صباحي'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Document Expiry */}
+                  <div className='flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5'>
+                    <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#e0e7ff] text-[#212121] dark:bg-indigo-900/40 dark:text-[#f5f5f5]'>
+                      <Calendar className='size-4' />
+                    </span>
+                    <div className='min-w-0'>
+                      <span className='block text-[10px] font-semibold text-muted-foreground'>
+                        انتهاء الإقامة / الرخصة
+                      </span>
+                      <span className='block truncate font-mono text-xs font-bold text-foreground'>
+                        {employee.iqama_expiration_date?.slice(0, 10) || '—'} /{' '}
+                        {employee.license_expiration_date?.slice(0, 10) || '—'}
+                      </span>
+                    </div>
                   </div>
                 </div>
+              </div>
+            </section>
 
-                {/* Quick Generator Helpers */}
-                <div className='flex flex-wrap items-center gap-1.5 pt-1'>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    className='text-xs h-7 gap-1 bg-muted/50'
-                    onClick={() => {
-                      if (employee.national_id && employee.national_id.length >= 6) {
-                        const last6 = employee.national_id.slice(-6);
-                        setNewPassword(last6);
-                        setShowPassword(true);
-                        toast.info(`تم تعيين آخر 6 أرقام من الهوية (${last6})`);
-                      } else {
-                        toast.error('رقم الهوية غير مكتمل');
-                      }
-                    }}
-                  >
-                    <Sparkles className='size-3 text-primary' />
-                    آخر 6 أرقام من الهوية
-                  </Button>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    className='text-xs h-7 gap-1 bg-muted/50'
-                    onClick={() => {
-                      const rnd = Math.floor(100000 + Math.random() * 900000).toString();
-                      setNewPassword(rnd);
-                      setShowPassword(true);
-                      toast.info(`تم توليد كلمة مرور عشوائية (${rnd})`);
-                    }}
-                  >
-                    <Sparkles className='size-3 text-amber-500' />
-                    توليد 6 أرقام عشوائية
-                  </Button>
+            {/* Official Attached Documents */}
+            <section className='overflow-hidden rounded-2xl border border-border/80 bg-card'>
+              <div className='flex items-center gap-3 border-b border-border/60 px-5 py-3.5'>
+                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-900/40 dark:text-[#f5f5f5]'>
+                  <FileCheck className='size-4' />
+                </div>
+                <div>
+                  <h2 className='text-sm font-extrabold text-foreground'>المستندات المرفقة</h2>
+                  <p className='text-[11px] text-muted-foreground'>اضغط على أي مستند للتكبير</p>
                 </div>
               </div>
 
-              <div className='flex items-center justify-end gap-2 pt-2 border-t border-border/40'>
+              <div className='grid grid-cols-1 gap-4 p-5 sm:grid-cols-2'>
+                {docs.map((doc) => (
+                  <div key={doc.key} className='space-y-2'>
+                    <div className='flex items-center justify-between text-xs font-bold'>
+                      <span className='text-foreground'>{doc.label}</span>
+                      {doc.src ? (
+                        <span className='text-[11px] text-emerald-600 dark:text-emerald-400'>
+                          مرفوع
+                        </span>
+                      ) : (
+                        <span className='text-[11px] text-muted-foreground'>غير مرفوع</span>
+                      )}
+                    </div>
+                    {doc.src ? (
+                      <div
+                        onClick={() => setLightbox({ src: doc.src, alt: doc.label })}
+                        className='group relative flex h-40 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-border bg-muted/20'
+                      >
+                        <EmployeeDocImage
+                          src={doc.src}
+                          alt={doc.label}
+                          className='size-full object-contain p-2 transition-transform group-hover:scale-105'
+                        />
+                        <div className='absolute inset-0 flex items-center justify-center gap-1 bg-black/40 text-xs font-bold text-white opacity-0 transition-opacity group-hover:opacity-100'>
+                          <ExternalLink className='size-4' />
+                          <span>تكبير</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className='flex h-40 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-muted/10 text-xs text-muted-foreground'>
+                        <FileCheck className='size-6 opacity-35' />
+                        <span>لا توجد صورة</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          {/* Side Column (4 cols) */}
+          <div className='flex flex-col gap-5 lg:col-span-4'>
+            {/* QR & Card Print */}
+            <section className='overflow-hidden rounded-2xl border border-border/80 bg-card'>
+              <div className='flex items-center gap-3 border-b border-border/60 px-5 py-3.5'>
+                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-900/40 dark:text-[#f5f5f5]'>
+                  <QrCode className='size-4' />
+                </div>
+                <h2 className='text-sm font-extrabold text-foreground'>البطاقة والباركود</h2>
+              </div>
+
+              <div className='flex flex-col items-center gap-4 p-5 text-center'>
+                <div className='rounded-2xl border border-border/70 bg-white p-3'>
+                  <QRCodeImage value={employee.id} size={136} />
+                </div>
+
+                <div className='grid w-full grid-cols-2 gap-2'>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    onClick={() => copyToClipboard(employee.id, 'uuid')}
+                    className='h-10 gap-1.5 rounded-xl text-xs font-bold'
+                  >
+                    {copiedField === 'uuid' ? (
+                      <Check className='size-3.5 text-emerald-600' />
+                    ) : (
+                      <Copy className='size-3.5' />
+                    )}
+                    <span>نسخ المعرّف</span>
+                  </Button>
+                  <Link
+                    href={`/dashboard/employees/${id}/card`}
+                    className={cn(
+                      buttonVariants({ variant: 'outline', size: 'sm' }),
+                      'h-10 gap-1.5 rounded-xl text-xs font-bold'
+                    )}
+                  >
+                    <Printer className='size-3.5' />
+                    <span>طباعة البطاقة</span>
+                  </Link>
+                </div>
+              </div>
+            </section>
+
+            {/* Password Reset Card */}
+            <section className='overflow-hidden rounded-2xl border border-border/80 bg-card'>
+              <div className='flex items-center gap-3 border-b border-border/60 px-5 py-3.5'>
+                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffedd5] text-[#212121] dark:bg-orange-900/40 dark:text-[#f5f5f5]'>
+                  <KeyRound className='size-4' />
+                </div>
+                <h2 className='text-sm font-extrabold text-foreground'>كلمة مرور التطبيق</h2>
+              </div>
+
+              <div className='space-y-3 p-5'>
+                <p className='text-xs text-muted-foreground'>
+                  كلمة المرور الافتراضية هي رقم الهوية، ويمكنك تعيين كلمة مرور جديدة من هنا في أي وقت.
+                </p>
+                {lastResetPassword && (
+                  <div className='flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs dark:border-emerald-900 dark:bg-emerald-950/30'>
+                    <span className='font-mono font-bold text-emerald-800 dark:text-emerald-300'>
+                      {lastResetPassword}
+                    </span>
+                    <button
+                      type='button'
+                      onClick={() => copyToClipboard(lastResetPassword, 'pwd')}
+                      className='cursor-pointer text-emerald-700 hover:underline dark:text-emerald-300'
+                    >
+                      نسخ
+                    </button>
+                  </div>
+                )}
                 <Button
+                  type='button'
                   variant='outline'
-                  onClick={() => setPasswordModalOpen(false)}
-                  disabled={resetPasswordMutation.isPending}
+                  onClick={() => setPasswordSheetOpen(true)}
+                  className='h-10 w-full gap-2 rounded-xl text-xs font-bold'
                 >
-                  إلغاء
-                </Button>
-                <Button
-                  variant='default'
-                  disabled={
-                    !newPassword.trim() ||
-                    newPassword.trim().length < 4 ||
-                    resetPasswordMutation.isPending
-                  }
-                  onClick={() => resetPasswordMutation.mutate(newPassword.trim())}
-                  className='gap-1.5 font-bold shadow-xs'
-                >
-                  {resetPasswordMutation.isPending ? 'جاري الحفظ...' : 'تحديث كلمة المرور'}
+                  <Lock className='size-3.5' />
+                  <span>تعيين / إعادة تعيين كلمة المرور</span>
                 </Button>
               </div>
-            </Card>
+            </section>
           </div>
-        )}
+        </div>
+      </div>
 
-        {/* Delete Confirmation Modal */}
-        {deleteModalOpen && (
-          <div className='fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4'>
-            <Card className='max-w-md w-full p-6 space-y-4'>
-              <div className='flex items-center gap-3 text-destructive'>
-                <AlertTriangle className='size-6 shrink-0' />
-                <h3 className='text-lg font-bold'>تأكيد حذف الموظف</h3>
-              </div>
-              <p className='text-sm text-muted-foreground'>
-                هل أنت متأكد من رغبتك في حذف الموظف{' '}
-                <span className='font-bold text-foreground'>{employee.name}</span>؟ لا يمكن التراجع
-                عن هذا الإجراء.
-              </p>
-              <div className='flex items-center justify-end gap-2 pt-2'>
-                <Button variant='outline' onClick={() => setDeleteModalOpen(false)}>
-                  إلغاء
-                </Button>
-                <Button
-                  variant='destructive'
-                  disabled={deleteMutation.isPending}
-                  onClick={() => deleteMutation.mutate()}
+      {/* Left-Sliding Sheet for Password Reset */}
+      <Sheet open={passwordSheetOpen} onOpenChange={setPasswordSheetOpen}>
+        <SheetContent side='left' showCloseButton={false} className='flex w-full flex-col sm:max-w-md' dir='rtl'>
+          <SheetHeader className='border-b border-border/60 pb-4 text-right'>
+            <SheetTitle>تعيين كلمة مرور جديدة</SheetTitle>
+            <SheetDescription>
+              للموظف {employee.name} (اتركه فارغاً لإعادتها إلى رقم الهوية)
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className='flex-1 space-y-4 py-5'>
+            <div className='space-y-2'>
+              <Label htmlFor='reset-pass' className='text-xs font-bold text-muted-foreground'>
+                كلمة المرور الجديدة
+              </Label>
+              <div className='relative'>
+                <Input
+                  id='reset-pass'
+                  type={showPassword ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder={employee.national_id || 'أدخل كلمة المرور الجديدة'}
+                  className='h-11 rounded-xl pe-10 text-base md:text-sm'
+                />
+                <button
+                  type='button'
+                  onClick={() => setShowPassword((v) => !v)}
+                  className='absolute end-3 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground'
                 >
-                  {deleteMutation.isPending ? 'جاري الحذف...' : 'نعم، احذف'}
-                </Button>
+                  {showPassword ? <EyeOff className='size-4' /> : <Eye className='size-4' />}
+                </button>
               </div>
-            </Card>
-          </div>
-        )}
-
-        {/* Lightbox Modal */}
-        {lightbox && (
-          <div
-            className='fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer'
-            onClick={() => setLightbox(null)}
-          >
-            <div className='relative max-w-3xl max-h-[85vh]'>
-              <EmployeeDocImage
-                src={lightbox.src}
-                alt={lightbox.alt}
-                className='max-w-full max-h-[80vh] rounded-2xl object-contain shadow-2xl'
-              />
-              <button
-                onClick={() => setLightbox(null)}
-                className='absolute top-3 left-3 bg-black/60 text-white rounded-full p-2 hover:bg-black/80 transition-colors'
-              >
-                <X className='size-5' />
-              </button>
             </div>
           </div>
-        )}
-      </div>
+
+          <SheetFooter className='flex-row gap-2 border-t border-border/60 pt-4'>
+            <Button
+              type='button'
+              variant='outline'
+              className='min-h-11 flex-1'
+              onClick={() => setPasswordSheetOpen(false)}
+            >
+              إلغاء
+            </Button>
+            <Button
+              type='button'
+              variant='brand'
+              className='min-h-11 flex-1 font-bold'
+              disabled={resetPasswordMutation.isPending}
+              onClick={() => resetPasswordMutation.mutate(newPassword.trim())}
+            >
+              {resetPasswordMutation.isPending ? 'جاري التحديث...' : 'حفظ كلمة المرور'}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
+      {/* Archive Confirmation Dialog */}
+      <AlertDialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+        <AlertDialogContent dir='rtl'>
+          <AlertDialogHeader>
+            <AlertDialogTitle>تأكيد أرشفة الموظف</AlertDialogTitle>
+            <AlertDialogDescription>
+              هل أنت متأكد من أرشفة <strong className='text-foreground'>{employee.name}</strong>؟
+              ستبقى جميع طلباته ومخالفاته وسجلاته محفوظة ويمكن استرجاعه في أي وقت من صفحة الأرشيف.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className='gap-2'>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>إلغاء</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteMutation.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                deleteMutation.mutate();
+              }}
+              className='bg-rose-600 text-white hover:bg-rose-700'
+            >
+              {deleteMutation.isPending ? 'جاري الأرشفة...' : 'نعم، أرشف الموظف'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Document Lightbox */}
+      {lightbox && (
+        <div
+          onClick={() => setLightbox(null)}
+          className='fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs'
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className='relative max-h-[90vh] max-w-4xl overflow-hidden rounded-2xl bg-card p-3'
+          >
+            <div className='mb-2 flex items-center justify-between gap-4 px-1'>
+              <span className='text-sm font-bold text-foreground'>{lightbox.alt}</span>
+              <button
+                type='button'
+                onClick={() => setLightbox(null)}
+                className='flex size-8 cursor-pointer items-center justify-center rounded-lg bg-muted text-foreground hover:bg-muted/80'
+              >
+                <X className='size-4' />
+              </button>
+            </div>
+            <EmployeeDocImage
+              src={lightbox.src}
+              alt={lightbox.alt}
+              className='max-h-[78vh] w-auto rounded-xl object-contain'
+            />
+          </div>
+        </div>
+      )}
     </PageContainer>
   );
 }
