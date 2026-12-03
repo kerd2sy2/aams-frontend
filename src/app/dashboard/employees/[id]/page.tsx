@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
 import { employeeApi } from '@/lib/aams/services';
 import { DetailSkeleton } from '@/components/aams/skeletons';
+import { SaudiPlate } from '@/components/aams/saudi-plate';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -453,7 +454,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                     </h1>
                     {employee.key_number && (
                       <span className='inline-flex items-center rounded-full border border-white/30 bg-white/20 px-2.5 py-0.5 font-mono text-xs font-extrabold text-white'>
-                        #{employee.key_number}
+                        {employee.key_number}
                       </span>
                     )}
                   </div>
@@ -654,18 +655,25 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
 
               {/* Vehicle */}
               {isDriver && (
-                <div className='flex items-center gap-3 border-b border-border/50 py-4'>
-                  <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
-                    <Bike className='size-4' strokeWidth={2} />
+                <div className='flex items-center justify-between gap-3 border-b border-border/50 py-3'>
+                  <div className='flex min-w-0 items-center gap-3'>
+                    <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
+                      <Bike className='size-4' strokeWidth={2} />
+                    </div>
+                    <div className='min-w-0'>
+                      <span className='block text-[11px] font-medium text-muted-foreground'>
+                        المركبة المسندة
+                      </span>
+                      {!employee.motorcycle_number && (
+                        <span className='block truncate text-sm font-extrabold text-foreground'>
+                          بدون مركبة
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div className='min-w-0'>
-                    <span className='block text-[11px] font-medium text-muted-foreground'>
-                      المركبة المسندة
-                    </span>
-                    <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
-                      {employee.motorcycle_number || 'بدون مركبة'}
-                    </span>
-                  </div>
+                  {employee.motorcycle_number && (
+                    <SaudiPlate plate={employee.motorcycle_number} size='xs' />
+                  )}
                 </div>
               )}
 
@@ -680,7 +688,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                       رقم المفتاح
                     </span>
                     <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
-                      {employee.key_number ? `#${employee.key_number}` : '—'}
+                      {employee.key_number || '—'}
                     </span>
                   </div>
                 </div>
