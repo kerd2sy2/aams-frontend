@@ -130,6 +130,51 @@ export function ManualEntryPageSkeleton() {
   );
 }
 
+export function WorkHubCardsGridSkeleton({ count = 12 }: { count?: number }) {
+  return (
+    <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3'>
+      {Array.from({ length: count }).map((_, idx) => (
+        <div
+          key={idx}
+          className='flex min-h-[74px] w-full items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card p-3'
+        >
+          <div className='flex min-w-0 flex-1 items-center gap-3'>
+            <Skeleton className='size-11 shrink-0 rounded-full' />
+            <div className='min-w-0 flex-1 space-y-2'>
+              <Skeleton className='h-4 w-32 rounded-md' />
+              <div className='flex items-center gap-2'>
+                <Skeleton className='h-3 w-10 rounded-md' />
+                <Skeleton className='h-3 w-20 rounded-md' />
+              </div>
+            </div>
+          </div>
+          <Skeleton className='h-6 w-16 shrink-0 rounded-full' />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function WorkHubPageSkeleton() {
+  return (
+    <div className='flex flex-col gap-4' dir='rtl'>
+      <Skeleton className='h-7 w-32 rounded-lg' />
+      <div className='flex flex-col gap-3 rounded-[20px] border border-border/80 bg-card p-4'>
+        <div className='flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center'>
+          <Skeleton className='h-11 flex-1 rounded-xl' />
+          <Skeleton className='h-11 w-full rounded-xl sm:w-32' />
+        </div>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Skeleton className='h-9 w-24 rounded-full' />
+          <Skeleton className='h-9 w-28 rounded-full' />
+          <Skeleton className='h-9 w-28 rounded-full' />
+        </div>
+      </div>
+      <WorkHubCardsGridSkeleton count={12} />
+    </div>
+  );
+}
+
 export function DashboardShellSkeleton({
   collapsed = false
 }: {
@@ -137,6 +182,10 @@ export function DashboardShellSkeleton({
 }) {
   const pathname = usePathname();
   const isManualEntry = pathname?.startsWith('/dashboard/work/manual-entry');
+  const isWorkHub =
+    pathname === '/dashboard/work' ||
+    pathname === '/dashboard/work/start' ||
+    pathname === '/dashboard/work/end';
 
   return (
     <div
@@ -148,7 +197,13 @@ export function DashboardShellSkeleton({
       <div className='relative flex min-w-0 flex-1 flex-col bg-background'>
         <HeaderSkeleton />
         <div className='flex min-w-0 w-full max-w-full flex-1 flex-col px-3 pt-2 pb-6 sm:px-4 md:px-6 md:pt-4'>
-          {isManualEntry ? <ManualEntryPageSkeleton /> : <DashboardSkeleton />}
+          {isManualEntry ? (
+            <ManualEntryPageSkeleton />
+          ) : isWorkHub ? (
+            <WorkHubPageSkeleton />
+          ) : (
+            <DashboardSkeleton />
+          )}
         </div>
       </div>
     </div>

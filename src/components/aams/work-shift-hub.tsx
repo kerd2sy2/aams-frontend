@@ -15,6 +15,7 @@ import { WorkStartView } from '@/components/aams/work-start-view';
 import { WorkEndView } from '@/components/aams/work-end-view';
 import { BarcodeScannerModal } from '@/components/aams/barcode-scanner-modal';
 import { WorkSkeleton } from '@/components/aams/skeletons';
+import { WorkHubCardsGridSkeleton } from '@/components/aams/dashboard-skeleton';
 import { useLocale } from '@/components/layout/locale-provider';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { employeeApi, workApi } from '@/lib/aams/services';
@@ -54,20 +55,27 @@ export function WorkShiftHub({ initialTab: _initialTab }: { initialTab?: 'start'
   const [checking, setChecking] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
 
-  const { data: allEmployees } = useOfflineQuery<PaginatedResponse<Employee>>({
+  const { data: allEmployees, isLoading: isLoadingEmployees } = useOfflineQuery<
+    PaginatedResponse<Employee>
+  >({
     queryKey: ['all-employees-cache'],
     queryFn: () => employeeApi.getAll({ limit: 500 }),
     cacheKey: 'employees_all',
     staleTime: 1000 * 60 * 5
   });
 
-  const { data: workingData } = useOfflineQuery<{ data: Employee[]; total: number }>({
+  const { data: workingData, isLoading: isLoadingWorking } = useOfflineQuery<{
+    data: Employee[];
+    total: number;
+  }>({
     queryKey: ['employees-working'],
     queryFn: () => employeeApi.getWorking(),
     cacheKey: 'employees_working',
     staleTime: 1000 * 30,
     refetchOnMount: true
   });
+
+  const isLoadingDrivers = isLoadingEmployees || isLoadingWorking;
 
   const workingSet = useMemo(() => {
     const s = new Set<string>();
@@ -310,7 +318,9 @@ export function WorkShiftHub({ initialTab: _initialTab }: { initialTab?: 'start'
                 </Card>
 
                 {/* Supervisor Quick-Pick Drivers Grid */}
-                {visibleDrivers.length === 0 ? (
+                {isLoadingDrivers ? (
+                  <WorkHubCardsGridSkeleton count={12} />
+                ) : visibleDrivers.length === 0 ? (
                   <Card className='rounded-[20px] border-dashed'>
                     <CardContent className='flex flex-col items-center justify-center gap-2 py-12 text-center'>
                       <Users className='size-8 text-muted-foreground/60' />
