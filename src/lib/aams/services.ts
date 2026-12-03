@@ -331,6 +331,7 @@ export const workApi = {
       fuel_cost: number;
       start_km?: number;
       end_km?: number;
+      application_id?: string;
       application_type?: string;
       notes?: string;
     }>;

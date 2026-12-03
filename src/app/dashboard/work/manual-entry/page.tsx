@@ -27,6 +27,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { attendanceApi, employeeApi, reportApi, workApi } from '@/lib/aams/services';
+import { targetWebApi } from '@/lib/aams/target-api';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { useLocale } from '@/components/layout/locale-provider';
 import { smartMatch } from '@/lib/aams/smart-search';
@@ -67,11 +68,69 @@ interface EntryRow {
   orders_count: string;
   distance: string;
   fuel_cost: string;
+  application_id: string;
+  application_type: string;
   notes: string;
 }
 
-type GridColKey = 'orders_count' | 'distance' | 'fuel_cost' | 'notes';
-const GRID_COLS: GridColKey[] = ['orders_count', 'distance', 'fuel_cost', 'notes'];
+interface IdentifierOption {
+  value: string; // `${appType}||${code}`
+  code: string;
+  appType: string;
+  appLabel: string;
+  accountName: string;
+  employeeId: string;
+}
+
+type GridColKey = 'orders_count' | 'distance' | 'fuel_cost';
+const GRID_COLS: GridColKey[] = ['orders_count', 'distance', 'fuel_cost'];
+
+function formatAppLabel(app?: string | null): string {
+  const raw = String(app || '').trim();
+  if (!raw) return 'عام';
+  const upper = raw.toUpperCase();
+  if (upper.includes('KEETA') || raw.includes('كيتا')) return 'كيتا';
+  if (upper.includes('NINJA') || raw.includes('نينجا')) return 'نينجا';
+  if (upper.includes('HUNGER') || raw.includes('هنجر') || raw.includes('هنقر')) return 'هنقرستيشن';
+  if (upper.includes('TOYOU') || upper.includes('TOYO') || raw.includes('تو يو')) return 'تو يو';
+  return raw;
+}
+
+function makeIdentifierValue(appType?: string | null, appId?: string | null): string {
+  return `${String(appType || '').trim()}||${String(appId || '').trim()}`;
+}
+
+function parseEmployeeDefaultApp(
+  emp?: Employee | null,
+  identifiers?: IdentifierOption[]
+): { application_id: string; application_type: string } {
+  if (!emp) return { application_id: '', application_type: '' };
+  const directId = String(emp.application_id || '').trim();
+  const directType = String(emp.application_type || '').trim();
+  if (directId || directType) {
+    return { application_id: directId, application_type: directType };
+  }
+  if (emp.assigned_apps) {
+    try {
+      const parsed = JSON.parse(emp.assigned_apps);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const first = parsed[0];
+        const aid = String(first?.account_id || first?.code || first?.id || '').trim();
+        const atype = String(first?.app_name || first?.app || first?.application_type || '').trim();
+        if (aid || atype) return { application_id: aid, application_type: atype };
+      }
+    } catch {
+      // ignore malformed JSON
+    }
+  }
+  if (identifiers && identifiers.length > 0) {
+    const linked = identifiers.find((i) => i.employeeId && i.employeeId === String(emp.id));
+    if (linked) {
+      return { application_id: linked.code, application_type: linked.appType };
+    }
+  }
+  return { application_id: '', application_type: '' };
+}
 
 function formatDateInput(date: Date): string {
   const y = date.getFullYear();
@@ -133,6 +192,8 @@ function summarizeDaySessions(existingList?: WorkSessionDetail[]) {
     orders,
     distance: Math.round(distance * 10) / 10,
     fuel: Math.round(fuel * 100) / 100,
+    application_id: String(latest?.application_id || '').trim(),
+    application_type: String(latest?.application_type || '').trim(),
     notes: latest?.notes || ''
   };
 }
@@ -161,7 +222,8 @@ function compareEmployeesByKey(a: Employee, b: Employee): number {
 
 function generateMonthRows(
   monthStr: string,
-  sessionsMap?: Map<string, WorkSessionDetail[]>
+  sessionsMap?: Map<string, WorkSessionDetail[]>,
+  defaultApp?: { application_id: string; application_type: string }
 ): EntryRow[] {
   const [y, m] = monthStr.split('-').map(Number);
   if (!y || !m) return [];
@@ -180,16 +242,24 @@ function generateMonthRows(
     targetEndDay = 1;
   }
 
+  const defId = defaultApp?.application_id || '';
+  const defType = defaultApp?.application_type || '';
+
   const generatedRows: EntryRow[] = [];
   for (let d = 1; d <= targetEndDay; d++) {
     const dateKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const summary = summarizeDaySessions(sessionsMap?.get(dateKey));
+    // Preserve saved session's own identifier/app for existing days; default to employee's linked identifier for new days
+    const rowAppId = summary ? summary.application_id || defId : defId;
+    const rowAppType = summary ? summary.application_type || defType : defType;
     generatedRows.push({
       id: `row-${dateKey}-${d}`,
       date: dateKey,
       orders_count: summary ? String(summary.orders) : '',
       distance: summary ? String(summary.distance) : '',
       fuel_cost: summary ? String(summary.fuel) : '',
+      application_id: rowAppId,
+      application_type: rowAppType,
       notes: summary?.notes || ''
     });
   }
@@ -234,8 +304,7 @@ export default function ManualOrdersEntryPage() {
   const cellRefs = useRef<Record<GridColKey, Array<HTMLInputElement | null>>>({
     orders_count: [],
     distance: [],
-    fuel_cost: [],
-    notes: []
+    fuel_cost: []
   });
 
   const focusCell = (col: GridColKey, rowIdx: number) => {
@@ -364,6 +433,43 @@ export default function ManualOrdersEntryPage() {
     enabled: Boolean(selectedMonth),
     staleTime: 30 * 1000
   });
+
+  // Active identifiers list for per-row "المعرف والتطبيق" selection
+  const { data: identifiersRes } = useQuery({
+    queryKey: ['manual-entry-identifiers'],
+    queryFn: () => targetWebApi.listIdentifiers(),
+    staleTime: 60 * 1000
+  });
+
+  const identifierOptions = useMemo<IdentifierOption[]>(() => {
+    const list = Array.isArray(identifiersRes) ? identifiersRes : [];
+    const seen = new Set<string>();
+    const opts: IdentifierOption[] = [];
+    for (const item of list) {
+      const status = String((item as { account_status?: string }).account_status || '').toUpperCase();
+      if (item.is_blocked || status === 'SUSPENDED_PERM' || status === 'SUSPENDED_TEMP') continue;
+      const code = String(item.code || item.ninja_id || '').trim();
+      const appType = String(item.app_name || '').trim();
+      if (!code && !appType) continue;
+      const val = makeIdentifierValue(appType, code);
+      if (seen.has(val)) continue;
+      seen.add(val);
+      opts.push({
+        value: val,
+        code,
+        appType,
+        appLabel: formatAppLabel(appType),
+        accountName: String(item.name_ar || item.name || item.employee?.name || '').trim(),
+        employeeId: String(item.employee_id || item.employee?.id || '')
+      });
+    }
+    return opts;
+  }, [identifiersRes]);
+
+  const selectedDefaultApp = useMemo(
+    () => parseEmployeeDefaultApp(selectedEmployee, identifierOptions),
+    [selectedEmployee, identifierOptions]
+  );
 
   const isLoadingCards =
     isLoadingEmployees ||
@@ -549,8 +655,14 @@ export default function ManualOrdersEntryPage() {
   // Rebuild rows cleanly whenever employee, month, or loaded sessions change
   useEffect(() => {
     if (!selectedEmployee) return;
-    setRows(generateMonthRows(selectedMonth, sessionsByDate));
-  }, [selectedEmployee?.id, selectedMonth, sessionsByDate]);
+    setRows(generateMonthRows(selectedMonth, sessionsByDate, selectedDefaultApp));
+  }, [
+    selectedEmployee?.id,
+    selectedMonth,
+    sessionsByDate,
+    selectedDefaultApp.application_id,
+    selectedDefaultApp.application_type
+  ]);
 
   const handleSelectEmployee = (emp: Employee) => {
     setSelectedEmployee(emp);
@@ -570,11 +682,29 @@ export default function ManualOrdersEntryPage() {
             orders_count: String(summary.orders),
             distance: String(summary.distance),
             fuel_cost: String(summary.fuel),
+            application_id: summary.application_id || selectedDefaultApp.application_id,
+            application_type: summary.application_type || selectedDefaultApp.application_type,
             notes: summary.notes || r.notes
           };
         }
-        return { ...r, date: newDate };
+        return {
+          ...r,
+          date: newDate,
+          application_id: selectedDefaultApp.application_id,
+          application_type: selectedDefaultApp.application_type
+        };
       })
+    );
+  };
+
+  const handleRowIdentifierChange = (rowId: string, encodedValue: string) => {
+    const [appType = '', appId = ''] = encodedValue.split('||');
+    setRows((prev) =>
+      prev.map((r) =>
+        r.id === rowId
+          ? { ...r, application_type: appType.trim(), application_id: appId.trim() }
+          : r
+      )
     );
   };
 
@@ -602,6 +732,12 @@ export default function ManualOrdersEntryPage() {
           orders_count: summary ? String(summary.orders) : '',
           distance: summary ? String(summary.distance) : '',
           fuel_cost: summary ? String(summary.fuel) : '',
+          application_id: summary
+            ? summary.application_id || selectedDefaultApp.application_id
+            : selectedDefaultApp.application_id,
+          application_type: summary
+            ? summary.application_type || selectedDefaultApp.application_type
+            : selectedDefaultApp.application_type,
           notes: summary?.notes || ''
         }
       ];
@@ -622,6 +758,12 @@ export default function ManualOrdersEntryPage() {
           orders_count: summary ? String(summary.orders) : '',
           distance: summary ? String(summary.distance) : '',
           fuel_cost: summary ? String(summary.fuel) : '',
+          application_id: summary
+            ? summary.application_id || selectedDefaultApp.application_id
+            : selectedDefaultApp.application_id,
+          application_type: summary
+            ? summary.application_type || selectedDefaultApp.application_type
+            : selectedDefaultApp.application_type,
           notes: summary?.notes || ''
         });
       }
@@ -647,7 +789,8 @@ export default function ManualOrdersEntryPage() {
           orders_count: Math.max(0, parseInt(r.orders_count || '0', 10) || 0),
           distance: Math.max(0, parseFloat(r.distance || '0') || 0),
           fuel_cost: Math.max(0, parseFloat(r.fuel_cost || '0') || 0),
-          application_type: selectedEmployee.application_type || '',
+          application_id: r.application_id.trim(),
+          application_type: r.application_type.trim() || selectedDefaultApp.application_type || '',
           notes: r.notes.trim() || 'إدخال يدوي من لوحة التحكم'
         }));
 
@@ -1077,13 +1220,8 @@ export default function ManualOrdersEntryPage() {
                     >
                       3. البنزين (ر.س) ↓
                     </TableHead>
-                    <TableHead
-                      className={cn(
-                        'min-w-[150px] text-xs font-bold transition-colors',
-                        activeCol === 'notes' && 'bg-muted text-foreground'
-                      )}
-                    >
-                      ملاحظات
+                    <TableHead className='min-w-[220px] text-xs font-bold'>
+                      المعرف والتطبيق
                     </TableHead>
                     <TableHead className='w-[110px] text-center text-xs font-bold'>إجراء</TableHead>
                   </TableRow>
@@ -1208,20 +1346,87 @@ export default function ManualOrdersEntryPage() {
                           />
                         </TableCell>
 
-                        {/* 4. Notes Column */}
+                        {/* 4. Identifier & App Column */}
                         <TableCell className='py-2'>
-                          <Input
-                            ref={(el) => {
-                              cellRefs.current.notes[idx] = el;
-                            }}
-                            type='text'
-                            placeholder='اختياري...'
-                            value={row.notes}
-                            onFocus={() => setActiveCol('notes')}
-                            onKeyDown={(e) => handleCellKeyDown(e, 'notes', idx)}
-                            onChange={(e) => handleRowChange(row.id, 'notes', e.target.value)}
-                            className='h-10 rounded-lg text-base md:text-xs'
-                          />
+                          {(() => {
+                            const currentVal = makeIdentifierValue(
+                              row.application_type,
+                              row.application_id
+                            );
+                            const defaultVal = makeIdentifierValue(
+                              selectedDefaultApp.application_type,
+                              selectedDefaultApp.application_id
+                            );
+                            const isDifferentFromDefault =
+                              Boolean(row.application_id || row.application_type) &&
+                              currentVal !== defaultVal;
+                            const empLinkedOpts = identifierOptions.filter(
+                              (o) => o.employeeId === String(selectedEmployee.id)
+                            );
+                            const otherOpts = identifierOptions.filter(
+                              (o) => o.employeeId !== String(selectedEmployee.id)
+                            );
+                            const knownValues = new Set(identifierOptions.map((o) => o.value));
+                            if (defaultVal !== '||') knownValues.add(defaultVal);
+                            const hasCustomCurrent =
+                              currentVal !== '||' && !knownValues.has(currentVal);
+                            const hasDefaultOption =
+                              defaultVal !== '||' &&
+                              !empLinkedOpts.some((o) => o.value === defaultVal);
+
+                            return (
+                              <select
+                                value={currentVal}
+                                onChange={(e) => handleRowIdentifierChange(row.id, e.target.value)}
+                                className={cn(
+                                  'h-10 w-full min-w-[205px] rounded-lg border px-2.5 text-base font-bold outline-none transition-colors focus:ring-2 focus:ring-[#e15200]/40 md:text-xs',
+                                  isDifferentFromDefault
+                                    ? 'border-[#e15200]/60 bg-[#e15200]/[0.06] text-foreground'
+                                    : 'border-input bg-background text-foreground'
+                                )}
+                              >
+                                {currentVal === '||' && (
+                                  <option value='||'>— اختر المعرف والتطبيق —</option>
+                                )}
+                                {hasCustomCurrent && (
+                                  <option value={currentVal}>
+                                    {formatAppLabel(row.application_type)}
+                                    {row.application_id ? ` · ${row.application_id}` : ''} (مسجّل)
+                                  </option>
+                                )}
+                                {(hasDefaultOption || empLinkedOpts.length > 0) && (
+                                  <optgroup label='المرتبط بالمندوب (افتراضي)'>
+                                    {hasDefaultOption && (
+                                      <option value={defaultVal}>
+                                        {formatAppLabel(selectedDefaultApp.application_type)}
+                                        {selectedDefaultApp.application_id
+                                          ? ` · ${selectedDefaultApp.application_id}`
+                                          : ''}
+                                      </option>
+                                    )}
+                                    {empLinkedOpts.map((opt) => (
+                                      <option key={opt.value} value={opt.value}>
+                                        {opt.appLabel}
+                                        {opt.code ? ` · ${opt.code}` : ''}
+                                        {opt.accountName ? ` (${opt.accountName})` : ''}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                )}
+                                {otherOpts.length > 0 && (
+                                  <optgroup label='معرفات أخرى'>
+                                    {otherOpts.map((opt) => (
+                                      <option key={opt.value} value={opt.value}>
+                                        {opt.appLabel}
+                                        {opt.code ? ` · ${opt.code}` : ''}
+                                        {opt.accountName ? ` (${opt.accountName})` : ''}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                )}
+                              </select>
+                            );
+                          })()}
                         </TableCell>
 
                         <TableCell className='py-2 text-center'>
