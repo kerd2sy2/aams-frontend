@@ -689,328 +689,231 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
           </div>
         )}
 
-        {/* TAB 1: Overview Bento Workspace */}
+        {/* TAB 1: Overview Clean Workspace */}
         {activeTab === 'overview' && (
           <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
-            {/* Main Column (7 cols) */}
-            <div className='flex flex-col gap-4 lg:col-span-7'>
-              {/* Identity & Work Details Card */}
-              <motion.section
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-                className={cn(CARD_SURFACE, 'p-5')}
-              >
-                <div className='mb-4 flex items-center gap-2.5'>
-                  <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
-                    <IdCard className='size-4' strokeWidth={2.2} />
-                  </div>
-                  <h2 className='text-[15px] font-extrabold text-foreground'>
-                    بيانات الهوية والتشغيل
-                  </h2>
+            {/* Identity & Work Details Card */}
+            <motion.section
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+              className={cn(
+                CARD_SURFACE,
+                'p-5',
+                isDriver && monthStats.recentDays.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'
+              )}
+            >
+              <div className='mb-4 flex items-center gap-2.5'>
+                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
+                  <IdCard className='size-4' strokeWidth={2.2} />
                 </div>
+                <h2 className='text-[15px] font-extrabold text-foreground'>
+                  بيانات الهوية والتشغيل
+                </h2>
+              </div>
 
-                <div className='grid grid-cols-1 gap-x-6 divide-y divide-border/50 sm:grid-cols-2 sm:divide-y-0'>
-                  {/* National ID */}
+              <div className='grid grid-cols-1 gap-x-6 divide-y divide-border/50 sm:grid-cols-2 sm:divide-y-0'>
+                {/* National ID */}
+                <button
+                  type='button'
+                  onClick={() =>
+                    employee.national_id && copyToClipboard(employee.national_id, 'nid')
+                  }
+                  className='flex cursor-pointer items-center justify-between gap-2 border-b border-border/50 py-3.5 text-right transition-colors hover:opacity-80'
+                >
+                  <div className='flex min-w-0 items-center gap-2.5'>
+                    <IdCard className='size-4 shrink-0 text-muted-foreground/70' />
+                    <div className='min-w-0'>
+                      <span className='block text-[11px] font-medium text-muted-foreground'>
+                        الهوية / الإقامة
+                      </span>
+                      <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
+                        {employee.national_id || '—'}
+                      </span>
+                    </div>
+                  </div>
+                  {copiedField === 'nid' ? (
+                    <Check className='size-4 shrink-0 text-emerald-600' />
+                  ) : (
+                    <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
+                  )}
+                </button>
+
+                {/* Phone */}
+                <button
+                  type='button'
+                  onClick={() => empPhone && copyToClipboard(empPhone, 'phone')}
+                  className='flex cursor-pointer items-center justify-between gap-2 border-b border-border/50 py-3.5 text-right transition-colors hover:opacity-80'
+                >
+                  <div className='flex min-w-0 items-center gap-2.5'>
+                    <Phone className='size-4 shrink-0 text-muted-foreground/70' />
+                    <div className='min-w-0'>
+                      <span className='block text-[11px] font-medium text-muted-foreground'>
+                        رقم الجوال
+                      </span>
+                      <span
+                        className='block truncate font-mono text-sm font-extrabold text-foreground'
+                        dir='ltr'
+                      >
+                        {empPhone || '—'}
+                      </span>
+                    </div>
+                  </div>
+                  {copiedField === 'phone' ? (
+                    <Check className='size-4 shrink-0 text-emerald-600' />
+                  ) : (
+                    <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
+                  )}
+                </button>
+
+                {/* App & Identifier */}
+                {isDriver && (
                   <button
                     type='button'
                     onClick={() =>
-                      employee.national_id && copyToClipboard(employee.national_id, 'nid')
+                      employee.application_id && copyToClipboard(employee.application_id, 'appid')
                     }
                     className='flex cursor-pointer items-center justify-between gap-2 border-b border-border/50 py-3.5 text-right transition-colors hover:opacity-80'
                   >
                     <div className='flex min-w-0 items-center gap-2.5'>
-                      <IdCard className='size-4 shrink-0 text-muted-foreground/70' />
-                      <div className='min-w-0'>
-                        <span className='block text-[11px] font-medium text-muted-foreground'>
-                          الهوية / الإقامة
-                        </span>
-                        <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
-                          {employee.national_id || '—'}
-                        </span>
-                      </div>
-                    </div>
-                    {copiedField === 'nid' ? (
-                      <Check className='size-4 shrink-0 text-emerald-600' />
-                    ) : (
-                      <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
-                    )}
-                  </button>
-
-                  {/* Phone */}
-                  <button
-                    type='button'
-                    onClick={() => empPhone && copyToClipboard(empPhone, 'phone')}
-                    className='flex cursor-pointer items-center justify-between gap-2 border-b border-border/50 py-3.5 text-right transition-colors hover:opacity-80'
-                  >
-                    <div className='flex min-w-0 items-center gap-2.5'>
-                      <Phone className='size-4 shrink-0 text-muted-foreground/70' />
-                      <div className='min-w-0'>
-                        <span className='block text-[11px] font-medium text-muted-foreground'>
-                          رقم الجوال
-                        </span>
-                        <span
-                          className='block truncate font-mono text-sm font-extrabold text-foreground'
-                          dir='ltr'
-                        >
-                          {empPhone || '—'}
-                        </span>
-                      </div>
-                    </div>
-                    {copiedField === 'phone' ? (
-                      <Check className='size-4 shrink-0 text-emerald-600' />
-                    ) : (
-                      <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
-                    )}
-                  </button>
-
-                  {/* App & Identifier */}
-                  {isDriver && (
-                    <button
-                      type='button'
-                      onClick={() =>
-                        employee.application_id && copyToClipboard(employee.application_id, 'appid')
-                      }
-                      className='flex cursor-pointer items-center justify-between gap-2 border-b border-border/50 py-3.5 text-right transition-colors hover:opacity-80'
-                    >
-                      <div className='flex min-w-0 items-center gap-2.5'>
-                        {appVis.logo ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={appVis.logo}
-                            alt={appVis.label}
-                            className='size-6 shrink-0 rounded-lg border border-border/60 bg-white object-contain p-0.5'
-                          />
-                        ) : (
-                          <Smartphone className='size-4 shrink-0 text-muted-foreground/70' />
-                        )}
-                        <div className='min-w-0'>
-                          <span className='block text-[11px] font-medium text-muted-foreground'>
-                            التطبيق والمعرّف
-                          </span>
-                          <span className='block truncate text-sm font-extrabold text-foreground'>
-                            {appVis.label}
-                            {employee.application_id ? (
-                              <span className='ms-1.5 font-mono text-xs text-muted-foreground'>
-                                ({employee.application_id})
-                              </span>
-                            ) : null}
-                          </span>
-                        </div>
-                      </div>
-                      {copiedField === 'appid' ? (
-                        <Check className='size-4 shrink-0 text-emerald-600' />
+                      {appVis.logo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={appVis.logo}
+                          alt={appVis.label}
+                          className='size-6 shrink-0 rounded-lg border border-border/60 bg-white object-contain p-0.5'
+                        />
                       ) : (
-                        <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
+                        <Smartphone className='size-4 shrink-0 text-muted-foreground/70' />
                       )}
-                    </button>
-                  )}
-
-                  {/* Vehicle */}
-                  {isDriver && (
-                    <div className='flex items-center gap-2.5 border-b border-border/50 py-3.5'>
-                      <Bike className='size-4 shrink-0 text-muted-foreground/70' />
                       <div className='min-w-0'>
                         <span className='block text-[11px] font-medium text-muted-foreground'>
-                          المركبة المسندة
+                          التطبيق والمعرّف
                         </span>
-                        <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
-                          {employee.motorcycle_number || 'بدون مركبة'}
+                        <span className='block truncate text-sm font-extrabold text-foreground'>
+                          {appVis.label}
+                          {employee.application_id ? (
+                            <span className='ms-1.5 font-mono text-xs text-muted-foreground'>
+                              ({employee.application_id})
+                            </span>
+                          ) : null}
                         </span>
                       </div>
                     </div>
-                  )}
+                    {copiedField === 'appid' ? (
+                      <Check className='size-4 shrink-0 text-emerald-600' />
+                    ) : (
+                      <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
+                    )}
+                  </button>
+                )}
 
-                  {/* Nationality */}
-                  <div className='flex items-center gap-2.5 py-3.5'>
-                    <Globe className='size-4 shrink-0 text-muted-foreground/70' />
+                {/* Vehicle */}
+                {isDriver && (
+                  <div className='flex items-center gap-2.5 border-b border-border/50 py-3.5'>
+                    <Bike className='size-4 shrink-0 text-muted-foreground/70' />
                     <div className='min-w-0'>
                       <span className='block text-[11px] font-medium text-muted-foreground'>
-                        الجنسية
-                      </span>
-                      <span className='block truncate text-sm font-extrabold text-foreground'>
-                        {employee.nationality || '—'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Date of Birth */}
-                  <div className='flex items-center gap-2.5 py-3.5'>
-                    <Calendar className='size-4 shrink-0 text-muted-foreground/70' />
-                    <div className='min-w-0'>
-                      <span className='block text-[11px] font-medium text-muted-foreground'>
-                        تاريخ الميلاد
+                        المركبة المسندة
                       </span>
                       <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
-                        {employee.date_of_birth?.slice(0, 10) || '—'}
+                        {employee.motorcycle_number || 'بدون مركبة'}
                       </span>
                     </div>
                   </div>
+                )}
+
+                {/* Nationality */}
+                <div className='flex items-center gap-2.5 py-3.5'>
+                  <Globe className='size-4 shrink-0 text-muted-foreground/70' />
+                  <div className='min-w-0'>
+                    <span className='block text-[11px] font-medium text-muted-foreground'>
+                      الجنسية
+                    </span>
+                    <span className='block truncate text-sm font-extrabold text-foreground'>
+                      {employee.nationality || '—'}
+                    </span>
+                  </div>
                 </div>
-              </motion.section>
 
-              {/* Recent Work Days Ledger (Drivers — always balanced regardless of day count) */}
-              {isDriver && monthStats.recentDays.length > 0 && (
-                <motion.section
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-                  className={cn(CARD_SURFACE, 'p-5')}
-                >
-                  <div className='mb-3 flex items-center justify-between gap-2'>
-                    <div className='flex items-center gap-2.5'>
-                      <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
-                        <TrendingUp className='size-4' strokeWidth={2.2} />
-                      </div>
-                      <h2 className='text-[15px] font-extrabold text-foreground'>
-                        آخر أيام العمل هذا الشهر
-                      </h2>
-                    </div>
-                    <Link
-                      href={`/dashboard/employee-orders?employeeId=${employee.id}`}
-                      className='inline-flex h-8 items-center rounded-full bg-muted px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted/80'
-                    >
-                      عرض الكل
-                    </Link>
+                {/* Date of Birth */}
+                <div className='flex items-center gap-2.5 py-3.5'>
+                  <Calendar className='size-4 shrink-0 text-muted-foreground/70' />
+                  <div className='min-w-0'>
+                    <span className='block text-[11px] font-medium text-muted-foreground'>
+                      تاريخ الميلاد
+                    </span>
+                    <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
+                      {employee.date_of_birth?.slice(0, 10) || '—'}
+                    </span>
                   </div>
+                </div>
+              </div>
+            </motion.section>
 
-                  <div className='divide-y divide-border/50'>
-                    {[...monthStats.recentDays].reverse().map((day) => {
-                      const pct = Math.max(
-                        12,
-                        Math.round((day.orders / monthStats.maxDayOrders) * 100)
-                      );
-                      return (
-                        <div key={day.date} className='flex items-center gap-4 py-3'>
-                          <span className='w-16 shrink-0 font-mono text-xs font-bold text-muted-foreground'>
-                            {day.date.slice(5)}
-                          </span>
-
-                          <div className='h-2 flex-1 overflow-hidden rounded-full bg-muted'>
-                            <div
-                              className='h-full rounded-full bg-[#212121] transition-all dark:bg-[#f5f5f5]'
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-
-                          <div className='flex shrink-0 items-center gap-3 text-xs'>
-                            <span className='font-mono font-extrabold tabular-nums text-foreground'>
-                              {day.orders}{' '}
-                              <span className='font-sans text-[11px] font-medium text-muted-foreground'>
-                                طلب
-                              </span>
-                            </span>
-                            {day.distance > 0 && (
-                              <span className='hidden font-mono text-[11px] font-semibold tabular-nums text-muted-foreground sm:inline'>
-                                {Math.round(day.distance)} كم
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </motion.section>
-              )}
-            </div>
-
-            {/* Side Column (5 cols): Clean Document Validity Rows + App Security */}
-            <div className='flex flex-col gap-4 lg:col-span-5'>
-              {/* Validity Card */}
+            {/* Recent Work Days Ledger (Drivers — right beside Identity card) */}
+            {isDriver && monthStats.recentDays.length > 0 && (
               <motion.section
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-                className={cn(CARD_SURFACE, 'p-5')}
+                transition={{ duration: 0.35, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+                className={cn(CARD_SURFACE, 'p-5 lg:col-span-5')}
               >
                 <div className='mb-3 flex items-center justify-between gap-2'>
                   <div className='flex items-center gap-2.5'>
-                    <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
-                      <FileCheck className='size-4' strokeWidth={2.2} />
+                    <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
+                      <TrendingUp className='size-4' strokeWidth={2.2} />
                     </div>
                     <h2 className='text-[15px] font-extrabold text-foreground'>
-                      المستندات والصلاحية
+                      آخر أيام العمل هذا الشهر
                     </h2>
                   </div>
-                  <button
-                    type='button'
-                    onClick={() => setActiveTab('documents')}
-                    className='inline-flex h-8 cursor-pointer items-center rounded-full bg-muted px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted/80'
+                  <Link
+                    href={`/dashboard/employee-orders?employeeId=${employee.id}`}
+                    className='inline-flex h-8 items-center rounded-full bg-muted px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted/80'
                   >
-                    عرض الصور
-                  </button>
+                    عرض الكل
+                  </Link>
                 </div>
 
                 <div className='divide-y divide-border/50'>
-                  {docs.map((doc) => (
-                    <div
-                      key={doc.key}
-                      className='flex items-center justify-between gap-3 py-3.5'
-                    >
-                      <div className='min-w-0'>
-                        <p className='truncate text-xs font-extrabold text-foreground'>
-                          {doc.label}
-                        </p>
-                        <p className='mt-0.5 font-mono text-[11px] text-muted-foreground'>
-                          {doc.expiry ? `ينتهي في ${doc.expiry}` : 'تاريخ الانتهاء غير محدد'}
-                        </p>
-                      </div>
-
-                      <div className='flex shrink-0 items-center gap-2'>
-                        <span
-                          className={cn(
-                            'rounded-full px-2.5 py-1 text-[11px] font-bold',
-                            doc.meta.badgeCls
-                          )}
-                        >
-                          {doc.meta.label}
+                  {[...monthStats.recentDays].reverse().map((day) => {
+                    const pct = Math.max(
+                      12,
+                      Math.round((day.orders / monthStats.maxDayOrders) * 100)
+                    );
+                    return (
+                      <div key={day.date} className='flex items-center gap-4 py-3'>
+                        <span className='w-16 shrink-0 font-mono text-xs font-bold text-muted-foreground'>
+                          {day.date.slice(5)}
                         </span>
-                        {doc.src && (
-                          <button
-                            type='button'
-                            onClick={() => setLightbox({ src: doc.src, alt: doc.label })}
-                            className='flex size-8 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:text-foreground'
-                            title={`معاينة ${doc.label}`}
-                          >
-                            <Eye className='size-3.5' />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </motion.section>
 
-              {/* App Access & Password Card */}
-              <motion.section
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-                className={cn(CARD_SURFACE, 'p-5')}
-              >
-                <div className='mb-3 flex items-center gap-2.5'>
-                  <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#dcfce7] text-[#212121] dark:bg-emerald-500/20 dark:text-[#f5f5f5]'>
-                    <KeyRound className='size-4' strokeWidth={2.2} />
-                  </div>
-                  <h2 className='text-[15px] font-extrabold text-foreground'>
-                    الدخول وكلمة المرور
-                  </h2>
+                        <div className='h-2 flex-1 overflow-hidden rounded-full bg-muted'>
+                          <div
+                            className='h-full rounded-full bg-[#212121] transition-all dark:bg-[#f5f5f5]'
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+
+                        <div className='flex shrink-0 items-center gap-3 text-xs'>
+                          <span className='font-mono font-extrabold tabular-nums text-foreground'>
+                            {day.orders}{' '}
+                            <span className='font-sans text-[11px] font-medium text-muted-foreground'>
+                              طلب
+                            </span>
+                          </span>
+                          {day.distance > 0 && (
+                            <span className='hidden font-mono text-[11px] font-semibold tabular-nums text-muted-foreground sm:inline'>
+                              {Math.round(day.distance)} كم
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-                <p className='mb-4 text-xs leading-relaxed text-muted-foreground'>
-                  يُسجّل الموظف دخوله في التطبيق برقم الهوية أو الجوال، وكلمة المرور الافتراضية هي
-                  رقم الهوية.
-                </p>
-                <Button
-                  type='button'
-                  variant='outline'
-                  onClick={() => setPasswordSheetOpen(true)}
-                  className='h-10 w-full gap-2 rounded-full text-xs font-bold'
-                >
-                  <KeyRound className='size-3.5' />
-                  <span>تعيين / إعادة تعيين كلمة المرور</span>
-                </Button>
               </motion.section>
-            </div>
+            )}
           </div>
         )}
 
