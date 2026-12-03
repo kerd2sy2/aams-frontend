@@ -332,20 +332,20 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
   return (
     <PageContainer>
       <div className='flex w-full flex-col gap-4 pb-10' dir='rtl'>
-        {/* Executive Obsidian Profile Header Card */}
+        {/* Executive Brand Orange Gradient Profile Header Card */}
         <motion.section
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className={cn(CARD_SURFACE, 'overflow-hidden')}
+          className={cn(CARD_SURFACE, 'overflow-hidden border-0')}
         >
-          <div className='relative overflow-hidden bg-[#161618] px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7'>
+          <div className='relative overflow-hidden bg-gradient-to-br from-[#ff7a29] via-[#e15200] to-[#b53d00] px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7'>
             {/* Subtle architectural dot pattern */}
             <div
-              className='pointer-events-none absolute inset-0 opacity-[0.07]'
+              className='pointer-events-none absolute inset-0 opacity-[0.1]'
               style={{
                 backgroundImage:
-                  'radial-gradient(circle at 15% 20%, #ffffff 1px, transparent 1px), radial-gradient(circle at 85% 75%, #ff8d4c 1px, transparent 1px)',
+                  'radial-gradient(circle at 15% 20%, #ffffff 1px, transparent 1px), radial-gradient(circle at 85% 75%, #ffffff 1px, transparent 1px)',
                 backgroundSize: '28px 28px'
               }}
             />
@@ -356,12 +356,12 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                 <button
                   type='button'
                   onClick={() => router.push('/dashboard/employees')}
-                  className='flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20'
+                  className='flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-white/15 text-white transition-colors hover:bg-white/25'
                   title='العودة للموظفين'
                 >
                   <ArrowRight className='size-4' />
                 </button>
-                <span className='text-xs font-semibold text-white/60'>
+                <span className='text-xs font-semibold text-white/80'>
                   الموظفون / الملف الشخصي
                 </span>
               </div>
@@ -373,7 +373,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                     target='_blank'
                     rel='noopener noreferrer'
                     title='مراسلة واتساب'
-                    className='flex size-9 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20'
+                    className='flex size-9 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white transition-colors hover:bg-white/25'
                   >
                     <MessageCircle className='size-4' />
                   </a>
@@ -382,20 +382,20 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                   type='button'
                   onClick={() => setPasswordSheetOpen(true)}
                   title='كلمة مرور التطبيق'
-                  className='flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20'
+                  className='flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-white/15 text-white transition-colors hover:bg-white/25'
                 >
                   <KeyRound className='size-4' />
                 </button>
                 <Link
                   href={`/dashboard/employee-orders?employeeId=${employee.id}`}
-                  className='inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-4 text-xs font-bold text-white transition-colors hover:bg-white/20'
+                  className='inline-flex h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-4 text-xs font-bold text-white transition-colors hover:bg-white/25'
                 >
                   <Package className='size-3.5' />
                   <span>سجل الطلبات</span>
                 </Link>
                 <Link
                   href={`/dashboard/employees/${id}/edit`}
-                  className='inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-extrabold text-[#161618] transition-colors hover:bg-white/90'
+                  className='inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-extrabold text-[#c94700] transition-colors hover:bg-white/90'
                 >
                   <Edit className='size-3.5' />
                   <span>تعديل البيانات</span>
@@ -404,7 +404,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                   type='button'
                   onClick={() => setDeleteModalOpen(true)}
                   title='أرشفة الموظف'
-                  className='flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/70 transition-colors hover:border-rose-400/40 hover:bg-rose-500/20 hover:text-rose-200'
+                  className='flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/15 text-white/85 transition-colors hover:bg-black/30 hover:text-white'
                 >
                   <Trash2 className='size-3.5' />
                 </button>
@@ -420,7 +420,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                     personalImg && setLightbox({ src: personalImg, alt: employee.name })
                   }
                   className={cn(
-                    'relative flex size-20 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 ring-4 ring-white/10 sm:size-24',
+                    'relative flex size-20 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/15 ring-4 ring-white/15 sm:size-24',
                     personalImg && 'cursor-pointer transition-transform hover:scale-[1.03]'
                   )}
                 >
@@ -432,13 +432,13 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                         className='size-full object-cover'
                       />
                     ) : (
-                      <User className='size-9 text-white/70' />
+                      <User className='size-9 text-white/85' />
                     )}
                   </span>
                   {isDriver && (
                     <span
                       className={cn(
-                        'absolute right-1 bottom-1 size-4 rounded-full ring-[3px] ring-[#161618]',
+                        'absolute right-1 bottom-1 size-4 rounded-full ring-[3px] ring-[#d64c00]',
                         workStatus.dot
                       )}
                       title={workStatus.label}
@@ -452,7 +452,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                       {employee.name}
                     </h1>
                     {employee.key_number && (
-                      <span className='inline-flex items-center rounded-full bg-[#e15200] px-2.5 py-0.5 font-mono text-xs font-extrabold text-white'>
+                      <span className='inline-flex items-center rounded-full border border-white/30 bg-white/20 px-2.5 py-0.5 font-mono text-xs font-extrabold text-white'>
                         #{employee.key_number}
                       </span>
                     )}
@@ -460,27 +460,22 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
 
                   <div className='flex flex-wrap items-center gap-2 text-xs'>
                     {isDriver && (
-                      <span
-                        className={cn(
-                          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-bold',
-                          workStatus.pill
-                        )}
-                      >
+                      <span className='inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/15 px-2.5 py-0.5 font-bold text-white'>
                         <span className={cn('size-1.5 rounded-full', workStatus.dot)} />
                         {workStatus.label}
                       </span>
                     )}
-                    <span className='inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 font-semibold text-white/85'>
+                    <span className='inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 font-semibold text-white'>
                       {roleLabel}
                     </span>
                     {employee.branch?.name && (
-                      <span className='inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 font-semibold text-white/85'>
-                        <Building2 className='size-3 opacity-75' />
+                      <span className='inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 font-semibold text-white'>
+                        <Building2 className='size-3 opacity-85' />
                         {employee.branch.name}
                       </span>
                     )}
-                    <span className='inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 font-semibold text-white/85'>
-                      <Clock className='size-3 opacity-75' />
+                    <span className='inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 font-semibold text-white'>
+                      <Clock className='size-3 opacity-85' />
                       وردية {shiftLabel}
                     </span>
                   </div>
@@ -488,7 +483,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
               </div>
 
               {/* Sliding Pill Tab Switcher */}
-              <div className='inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white/10 p-1'>
+              <div className='inline-flex shrink-0 items-center gap-0.5 rounded-full bg-black/15 p-1'>
                 {(
                   [
                     { id: 'overview', label: 'نظرة عامة' },
@@ -503,7 +498,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                       onClick={() => setActiveTab(tab.id)}
                       className={cn(
                         'relative min-h-8 cursor-pointer rounded-full px-4 py-1 text-xs font-bold transition-colors',
-                        active ? 'text-[#161618]' : 'text-white/75 hover:text-white'
+                        active ? 'text-[#c94700]' : 'text-white/85 hover:text-white'
                       )}
                     >
                       {active && (
@@ -627,30 +622,25 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                 >
                   <div className='flex min-w-0 items-center gap-3'>
                     {appVis.logo ? (
-                      <div className='flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-white p-1.5'>
+                      <div className='flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full'>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={appVis.logo}
                           alt={appVis.label}
-                          className='size-full object-contain'
+                          className='size-full object-cover'
                         />
                       </div>
                     ) : (
-                      <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
+                      <div className='flex size-9 shrink-0 items-center justify-center rounded-full bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
                         <Smartphone className='size-4' strokeWidth={2} />
                       </div>
                     )}
                     <div className='min-w-0'>
                       <span className='block text-[11px] font-medium text-muted-foreground'>
-                        التطبيق والمعرّف
+                        المعرّف
                       </span>
-                      <span className='block truncate text-sm font-extrabold text-foreground'>
-                        {appVis.label}
-                        {employee.application_id ? (
-                          <span className='ms-1.5 font-mono text-xs text-muted-foreground'>
-                            ({employee.application_id})
-                          </span>
-                        ) : null}
+                      <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
+                        {employee.application_id || '—'}
                       </span>
                     </div>
                   </div>
