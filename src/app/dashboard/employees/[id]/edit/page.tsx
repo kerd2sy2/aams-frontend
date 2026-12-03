@@ -1253,7 +1253,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               </span>
             </div>
 
-            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
+            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
               <DocumentTile
                 label='الهوية / الإقامة'
                 hint={scanningDoc ? 'جارٍ القراءة...' : 'اضغط لرفع الهوية'}
@@ -1266,38 +1266,18 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                 onPreview={(src, alt) => setLightbox({ src, alt })}
               />
 
-              <DocumentTile
-                label='جواز السفر'
-                hint='اضغط لرفع الجواز'
-                value={passportImage}
-                category='passport'
-                onChange={setPassportImage}
-                onPreview={(src, alt) => setLightbox({ src, alt })}
-              />
-
               {isDriver && (
-                <>
-                  <DocumentTile
-                    label='رخصة القيادة'
-                    hint={scanningDoc ? 'جارٍ القراءة...' : 'اضغط لرفع الرخصة'}
-                    value={drivingLicenseImage}
-                    category='license'
-                    onChange={(url) => {
-                      setDrivingLicenseImage(url);
-                      if (url) handleScanDocument(url, 'license');
-                    }}
-                    onPreview={(src, alt) => setLightbox({ src, alt })}
-                  />
-
-                  <DocumentTile
-                    label='استمارة المركبة'
-                    hint='اضغط لرفع الاستمارة'
-                    value={vehicleRegistrationImage}
-                    category='registration'
-                    onChange={setVehicleRegistrationImage}
-                    onPreview={(src, alt) => setLightbox({ src, alt })}
-                  />
-                </>
+                <DocumentTile
+                  label='رخصة القيادة'
+                  hint={scanningDoc ? 'جارٍ القراءة...' : 'اضغط لرفع الرخصة'}
+                  value={drivingLicenseImage}
+                  category='license'
+                  onChange={(url) => {
+                    setDrivingLicenseImage(url);
+                    if (url) handleScanDocument(url, 'license');
+                  }}
+                  onPreview={(src, alt) => setLightbox({ src, alt })}
+                />
               )}
             </div>
           </section>

@@ -230,8 +230,6 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
   const personalImg = employee.personal_image || '';
   const nationalImg = employee.national_id_image || '';
   const licenseImg = employee.driving_license_image || '';
-  const passportImg = employee.passport_image || '';
-  const vehicleRegImg = employee.vehicle_registration_image || '';
 
   const empPhone = employee.phone || employee.employee_number || '';
   const waUrl = empPhone ? getWhatsAppURL(empPhone) : null;
@@ -256,13 +254,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
 
   const docs = [
     { key: 'nid', label: 'الهوية الوطنية / الإقامة', src: nationalImg },
-    { key: 'passport', label: 'جواز السفر', src: passportImg },
-    ...(isDriver
-      ? [
-          { key: 'license', label: 'رخصة القيادة', src: licenseImg },
-          { key: 'reg', label: 'استمارة المركبة', src: vehicleRegImg }
-        ]
-      : [])
+    ...(isDriver ? [{ key: 'license', label: 'رخصة القيادة', src: licenseImg }] : [])
   ];
 
   return (
