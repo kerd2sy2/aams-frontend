@@ -169,9 +169,6 @@ function getExpiryMeta(dateStr?: string | null) {
   if (!dateStr) {
     return {
       label: 'غير محدد',
-      daysText: 'لم يتم إدخال تاريخ الانتهاء',
-      pct: 0,
-      barCls: 'bg-muted-foreground/30',
       badgeCls: 'bg-muted text-muted-foreground'
     };
   }
@@ -179,36 +176,24 @@ function getExpiryMeta(dateStr?: string | null) {
   if (Number.isNaN(parsed.getTime())) {
     return {
       label: 'غير محدد',
-      daysText: 'تاريخ غير صالح',
-      pct: 0,
-      barCls: 'bg-muted-foreground/30',
       badgeCls: 'bg-muted text-muted-foreground'
     };
   }
   const days = Math.ceil((parsed.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
   if (days < 0) {
     return {
-      label: 'منتهية',
-      daysText: `منتهية منذ ${Math.abs(days)} يوم`,
-      pct: 100,
-      barCls: 'bg-rose-500',
+      label: `منتهية (${Math.abs(days)} يوم)`,
       badgeCls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
     };
   }
   if (days <= 30) {
     return {
-      label: 'قرب الانتهاء',
-      daysText: `متبقي ${days} يوم فقط`,
-      pct: Math.max(12, Math.round((days / 365) * 100)),
-      barCls: 'bg-amber-500',
+      label: `متبقي ${days} يوم`,
       badgeCls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
     };
   }
   return {
     label: 'سارية',
-    daysText: `متبقي ${days} يوم`,
-    pct: Math.min(100, Math.max(25, Math.round((days / 365) * 100))),
-    barCls: 'bg-emerald-500',
     badgeCls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
   };
 }
@@ -864,7 +849,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                 </div>
               </motion.section>
 
-              {/* Recent 7-Day Activity Spark Bars (Drivers) */}
+              {/* Recent Work Days Ledger (Drivers — always balanced regardless of day count) */}
               {isDriver && monthStats.recentDays.length > 0 && (
                 <motion.section
                   initial={{ opacity: 0, y: 12 }}
@@ -872,7 +857,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                   transition={{ duration: 0.35, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
                   className={cn(CARD_SURFACE, 'p-5')}
                 >
-                  <div className='mb-4 flex items-center justify-between gap-2'>
+                  <div className='mb-3 flex items-center justify-between gap-2'>
                     <div className='flex items-center gap-2.5'>
                       <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
                         <TrendingUp className='size-4' strokeWidth={2.2} />
@@ -883,32 +868,44 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                     </div>
                     <Link
                       href={`/dashboard/employee-orders?employeeId=${employee.id}`}
-                      className='text-xs font-bold text-[#e15200] hover:underline dark:text-[#ff8d4c]'
+                      className='inline-flex h-8 items-center rounded-full bg-muted px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted/80'
                     >
                       عرض الكل
                     </Link>
                   </div>
 
-                  <div className='grid grid-cols-7 items-end gap-2 pt-2'>
-                    {monthStats.recentDays.map((day) => {
-                      const heightPct = Math.max(
-                        18,
+                  <div className='divide-y divide-border/50'>
+                    {[...monthStats.recentDays].reverse().map((day) => {
+                      const pct = Math.max(
+                        12,
                         Math.round((day.orders / monthStats.maxDayOrders) * 100)
                       );
                       return (
-                        <div key={day.date} className='flex flex-col items-center gap-1.5'>
-                          <span className='font-mono text-[11px] font-extrabold tabular-nums text-foreground'>
-                            {day.orders}
-                          </span>
-                          <div className='flex h-20 w-full items-end justify-center rounded-xl bg-muted/50 p-1'>
-                            <div
-                              className='w-full rounded-lg bg-[#212121] transition-all dark:bg-[#f5f5f5]'
-                              style={{ height: `${heightPct}%` }}
-                            />
-                          </div>
-                          <span className='font-mono text-[10px] font-semibold text-muted-foreground'>
+                        <div key={day.date} className='flex items-center gap-4 py-3'>
+                          <span className='w-16 shrink-0 font-mono text-xs font-bold text-muted-foreground'>
                             {day.date.slice(5)}
                           </span>
+
+                          <div className='h-2 flex-1 overflow-hidden rounded-full bg-muted'>
+                            <div
+                              className='h-full rounded-full bg-[#212121] transition-all dark:bg-[#f5f5f5]'
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+
+                          <div className='flex shrink-0 items-center gap-3 text-xs'>
+                            <span className='font-mono font-extrabold tabular-nums text-foreground'>
+                              {day.orders}{' '}
+                              <span className='font-sans text-[11px] font-medium text-muted-foreground'>
+                                طلب
+                              </span>
+                            </span>
+                            {day.distance > 0 && (
+                              <span className='hidden font-mono text-[11px] font-semibold tabular-nums text-muted-foreground sm:inline'>
+                                {Math.round(day.distance)} كم
+                              </span>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
@@ -917,16 +914,16 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
               )}
             </div>
 
-            {/* Side Column (5 cols): Document Validity Progress + App Security */}
+            {/* Side Column (5 cols): Clean Document Validity Rows + App Security */}
             <div className='flex flex-col gap-4 lg:col-span-5'>
-              {/* Validity & Quick Preview Card */}
+              {/* Validity Card */}
               <motion.section
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
                 className={cn(CARD_SURFACE, 'p-5')}
               >
-                <div className='mb-4 flex items-center justify-between gap-2'>
+                <div className='mb-3 flex items-center justify-between gap-2'>
                   <div className='flex items-center gap-2.5'>
                     <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
                       <FileCheck className='size-4' strokeWidth={2.2} />
@@ -938,70 +935,46 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                   <button
                     type='button'
                     onClick={() => setActiveTab('documents')}
-                    className='cursor-pointer text-xs font-bold text-muted-foreground hover:text-foreground'
+                    className='inline-flex h-8 cursor-pointer items-center rounded-full bg-muted px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted/80'
                   >
                     عرض الصور
                   </button>
                 </div>
 
-                <div className='space-y-3'>
+                <div className='divide-y divide-border/50'>
                   {docs.map((doc) => (
                     <div
                       key={doc.key}
-                      className='rounded-2xl border border-border/80 bg-muted/30 p-3.5'
+                      className='flex items-center justify-between gap-3 py-3.5'
                     >
-                      <div className='flex items-center justify-between gap-3'>
-                        <div className='flex min-w-0 items-center gap-3'>
-                          <button
-                            type='button'
-                            onClick={() =>
-                              doc.src && setLightbox({ src: doc.src, alt: doc.label })
-                            }
-                            className={cn(
-                              'flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-background',
-                              doc.src && 'cursor-pointer hover:opacity-85'
-                            )}
-                          >
-                            {doc.src ? (
-                              <EmployeeDocImage
-                                src={doc.src}
-                                alt={doc.label}
-                                className='size-full object-cover'
-                              />
-                            ) : (
-                              <FileCheck className='size-4 text-muted-foreground/45' />
-                            )}
-                          </button>
-                          <div className='min-w-0'>
-                            <p className='truncate text-xs font-extrabold text-foreground'>
-                              {doc.label}
-                            </p>
-                            <p className='mt-0.5 font-mono text-[11px] text-muted-foreground'>
-                              {doc.expiry || 'غير محدد'}
-                            </p>
-                          </div>
-                        </div>
+                      <div className='min-w-0'>
+                        <p className='truncate text-xs font-extrabold text-foreground'>
+                          {doc.label}
+                        </p>
+                        <p className='mt-0.5 font-mono text-[11px] text-muted-foreground'>
+                          {doc.expiry ? `ينتهي في ${doc.expiry}` : 'تاريخ الانتهاء غير محدد'}
+                        </p>
+                      </div>
 
+                      <div className='flex shrink-0 items-center gap-2'>
                         <span
                           className={cn(
-                            'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                            'rounded-full px-2.5 py-1 text-[11px] font-bold',
                             doc.meta.badgeCls
                           )}
                         >
                           {doc.meta.label}
                         </span>
-                      </div>
-
-                      <div className='mt-3 space-y-1'>
-                        <div className='h-1.5 w-full overflow-hidden rounded-full bg-background'>
-                          <div
-                            className={cn('h-full rounded-full transition-all', doc.meta.barCls)}
-                            style={{ width: `${doc.meta.pct}%` }}
-                          />
-                        </div>
-                        <p className='text-[11px] font-medium text-muted-foreground'>
-                          {doc.meta.daysText}
-                        </p>
+                        {doc.src && (
+                          <button
+                            type='button'
+                            onClick={() => setLightbox({ src: doc.src, alt: doc.label })}
+                            className='flex size-8 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:text-foreground'
+                            title={`معاينة ${doc.label}`}
+                          >
+                            <Eye className='size-3.5' />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
