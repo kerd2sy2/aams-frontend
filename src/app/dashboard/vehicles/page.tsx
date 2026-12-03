@@ -65,7 +65,9 @@ import {
   Table2,
   Trash2,
   User,
-  Wrench
+  Users,
+  Wrench,
+  X
 } from 'lucide-react';
 
 const CARD_SURFACE =
@@ -130,7 +132,7 @@ export default function VehiclesPage() {
   const [modelYear, setModelYear] = useState('');
   const [keyNumber, setKeyNumber] = useState('');
   const [branchId, setBranchId] = useState<string>(DEFAULT_BRANCH_ID);
-  const [assignedEmployeeId, setAssignedEmployeeId] = useState<string>('');
+  const [assignedEmployeeIds, setAssignedEmployeeIds] = useState<string[]>([]);
   const [currentKm, setCurrentKm] = useState('');
   const [lastOilKm, setLastOilKm] = useState('');
   const [isOdometerBroken, setIsOdometerBroken] = useState(false);
@@ -164,13 +166,15 @@ export default function VehiclesPage() {
 
   const employees = useMemo(() => employeesData?.data ?? [], [employeesData]);
 
-  // Index employees by normalized motorcycle plate for O(1) lookup
-  const employeeByPlate = useMemo(() => {
-    const map = new Map<string, Employee>();
+  // Index ALL employees sharing the same motorcycle/vehicle plate
+  const employeesByPlate = useMemo(() => {
+    const map = new Map<string, Employee[]>();
     for (const emp of employees) {
-      if (emp.motorcycle_number?.trim()) {
-        map.set(emp.motorcycle_number.trim().toLowerCase(), emp);
-      }
+      const key = emp.motorcycle_number?.trim().toLowerCase();
+      if (!key) continue;
+      const list = map.get(key);
+      if (list) list.push(emp);
+      else map.set(key, [emp]);
     }
     return map;
   }, [employees]);
@@ -186,9 +190,9 @@ export default function VehiclesPage() {
     return branchNameById.get(bId) || 'الفرع الأول';
   }
 
-  function getAssignedEmployee(plate: string): Employee | undefined {
-    if (!plate) return undefined;
-    return employeeByPlate.get(plate.trim().toLowerCase());
+  function getAssignedEmployees(plate: string): Employee[] {
+    if (!plate) return [];
+    return employeesByPlate.get(plate.trim().toLowerCase()) ?? [];
   }
 
   function isVehicleActiveInField(v: Vehicle): boolean {
@@ -215,7 +219,7 @@ export default function VehiclesPage() {
       if (v.needs_oil_change) needsOil++;
     }
     return { total: branchScopedVehicles.length, inField, available, maintenance, needsOil };
-  }, [branchScopedVehicles, employeeByPlate]);
+  }, [branchScopedVehicles]);
 
   // Filtered & naturally sorted by key_number
   const filteredVehicles = useMemo(() => {
@@ -229,14 +233,14 @@ export default function VehiclesPage() {
         if (statusFilter === 'NEEDS_OIL' && !v.needs_oil_change) return false;
 
         if (q) {
-          const assigned = getAssignedEmployee(v.plate_number);
+          const assignedList = getAssignedEmployees(v.plate_number);
           return smartMatch(
             q,
             v.plate_number,
             v.brand,
             v.key_number,
             v.notes,
-            assigned?.name
+            ...assignedList.map((emp) => emp.name)
           );
         }
         return true;
@@ -249,7 +253,7 @@ export default function VehiclesPage() {
         if (!kb) return -1;
         return ka.localeCompare(kb, undefined, { numeric: true, sensitivity: 'base' });
       });
-  }, [branchScopedVehicles, statusFilter, search, employeeByPlate]);
+  }, [branchScopedVehicles, statusFilter, search, employeesByPlate]);
 
   useEffect(() => {
     setPage(1);
@@ -322,7 +326,7 @@ export default function VehiclesPage() {
     setModelYear('');
     setKeyNumber('');
     setBranchId(branches[0]?.id || DEFAULT_BRANCH_ID);
-    setAssignedEmployeeId('');
+    setAssignedEmployeeIds([]);
     setCurrentKm('');
     setLastOilKm('');
     setIsOdometerBroken(false);
@@ -339,8 +343,8 @@ export default function VehiclesPage() {
     setModelYear(vehicle.model_year || '');
     setKeyNumber(vehicle.key_number || '');
     setBranchId(vehicle.branch_id || branches[0]?.id || DEFAULT_BRANCH_ID);
-    const assigned = getAssignedEmployee(vehicle.plate_number);
-    setAssignedEmployeeId(assigned?.id || '');
+    const assignedList = getAssignedEmployees(vehicle.plate_number);
+    setAssignedEmployeeIds(assignedList.map((e) => e.id));
     setCurrentKm(String(vehicle.current_km ?? ''));
     setLastOilKm(String(vehicle.last_oil_change_km ?? ''));
     setIsOdometerBroken(Boolean(vehicle.is_odometer_broken));
@@ -386,14 +390,16 @@ export default function VehiclesPage() {
       },
       {
         onSuccess: async () => {
-          if (assignedEmployeeId) {
+          if (assignedEmployeeIds.length > 0) {
             try {
-              await employeeApi.update(assignedEmployeeId, {
-                motorcycle_number: plateNumber.trim()
-              });
+              await Promise.all(
+                assignedEmployeeIds.map((empId) =>
+                  employeeApi.update(empId, { motorcycle_number: plateNumber.trim() })
+                )
+              );
               queryClient.invalidateQueries({ queryKey: ['all-employees-cache'] });
             } catch (err) {
-              console.error('Failed to link employee to vehicle', err);
+              console.error('Failed to link employees to vehicle', err);
             }
           }
         }
@@ -437,32 +443,42 @@ export default function VehiclesPage() {
       },
       {
         onSuccess: async () => {
-          const prevAssigned = getAssignedEmployee(editingVehicle.plate_number);
+          const prevAssigned = getAssignedEmployees(editingVehicle.plate_number);
+          const prevIds = new Set(prevAssigned.map((e) => e.id));
+          const nextIds = new Set(assignedEmployeeIds);
+          const plateChanged =
+            editingVehicle.plate_number.trim().toLowerCase() !== cleanPlate.toLowerCase();
+
           try {
-            if (assignedEmployeeId && assignedEmployeeId !== prevAssigned?.id) {
-              if (prevAssigned) {
-                await employeeApi.update(prevAssigned.id, { motorcycle_number: '' });
+            const ops: Promise<unknown>[] = [];
+
+            // Unlink employees removed from this vehicle
+            for (const prevEmp of prevAssigned) {
+              if (!nextIds.has(prevEmp.id)) {
+                ops.push(
+                  employeeApi.update(
+                    prevEmp.id,
+                    { clear_motorcycle: true } as Partial<Employee> & {
+                      clear_motorcycle?: boolean;
+                    }
+                  )
+                );
               }
-              await employeeApi.update(assignedEmployeeId, {
-                motorcycle_number: cleanPlate
-              });
-              queryClient.invalidateQueries({ queryKey: ['all-employees-cache'] });
-            } else if (!assignedEmployeeId && prevAssigned) {
-              await employeeApi.update(prevAssigned.id, { motorcycle_number: '' });
-              queryClient.invalidateQueries({ queryKey: ['all-employees-cache'] });
-            } else if (
-              assignedEmployeeId &&
-              prevAssigned &&
-              assignedEmployeeId === prevAssigned.id &&
-              prevAssigned.motorcycle_number !== cleanPlate
-            ) {
-              await employeeApi.update(assignedEmployeeId, {
-                motorcycle_number: cleanPlate
-              });
+            }
+
+            // Link newly added employees (or sync updated plate to existing ones)
+            for (const empId of assignedEmployeeIds) {
+              if (!prevIds.has(empId) || plateChanged) {
+                ops.push(employeeApi.update(empId, { motorcycle_number: cleanPlate }));
+              }
+            }
+
+            if (ops.length > 0) {
+              await Promise.all(ops);
               queryClient.invalidateQueries({ queryKey: ['all-employees-cache'] });
             }
           } catch (err) {
-            console.error('Failed to sync employee link', err);
+            console.error('Failed to sync employee links', err);
           }
         }
       }
@@ -760,7 +776,7 @@ export default function VehiclesPage() {
             /* Cards Grid View with Prominent Saudi License Plates */
             <div className='grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3'>
               {paginatedVehicles.map((vehicle) => {
-                const assignedEmp = getAssignedEmployee(vehicle.plate_number);
+                const assignedList = getAssignedEmployees(vehicle.plate_number);
                 const inField = isVehicleActiveInField(vehicle);
                 const drivenSinceOil = Math.max(
                   0,
@@ -819,13 +835,32 @@ export default function VehiclesPage() {
 
                     {/* Details Grid */}
                     <div className='mt-3 space-y-2 border-t border-border/60 pt-3 text-xs'>
-                      <div className='flex items-center justify-between gap-2'>
-                        <span className='text-muted-foreground'>المندوب</span>
-                        {assignedEmp ? (
-                          <span className='flex items-center gap-1.5 truncate font-bold text-foreground'>
-                            <User className='size-3.5 text-muted-foreground' />
-                            {assignedEmp.name}
-                          </span>
+                      <div className='flex items-start justify-between gap-2'>
+                        <span className='shrink-0 text-muted-foreground'>
+                          {assignedList.length > 1 ? `المندوبون (${assignedList.length})` : 'المندوب'}
+                        </span>
+                        {assignedList.length > 0 ? (
+                          <div className='flex flex-wrap justify-end gap-1'>
+                            {assignedList.map((emp) => {
+                              const working = Boolean(
+                                emp.is_shift_active || (emp as { is_working?: boolean }).is_working
+                              );
+                              return (
+                                <span
+                                  key={emp.id}
+                                  className='inline-flex items-center gap-1 rounded-full bg-muted/70 px-2 py-0.5 text-[11px] font-bold text-foreground'
+                                >
+                                  {working && (
+                                    <span
+                                      className='size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500'
+                                      title='يعمل الآن'
+                                    />
+                                  )}
+                                  <span className='max-w-[140px] truncate'>{emp.name}</span>
+                                </span>
+                              );
+                            })}
+                          </div>
                         ) : (
                           <span className='text-muted-foreground/60'>غير مخصص</span>
                         )}
@@ -941,7 +976,7 @@ export default function VehiclesPage() {
                       (vehicle.current_km || 0) - (vehicle.last_oil_change_km || 0)
                     );
                     const isOilWarning = vehicle.needs_oil_change;
-                    const assignedEmp = getAssignedEmployee(vehicle.plate_number);
+                    const assignedList = getAssignedEmployees(vehicle.plate_number);
                     const inField = isVehicleActiveInField(vehicle);
 
                     return (
@@ -977,26 +1012,41 @@ export default function VehiclesPage() {
                           </p>
                         </td>
 
-                        {/* Assigned Employee + Branch */}
-                        <td className='px-4 py-3 whitespace-nowrap'>
-                          {assignedEmp ? (
-                            <div className='flex items-center gap-1.5'>
-                              <span className='text-xs font-extrabold text-foreground'>
-                                {assignedEmp.name}
-                              </span>
-                              {(assignedEmp.is_shift_active ||
-                                (assignedEmp as { is_working?: boolean }).is_working) && (
-                                <span
-                                  className='size-2 shrink-0 animate-pulse rounded-full bg-emerald-500'
-                                  title='يعمل الآن في الميدان'
-                                />
-                              )}
+                        {/* Assigned Employees (Supports Shared Vehicles) + Branch */}
+                        <td className='px-4 py-3'>
+                          {assignedList.length > 0 ? (
+                            <div className='flex flex-col gap-1'>
+                              {assignedList.map((emp) => {
+                                const working = Boolean(
+                                  emp.is_shift_active ||
+                                    (emp as { is_working?: boolean }).is_working
+                                );
+                                return (
+                                  <div key={emp.id} className='flex items-center gap-1.5'>
+                                    <span className='text-xs font-extrabold whitespace-nowrap text-foreground'>
+                                      {emp.name}
+                                    </span>
+                                    {working && (
+                                      <span
+                                        className='size-2 shrink-0 animate-pulse rounded-full bg-emerald-500'
+                                        title='يعمل الآن في الميدان'
+                                      />
+                                    )}
+                                  </div>
+                                );
+                              })}
                             </div>
                           ) : (
                             <span className='text-xs text-muted-foreground/60'>غير مخصص</span>
                           )}
-                          <p className='mt-0.5 text-[11px] font-medium text-muted-foreground'>
-                            {getBranchName(vehicle.branch_id)}
+                          <p className='mt-1 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground'>
+                            <span>{getBranchName(vehicle.branch_id)}</span>
+                            {assignedList.length > 1 && (
+                              <span className='inline-flex items-center gap-0.5 rounded-full bg-[#e0f2fe] px-1.5 py-0.2 text-[10px] font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300'>
+                                <Users className='size-2.5' />
+                                مشترك ({assignedList.length})
+                              </span>
+                            )}
                           </p>
                         </td>
 
@@ -1264,16 +1314,56 @@ export default function VehiclesPage() {
                 </div>
               </div>
 
-              <div className='space-y-1.5 rounded-2xl border border-border/70 bg-muted/20 p-3.5'>
-                <label className='flex items-center gap-1.5 text-xs font-bold text-foreground'>
-                  <User className='size-3.5 text-[#e15200]' />
-                  ربط الدباب بمندوب (اختياري)
+              <div className='space-y-2.5 rounded-2xl border border-border/70 bg-muted/20 p-3.5'>
+                <label className='flex items-center justify-between text-xs font-bold text-foreground'>
+                  <span className='flex items-center gap-1.5'>
+                    <Users className='size-3.5 text-[#e15200]' />
+                    ربط المركبة بمندوب أو أكثر (اختياري)
+                  </span>
+                  {assignedEmployeeIds.length > 0 && (
+                    <span className='rounded-full bg-[#ffe2ce] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#c94700] dark:bg-[#e15200]/20 dark:text-[#ff8d4c]'>
+                      {assignedEmployeeIds.length} محدد
+                    </span>
+                  )}
                 </label>
+
+                {assignedEmployeeIds.length > 0 && (
+                  <div className='flex flex-wrap gap-1.5'>
+                    {assignedEmployeeIds.map((empId) => {
+                      const emp = employees.find((e) => e.id === empId);
+                      if (!emp) return null;
+                      return (
+                        <span
+                          key={empId}
+                          className='inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-bold text-foreground'
+                        >
+                          <User className='size-3 text-muted-foreground' />
+                          <span>{emp.name}</span>
+                          <button
+                            type='button'
+                            onClick={() =>
+                              setAssignedEmployeeIds((prev) => prev.filter((id) => id !== empId))
+                            }
+                            className='flex size-4 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-rose-500/15 hover:text-rose-600'
+                            title='إزالة المندوب'
+                          >
+                            <X className='size-3' />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
                 <EmployeeSearchSelect
-                  employees={employees}
-                  value={assignedEmployeeId}
-                  onChange={(val) => setAssignedEmployeeId(val || '')}
-                  placeholder='ابحث عن المندوب...'
+                  employees={employees.filter((e) => !assignedEmployeeIds.includes(e.id))}
+                  value=''
+                  onChange={(val) => {
+                    if (val && !assignedEmployeeIds.includes(val)) {
+                      setAssignedEmployeeIds((prev) => [...prev, val]);
+                    }
+                  }}
+                  placeholder='ابحث لإضافة مندوب (يمكن إضافة أكثر من مندوب)...'
                 />
               </div>
 
@@ -1471,16 +1561,56 @@ export default function VehiclesPage() {
                 </div>
               </div>
 
-              <div className='space-y-1.5 rounded-2xl border border-border/70 bg-muted/20 p-3.5'>
-                <label className='flex items-center gap-1.5 text-xs font-bold text-foreground'>
-                  <User className='size-3.5 text-[#e15200]' />
-                  المندوب المعين لهذا الدباب
+              <div className='space-y-2.5 rounded-2xl border border-border/70 bg-muted/20 p-3.5'>
+                <label className='flex items-center justify-between text-xs font-bold text-foreground'>
+                  <span className='flex items-center gap-1.5'>
+                    <Users className='size-3.5 text-[#e15200]' />
+                    المندوبون المرتبطون بهذه المركبة
+                  </span>
+                  {assignedEmployeeIds.length > 0 && (
+                    <span className='rounded-full bg-[#ffe2ce] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#c94700] dark:bg-[#e15200]/20 dark:text-[#ff8d4c]'>
+                      {assignedEmployeeIds.length} محدد
+                    </span>
+                  )}
                 </label>
+
+                {assignedEmployeeIds.length > 0 && (
+                  <div className='flex flex-wrap gap-1.5'>
+                    {assignedEmployeeIds.map((empId) => {
+                      const emp = employees.find((e) => e.id === empId);
+                      if (!emp) return null;
+                      return (
+                        <span
+                          key={empId}
+                          className='inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-bold text-foreground'
+                        >
+                          <User className='size-3 text-muted-foreground' />
+                          <span>{emp.name}</span>
+                          <button
+                            type='button'
+                            onClick={() =>
+                              setAssignedEmployeeIds((prev) => prev.filter((id) => id !== empId))
+                            }
+                            className='flex size-4 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-rose-500/15 hover:text-rose-600'
+                            title='إزالة المندوب'
+                          >
+                            <X className='size-3' />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
                 <EmployeeSearchSelect
-                  employees={employees}
-                  value={assignedEmployeeId}
-                  onChange={(val) => setAssignedEmployeeId(val || '')}
-                  placeholder='ابحث عن المندوب...'
+                  employees={employees.filter((e) => !assignedEmployeeIds.includes(e.id))}
+                  value=''
+                  onChange={(val) => {
+                    if (val && !assignedEmployeeIds.includes(val)) {
+                      setAssignedEmployeeIds((prev) => [...prev, val]);
+                    }
+                  }}
+                  placeholder='ابحث لإضافة مندوب آخر لنفس المركبة...'
                 />
               </div>
 
