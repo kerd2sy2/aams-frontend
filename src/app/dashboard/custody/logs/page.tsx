@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
@@ -19,18 +19,18 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog';
 import { CorbelCount } from '@/components/ui/corbel-sales-dashboard';
-import { cn } from '@/lib/utils';
-import { getAdminUser } from '@/lib/aams/auth';
-import { formatRiyadh } from '@/lib/aams/riyadh-time';
-import { smartMatch } from '@/lib/aams/smart-search';
-import { custodyApi, branchApi, authApi } from '@/lib/aams/services';
-import type { CustodyLog } from '@/types/aams';
 import {
   CustodyReceiptGalleryGrid,
   CustodyReceiptImage,
   CustodyReceiptLightbox,
   type CustodyReceiptItem
 } from '@/components/aams/custody-receipt-gallery';
+import { cn } from '@/lib/utils';
+import { getAdminUser } from '@/lib/aams/auth';
+import { formatRiyadh } from '@/lib/aams/riyadh-time';
+import { smartMatch } from '@/lib/aams/smart-search';
+import { custodyApi, branchApi, authApi } from '@/lib/aams/services';
+import type { CustodyLog } from '@/types/aams';
 import {
   ArrowDownLeft,
   ArrowRight,
@@ -39,14 +39,16 @@ import {
   History,
   Image as ImageIcon,
   LayoutGrid,
-  List,
   Maximize2,
+  Receipt,
   RefreshCw,
-  Trash2
+  Table2,
+  Trash2,
+  Wallet
 } from 'lucide-react';
 
 const CARD_SURFACE =
-  'rounded-[22px] border border-border bg-card shadow-[0_2px_12px_-4px_rgba(20,20,22,0.06)] dark:shadow-none';
+  'rounded-[22px] border border-border bg-card shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none';
 
 const CATEGORY_NAMES: Record<string, string> = {
   fuel: 'وقود',
@@ -60,40 +62,35 @@ const CATEGORY_NAMES: Record<string, string> = {
 
 const ACTION_META: Record<
   string,
-  { label: string; pillCls: string; iconBg: string; isPositive: boolean; isDelete: boolean }
+  { label: string; pillCls: string; isPositive: boolean; isDelete: boolean }
 > = {
   ADD_CUSTODY: {
     label: 'إضافة عهدة',
-    pillCls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-    iconBg: 'bg-[#dcfce7] dark:bg-emerald-500/20',
+    pillCls: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
     isPositive: true,
     isDelete: false
   },
   ADD_EXPENSE: {
-    label: 'إضافة مصروف',
-    pillCls: 'bg-orange-500/15 text-orange-800 dark:text-orange-300',
-    iconBg: 'bg-[#ffe2ce] dark:bg-[#e15200]/20',
+    label: 'مصروف',
+    pillCls: 'bg-orange-500/12 text-orange-800 dark:text-orange-300',
     isPositive: false,
     isDelete: false
   },
   UPDATE_EXPENSE: {
     label: 'تعديل مصروف',
-    pillCls: 'bg-sky-500/15 text-sky-800 dark:text-sky-300',
-    iconBg: 'bg-[#e0f2fe] dark:bg-sky-500/20',
+    pillCls: 'bg-sky-500/12 text-sky-800 dark:text-sky-300',
     isPositive: false,
     isDelete: false
   },
   DELETE_EXPENSE: {
     label: 'حذف مصروف',
-    pillCls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
-    iconBg: 'bg-[#ffe4e6] dark:bg-rose-500/20',
+    pillCls: 'bg-rose-500/12 text-rose-700 dark:text-rose-300',
     isPositive: true,
     isDelete: true
   },
   DELETE_CUSTODY: {
     label: 'حذف عهدة',
-    pillCls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
-    iconBg: 'bg-[#ffe4e6] dark:bg-rose-500/20',
+    pillCls: 'bg-rose-500/12 text-rose-700 dark:text-rose-300',
     isPositive: false,
     isDelete: true
   }
@@ -126,8 +123,7 @@ export default function CustodyLogsPage() {
 
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [actionType, setActionType] = useState<string>('');
-  const [onlyWithImages, setOnlyWithImages] = useState(false);
-  const [viewMode, setViewMode] = useState<'list' | 'gallery'>('list');
+  const [viewMode, setViewMode] = useState<'table' | 'gallery'>('table');
   const [deleteTarget, setDeleteTarget] = useState<CustodyLog | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
@@ -164,27 +160,19 @@ export default function CustodyLogsPage() {
 
   const filteredLogs = useMemo(() => {
     const q = headerSearch.trim();
-    return rawLogs.filter((l) => {
-      if (onlyWithImages && !l.image_url?.trim()) return false;
-      if (q) {
-        return smartMatch(
-          q,
-          l.description,
-          l.recipient_name,
-          l.admin_name,
-          l.admin_username,
-          CATEGORY_NAMES[l.category] || l.category,
-          String(l.amount)
-        );
-      }
-      return true;
-    });
-  }, [rawLogs, onlyWithImages, headerSearch]);
-
-  const imagesCount = useMemo(
-    () => rawLogs.filter((l) => Boolean(l.image_url?.trim())).length,
-    [rawLogs]
-  );
+    if (!q) return rawLogs;
+    return rawLogs.filter((l) =>
+      smartMatch(
+        q,
+        l.description,
+        l.recipient_name,
+        l.admin_name,
+        l.admin_username,
+        CATEGORY_NAMES[l.category] || l.category,
+        String(l.amount)
+      )
+    );
+  }, [rawLogs, headerSearch]);
 
   const galleryItems: CustodyReceiptItem[] = useMemo(() => {
     return filteredLogs
@@ -193,7 +181,6 @@ export default function CustodyLogsPage() {
         const meta = ACTION_META[l.action_type] || {
           label: l.action_type,
           pillCls: 'bg-muted text-muted-foreground',
-          iconBg: 'bg-muted',
           isPositive: false,
           isDelete: false
         };
@@ -279,141 +266,84 @@ export default function CustodyLogsPage() {
 
   return (
     <PageContainer>
-      <div className='flex w-full flex-col gap-4 pb-10' dir='rtl'>
-        {/* Brand-Orange Gradient Hero Card */}
-        <motion.section
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className={cn(CARD_SURFACE, 'overflow-hidden border-0')}
-        >
-          <div className='relative overflow-hidden bg-gradient-to-br from-[#ff7a29] via-[#e15200] to-[#b53d00] px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7'>
-            <div
-              className='pointer-events-none absolute inset-0 opacity-[0.1]'
-              style={{
-                backgroundImage:
-                  'radial-gradient(circle at 15% 20%, #ffffff 1px, transparent 1px), radial-gradient(circle at 85% 75%, #ffffff 1px, transparent 1px)',
-                backgroundSize: '28px 28px'
-              }}
-            />
+      <div className='flex w-full flex-col gap-5 pb-10' dir='rtl'>
+        {/* Clean Minimal Header Bar (Matches Main Dashboard Aesthetic) */}
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+          <div className='flex flex-wrap items-center gap-3'>
+            <Link
+              href='/dashboard/custody'
+              title='العودة للعهدة'
+              className='flex size-9 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-muted'
+            >
+              <ArrowRight className='size-4' />
+            </Link>
+            <div>
+              <h1 className='text-lg font-black tracking-tight text-foreground'>
+                سجل حركة العهدة
+              </h1>
+              <p className='text-xs font-medium text-muted-foreground'>
+                متابعة الإضافات والمصاريف ومراجعة صور الفواتير
+              </p>
+            </div>
 
-            {/* Top Bar */}
-            <div className='relative z-10 mb-5 flex flex-wrap items-center justify-between gap-3'>
-              <div className='flex flex-wrap items-center gap-2.5'>
-                <Link
-                  href='/dashboard/custody'
-                  title='العودة للعهدة'
-                  className='flex size-9 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white transition-colors hover:bg-white/25'
+            {isSuperAdmin && (branchesQuery.data ?? []).length > 0 && (
+              <div className='ms-1 inline-flex items-center gap-0.5 rounded-full bg-muted p-1'>
+                <button
+                  type='button'
+                  onClick={() => setBranchId(null)}
+                  className={cn(
+                    'relative min-h-7 cursor-pointer rounded-full px-3 py-0.5 text-xs font-bold transition-colors',
+                    !branchId
+                      ? 'text-white dark:text-[#141416]'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
                 >
-                  <ArrowRight className='size-4' />
-                </Link>
-                <div className='flex size-9 items-center justify-center rounded-xl bg-white/15'>
-                  <History className='size-4 text-white' strokeWidth={2.2} />
-                </div>
-                <h1 className='text-base font-black text-white sm:text-lg'>سجل حركة العهدة</h1>
-
-                {isSuperAdmin && (branchesQuery.data ?? []).length > 0 && (
-                  <div className='inline-flex items-center gap-0.5 rounded-full bg-black/15 p-1'>
+                  {!branchId && (
+                    <motion.span
+                      layoutId='logs-branch-pill'
+                      transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                      className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
+                    />
+                  )}
+                  <span className='relative z-10'>كل الفروع</span>
+                </button>
+                {(branchesQuery.data ?? []).map((b) => {
+                  const active = branchId === b.id;
+                  return (
                     <button
+                      key={b.id}
                       type='button'
-                      onClick={() => setBranchId(null)}
+                      onClick={() => setBranchId(b.id)}
                       className={cn(
                         'relative min-h-7 cursor-pointer rounded-full px-3 py-0.5 text-xs font-bold transition-colors',
-                        !branchId ? 'text-[#c94700]' : 'text-white/85 hover:text-white'
+                        active
+                          ? 'text-white dark:text-[#141416]'
+                          : 'text-muted-foreground hover:text-foreground'
                       )}
                     >
-                      {!branchId && (
+                      {active && (
                         <motion.span
-                          layoutId='custody-logs-branch-pill'
+                          layoutId='logs-branch-pill'
                           transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                          className='absolute inset-0 rounded-full bg-white'
+                          className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
                         />
                       )}
-                      <span className='relative z-10'>كل الفروع</span>
+                      <span className='relative z-10'>{b.name}</span>
                     </button>
-                    {(branchesQuery.data ?? []).map((b) => {
-                      const active = branchId === b.id;
-                      return (
-                        <button
-                          key={b.id}
-                          type='button'
-                          onClick={() => setBranchId(b.id)}
-                          className={cn(
-                            'relative min-h-7 cursor-pointer rounded-full px-3 py-0.5 text-xs font-bold transition-colors',
-                            active ? 'text-[#c94700]' : 'text-white/85 hover:text-white'
-                          )}
-                        >
-                          {active && (
-                            <motion.span
-                              layoutId='custody-logs-branch-pill'
-                              transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                              className='absolute inset-0 rounded-full bg-white'
-                            />
-                          )}
-                          <span className='relative z-10'>{b.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                  );
+                })}
               </div>
-
-              <button
-                type='button'
-                onClick={() => logsQuery.refetch()}
-                disabled={logsQuery.isFetching}
-                className='inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 text-xs font-extrabold text-[#c94700] transition-colors hover:bg-white/90 disabled:opacity-70'
-              >
-                <RefreshCw className={cn('size-3.5', logsQuery.isFetching && 'animate-spin')} />
-                <span>تحديث</span>
-              </button>
-            </div>
-
-            {/* 3 Animated KPIs */}
-            <div className='relative z-10 grid grid-cols-3 gap-4 border-t border-white/20 pt-4'>
-              <div>
-                <span className='block text-[11px] font-semibold text-white/75'>
-                  المبالغ المضافة
-                </span>
-                <span className='font-mono text-lg font-black tabular-nums text-white sm:text-2xl'>
-                  +<CorbelCount value={Math.round(totalAddedCustody)} duration={0.45} />{' '}
-                  <span className='font-sans text-xs font-semibold text-white/80'>ر.س</span>
-                </span>
-              </div>
-              <div>
-                <span className='block text-[11px] font-semibold text-white/75'>
-                  صافي المصاريف
-                </span>
-                <span className='font-mono text-lg font-black tabular-nums text-white sm:text-2xl'>
-                  <CorbelCount value={Math.round(netExpenses)} duration={0.45} />{' '}
-                  <span className='font-sans text-xs font-semibold text-white/80'>ر.س</span>
-                </span>
-              </div>
-              <div>
-                <span className='block text-[11px] font-semibold text-white/75'>
-                  الحركات والفواتير
-                </span>
-                <span className='font-mono text-lg font-black tabular-nums text-white sm:text-2xl'>
-                  <CorbelCount value={filteredLogs.length} duration={0.45} />{' '}
-                  <span className='font-sans text-xs font-semibold text-white/80'>
-                    حركة{imagesCount > 0 ? ` · ${imagesCount} فاتورة` : ''}
-                  </span>
-                </span>
-              </div>
-            </div>
+            )}
           </div>
-        </motion.section>
 
-        {/* Minimal Single-Row Filter Strip (Zero bulky cards or native selects) */}
-        <div className='flex flex-wrap items-center justify-between gap-2.5'>
-          {/* Date Shortcuts + Custom Date */}
+          {/* Date Controls + Refresh */}
           <div className='flex flex-wrap items-center gap-2'>
             <div className='inline-flex items-center gap-0.5 rounded-full bg-muted p-1'>
               {(
                 [
                   { id: 'today', label: 'اليوم', val: todayStr },
                   { id: 'yesterday', label: 'أمس', val: yesterdayStr },
-                  { id: 'all', label: 'كل الأيام', val: '' }
+                  { id: 'all', label: 'الكل', val: '' }
                 ] as const
               ).map((opt) => {
                 const active = dateShortcutValue === opt.id;
@@ -423,7 +353,7 @@ export default function CustodyLogsPage() {
                     type='button'
                     onClick={() => setSelectedDate(opt.val)}
                     className={cn(
-                      'relative min-h-8 cursor-pointer rounded-full px-3.5 py-1 text-xs font-bold transition-colors',
+                      'relative min-h-7 cursor-pointer rounded-full px-3 py-0.5 text-xs font-bold transition-colors',
                       active
                         ? 'text-white dark:text-[#141416]'
                         : 'text-muted-foreground hover:text-foreground'
@@ -431,7 +361,7 @@ export default function CustodyLogsPage() {
                   >
                     {active && (
                       <motion.span
-                        layoutId='custody-logs-date-pill'
+                        layoutId='logs-date-pill'
                         transition={{ type: 'spring', stiffness: 480, damping: 36 }}
                         className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
                       />
@@ -451,17 +381,105 @@ export default function CustodyLogsPage() {
                 className='h-9 rounded-full border border-border bg-card ps-8 pe-3 font-mono text-xs font-bold text-foreground outline-none focus:border-foreground/40'
               />
             </div>
-          </div>
 
-          {/* Action Type Pills + View Mode Switcher */}
-          <div className='flex flex-wrap items-center gap-2'>
-            <div className='flex flex-wrap items-center gap-1.5'>
+            <button
+              type='button'
+              onClick={() => logsQuery.refetch()}
+              disabled={logsQuery.isFetching}
+              title='تحديث السجل'
+              className='flex size-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted disabled:opacity-60'
+            >
+              <RefreshCw className={cn('size-3.5', logsQuery.isFetching && 'animate-spin')} />
+            </button>
+          </div>
+        </div>
+
+        {/* 3 Clean Corbel Bento KPI Cards */}
+        <div className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className={cn(CARD_SURFACE, 'flex items-center justify-between p-5')}
+          >
+            <div>
+              <span className='block text-xs font-bold text-muted-foreground'>
+                العهدة المضافة
+              </span>
+              <div className='mt-1.5 flex items-baseline gap-1.5'>
+                <span className='font-mono text-2xl font-black tabular-nums text-emerald-600 dark:text-emerald-400'>
+                  +<CorbelCount value={Math.round(totalAddedCustody)} duration={0.45} />
+                </span>
+                <span className='text-xs font-bold text-muted-foreground'>ر.س</span>
+              </div>
+            </div>
+            <div className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#dcfce7] text-[#212121] dark:bg-emerald-500/20 dark:text-[#f5f5f5]'>
+              <Wallet className='size-4' strokeWidth={2.2} />
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}
+            className={cn(CARD_SURFACE, 'flex items-center justify-between p-5')}
+          >
+            <div>
+              <span className='block text-xs font-bold text-muted-foreground'>صافي المصاريف</span>
+              <div className='mt-1.5 flex items-baseline gap-1.5'>
+                <span className='font-mono text-2xl font-black tabular-nums text-foreground'>
+                  <CorbelCount value={Math.round(netExpenses)} duration={0.45} />
+                </span>
+                <span className='text-xs font-bold text-muted-foreground'>ر.س</span>
+              </div>
+            </div>
+            <div className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
+              <Receipt className='size-4' strokeWidth={2.2} />
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            className={cn(CARD_SURFACE, 'flex items-center justify-between p-5')}
+          >
+            <div>
+              <span className='block text-xs font-bold text-muted-foreground'>
+                الحركات والفواتير
+              </span>
+              <div className='mt-1.5 flex items-baseline gap-2'>
+                <span className='font-mono text-2xl font-black tabular-nums text-foreground'>
+                  <CorbelCount value={filteredLogs.length} duration={0.45} />
+                </span>
+                <span className='text-xs font-bold text-muted-foreground'>
+                  حركة · {galleryItems.length} فاتورة
+                </span>
+              </div>
+            </div>
+            <div className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
+              <ImageIcon className='size-4' strokeWidth={2.2} />
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Unified Content Card: Integrated Toolbar + Structured Table / Receipts Gallery */}
+        <motion.section
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+          className={cn(CARD_SURFACE, 'overflow-hidden')}
+        >
+          {/* Single Clean Integrated Card Toolbar */}
+          <div className='flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-3.5'>
+            {/* Action Filter Segmented Pill */}
+            <div className='inline-flex items-center gap-0.5 rounded-full bg-muted p-1'>
               {(
                 [
                   { value: '', label: 'الكل' },
-                  { value: 'ADD_CUSTODY', label: 'إضافة عهدة' },
-                  { value: 'ADD_EXPENSE', label: 'مصروف' },
-                  { value: 'DELETE_EXPENSE', label: 'حذف مصروف' }
+                  { value: 'ADD_CUSTODY', label: 'عهدة' },
+                  { value: 'ADD_EXPENSE', label: 'مصاريف' },
+                  { value: 'DELETE_EXPENSE', label: 'محذوف' }
                 ] as const
               ).map((opt) => {
                 const active = actionType === opt.value;
@@ -471,61 +489,52 @@ export default function CustodyLogsPage() {
                     type='button'
                     onClick={() => setActionType(opt.value)}
                     className={cn(
-                      'h-8 cursor-pointer rounded-full px-3 text-xs font-bold transition-colors',
+                      'relative min-h-7 cursor-pointer rounded-full px-3.5 py-0.5 text-xs font-bold transition-colors',
                       active
-                        ? 'bg-[#212121] text-white dark:bg-[#f5f5f5] dark:text-[#141416]'
-                        : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground'
+                        ? 'text-white dark:text-[#141416]'
+                        : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    {opt.label}
+                    {active && (
+                      <motion.span
+                        layoutId='logs-action-pill'
+                        transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                        className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
+                      />
+                    )}
+                    <span className='relative z-10'>{opt.label}</span>
                   </button>
                 );
               })}
-
-              {viewMode === 'list' && imagesCount > 0 && (
-                <button
-                  type='button'
-                  onClick={() => setOnlyWithImages((v) => !v)}
-                  className={cn(
-                    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors',
-                    onlyWithImages
-                      ? 'bg-[#e15200] text-white'
-                      : 'bg-[#ffe2ce]/70 text-[#c94700] hover:bg-[#ffe2ce] dark:bg-[#e15200]/20 dark:text-[#ff8d4c]'
-                  )}
-                >
-                  <ImageIcon className='size-3.5' />
-                  <span>بصور فقط ({imagesCount})</span>
-                </button>
-              )}
             </div>
 
-            {/* Sliding View Mode Switcher: List vs Receipts Gallery */}
+            {/* View Mode Toggle: Table vs Receipts Gallery */}
             <div className='inline-flex items-center gap-0.5 rounded-full bg-muted p-1'>
               <button
                 type='button'
-                onClick={() => setViewMode('list')}
+                onClick={() => setViewMode('table')}
                 className={cn(
-                  'relative inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-bold transition-colors',
-                  viewMode === 'list'
+                  'relative inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-0.5 text-xs font-bold transition-colors',
+                  viewMode === 'table'
                     ? 'text-white dark:text-[#141416]'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                {viewMode === 'list' && (
+                {viewMode === 'table' && (
                   <motion.span
-                    layoutId='custody-logs-view-pill'
+                    layoutId='logs-view-pill'
                     transition={{ type: 'spring', stiffness: 480, damping: 36 }}
                     className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
                   />
                 )}
-                <List className='relative z-10 size-3.5' />
-                <span className='relative z-10'>قائمة</span>
+                <Table2 className='relative z-10 size-3.5' />
+                <span className='relative z-10'>الجدول</span>
               </button>
               <button
                 type='button'
                 onClick={() => setViewMode('gallery')}
                 className={cn(
-                  'relative inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-bold transition-colors',
+                  'relative inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-0.5 text-xs font-bold transition-colors',
                   viewMode === 'gallery'
                     ? 'text-white dark:text-[#141416]'
                     : 'text-muted-foreground hover:text-foreground'
@@ -533,45 +542,40 @@ export default function CustodyLogsPage() {
               >
                 {viewMode === 'gallery' && (
                   <motion.span
-                    layoutId='custody-logs-view-pill'
+                    layoutId='logs-view-pill'
                     transition={{ type: 'spring', stiffness: 480, damping: 36 }}
                     className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
                   />
                 )}
                 <LayoutGrid className='relative z-10 size-3.5' />
-                <span className='relative z-10'>
-                  معرض الفواتير{imagesCount > 0 ? ` (${imagesCount})` : ''}
-                </span>
+                <span className='relative z-10'>معرض الفواتير ({galleryItems.length})</span>
               </button>
             </div>
           </div>
-        </div>
 
-        {/* Chronological Movements Feed */}
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-          className={cn(CARD_SURFACE, 'p-5')}
-        >
+          {/* Card Body */}
           {logsQuery.isLoading ? (
-            <div className='space-y-3'>
+            <div className='space-y-3 p-5'>
               {[1, 2, 3, 4, 5].map((i) => (
-                <Skeleton key={i} className='h-20 w-full rounded-2xl' />
+                <Skeleton key={i} className='h-16 w-full rounded-xl' />
               ))}
             </div>
           ) : viewMode === 'gallery' ? (
-            <CustodyReceiptGalleryGrid
-              items={galleryItems}
-              onSelectIndex={(idx) => setLightboxIndex(idx)}
-              emptyTitle='لا توجد فواتير مصوّرة في هذه الفترة'
-              emptySubtitle='جرّب اختيار يوم آخر أو عرض كل الأيام لمشاهدة جميع صور الفواتير'
-            />
+            <div className='p-5'>
+              <CustodyReceiptGalleryGrid
+                items={galleryItems}
+                onSelectIndex={(idx) => setLightboxIndex(idx)}
+                emptyTitle='لا توجد فواتير مصوّرة في هذه الفترة'
+                emptySubtitle='جرّب اختيار يوم آخر أو الضغط على «الكل» لمشاهدة جميع الفواتير'
+              />
+            </div>
           ) : filteredLogs.length === 0 ? (
-            <div className='flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border/80 bg-muted/20 py-14 text-center'>
-              <History className='size-8 text-muted-foreground/40' />
+            <div className='flex flex-col items-center justify-center gap-3 px-5 py-16 text-center'>
+              <div className='flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground/50'>
+                <History className='size-6' />
+              </div>
               <div>
-                <p className='text-sm font-bold text-foreground'>لا توجد حركات مطابقة</p>
+                <p className='text-sm font-extrabold text-foreground'>لا توجد حركات مطابقة</p>
                 <p className='mt-0.5 text-xs text-muted-foreground'>
                   جرّب اختيار يوم آخر أو عرض كل الأيام
                 </p>
@@ -582,7 +586,6 @@ export default function CustodyLogsPage() {
                   onClick={() => {
                     setSelectedDate('');
                     setActionType('');
-                    setOnlyWithImages(false);
                   }}
                   className='h-9 cursor-pointer rounded-full bg-[#212121] px-4 text-xs font-bold text-white dark:bg-[#f5f5f5] dark:text-[#141416]'
                 >
@@ -591,116 +594,121 @@ export default function CustodyLogsPage() {
               )}
             </div>
           ) : (
-            <div className='divide-y divide-border/50'>
-              <AnimatePresence initial={false}>
-                {filteredLogs.map((log, idx) => {
-                  const meta = ACTION_META[log.action_type] || {
-                    label: log.action_type,
-                    pillCls: 'bg-muted text-muted-foreground',
-                    iconBg: 'bg-muted',
-                    isPositive: false,
-                    isDelete: false
-                  };
-                  const catLabel = CATEGORY_NAMES[log.category] || log.category || '—';
-                  const hasImg = Boolean(log.image_url?.trim());
-                  const timeFormatted = log.created_at
-                    ? formatRiyadh(new Date(log.created_at), 'yyyy-MM-dd · HH:mm')
-                    : log.date;
+            <div className='overflow-x-auto'>
+              <table className='w-full border-collapse text-right'>
+                <thead>
+                  <tr className='border-b border-border/60 bg-muted/35 text-[11px] font-extrabold text-muted-foreground'>
+                    <th className='w-32 px-5 py-3'>الفاتورة</th>
+                    <th className='px-4 py-3'>التفاصيل</th>
+                    <th className='px-4 py-3'>النوع والتصنيف</th>
+                    <th className='px-4 py-3'>المسؤول والوقت</th>
+                    <th className='px-4 py-3 text-left'>المبلغ</th>
+                    <th className='w-14 px-4 py-3 text-center'>حذف</th>
+                  </tr>
+                </thead>
+                <tbody className='divide-y divide-border/50 text-sm'>
+                  {filteredLogs.map((log) => {
+                    const meta = ACTION_META[log.action_type] || {
+                      label: log.action_type,
+                      pillCls: 'bg-muted text-muted-foreground',
+                      isPositive: false,
+                      isDelete: false
+                    };
+                    const catLabel = CATEGORY_NAMES[log.category] || log.category || '—';
+                    const hasImg = Boolean(log.image_url?.trim());
+                    const datePart = log.created_at
+                      ? formatRiyadh(new Date(log.created_at), 'yyyy-MM-dd')
+                      : log.date;
+                    const timePart = log.created_at
+                      ? formatRiyadh(new Date(log.created_at), 'HH:mm')
+                      : '';
+                    const mainTitle =
+                      log.recipient_name && log.recipient_name !== '—'
+                        ? log.recipient_name
+                        : log.description || catLabel;
 
-                  return (
-                    <motion.div
-                      key={log.id}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{
-                        duration: 0.24,
-                        delay: Math.min(idx * 0.025, 0.22),
-                        ease: [0.22, 1, 0.36, 1]
-                      }}
-                      className='flex items-center justify-between gap-3 py-4'
-                    >
-                      <div className='flex min-w-0 items-center gap-3.5'>
-                        {/* Large Crisp Invoice Photo Preview OR Action Direction Icon */}
-                        {hasImg ? (
-                          <button
-                            type='button'
-                            onClick={() => openReceiptById(log.id)}
-                            className='group relative h-20 w-28 shrink-0 cursor-pointer overflow-hidden rounded-2xl border border-border/80 bg-muted shadow-xs transition-all hover:border-[#e15200]/60 hover:shadow-md'
-                            title='اضغط لعرض وتكبير الفاتورة'
-                          >
-                            <CustodyReceiptImage
-                              src={log.image_url!}
-                              alt={log.description || catLabel}
-                              className='size-full transition-transform duration-300 group-hover:scale-105'
-                            />
-                            <span className='absolute inset-0 flex items-center justify-center bg-black/40 text-white opacity-0 transition-opacity group-hover:opacity-100'>
-                              <span className='inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-bold backdrop-blur-xs'>
-                                <Maximize2 className='size-3' />
-                                معاينة
+                    return (
+                      <tr
+                        key={log.id}
+                        className='transition-colors hover:bg-muted/30'
+                      >
+                        {/* Fixed-Width Receipt Thumbnail Column — Zero Row Zig-Zag */}
+                        <td className='px-5 py-3'>
+                          {hasImg ? (
+                            <button
+                              type='button'
+                              onClick={() => openReceiptById(log.id)}
+                              className='group relative block h-14 w-24 cursor-pointer overflow-hidden rounded-xl border border-border bg-muted transition-all hover:border-[#e15200]'
+                              title='اضغط لتكبير الفاتورة'
+                            >
+                              <CustodyReceiptImage
+                                src={log.image_url!}
+                                alt={mainTitle}
+                                className='size-full transition-transform duration-200 group-hover:scale-105'
+                              />
+                              <span className='absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100'>
+                                <Maximize2 className='size-4' />
                               </span>
-                            </span>
-                          </button>
-                        ) : (
-                          <div
-                            className={cn(
-                              'flex size-12 shrink-0 items-center justify-center rounded-2xl text-[#212121] dark:text-[#f5f5f5]',
-                              meta.iconBg
-                            )}
-                          >
-                            {meta.isPositive ? (
-                              <ArrowDownLeft className='size-5' strokeWidth={2.2} />
-                            ) : (
-                              <ArrowUpRight className='size-5' strokeWidth={2.2} />
-                            )}
-                          </div>
-                        )}
+                            </button>
+                          ) : (
+                            <div className='flex h-14 w-24 items-center justify-center rounded-xl border border-dashed border-border/70 bg-muted/30 text-muted-foreground/50'>
+                              {meta.isPositive ? (
+                                <ArrowDownLeft className='size-4' />
+                              ) : (
+                                <ArrowUpRight className='size-4' />
+                              )}
+                            </div>
+                          )}
+                        </td>
 
-                        <div className='min-w-0'>
-                          <div className='flex flex-wrap items-center gap-1.5'>
-                            <span className='truncate text-sm font-extrabold text-foreground'>
-                              {log.recipient_name && log.recipient_name !== '—'
-                                ? log.recipient_name
-                                : log.description || catLabel}
-                            </span>
+                        {/* Details Column */}
+                        <td className='max-w-[260px] px-4 py-3'>
+                          <p className='truncate text-sm font-extrabold text-foreground'>
+                            {mainTitle}
+                          </p>
+                          {log.description && log.description !== mainTitle && (
+                            <p className='mt-0.5 truncate text-xs text-muted-foreground'>
+                              {log.description}
+                            </p>
+                          )}
+                        </td>
+
+                        {/* Action + Category Column */}
+                        <td className='px-4 py-3 whitespace-nowrap'>
+                          <div className='flex flex-col items-start gap-1'>
                             <span
                               className={cn(
-                                'rounded-full px-2 py-0.5 text-[10px] font-bold',
+                                'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold',
                                 meta.pillCls
                               )}
                             >
                               {meta.label}
                             </span>
-                            <span className='rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground'>
+                            <span className='text-xs font-semibold text-muted-foreground'>
                               {catLabel}
                             </span>
-                            {hasImg && (
-                              <button
-                                type='button'
-                                onClick={() => openReceiptById(log.id)}
-                                className='inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#ffe2ce]/80 px-2 py-0.5 text-[10px] font-bold text-[#c94700] transition-colors hover:bg-[#e15200] hover:text-white dark:bg-[#e15200]/20 dark:text-[#ff8d4c]'
-                              >
-                                <ImageIcon className='size-2.5' />
-                                عرض الفاتورة
-                              </button>
-                            )}
                           </div>
+                        </td>
 
-                          <p className='mt-1 truncate text-[11px] font-medium text-muted-foreground'>
+                        {/* Admin + Branch + Time Column */}
+                        <td className='px-4 py-3 whitespace-nowrap'>
+                          <p className='text-xs font-bold text-foreground'>
                             {log.admin_name || log.admin_username || 'النظام'}
                             {log.branch_name || log.branch?.name
                               ? ` · ${log.branch_name || log.branch?.name}`
                               : ''}
-                            {` · ${timeFormatted}`}
                           </p>
-                        </div>
-                      </div>
+                          <p className='mt-0.5 font-mono text-[11px] text-muted-foreground'>
+                            {datePart}
+                            {timePart ? ` · ${timePart}` : ''}
+                          </p>
+                        </td>
 
-                      <div className='flex shrink-0 items-center gap-2.5'>
-                        <div className='text-left'>
+                        {/* Amount Column */}
+                        <td className='px-4 py-3 text-left whitespace-nowrap'>
                           <span
                             className={cn(
-                              'block font-mono text-sm font-black tabular-nums',
+                              'font-mono text-sm font-black tabular-nums',
                               log.action_type === 'ADD_CUSTODY'
                                 ? 'text-emerald-600 dark:text-emerald-400'
                                 : meta.isDelete
@@ -711,31 +719,36 @@ export default function CustodyLogsPage() {
                             {log.action_type === 'ADD_CUSTODY' ? '+' : '-'}
                             {money(log.amount)}
                           </span>
-                          <span className='block text-[10px] font-semibold text-muted-foreground'>
+                          <span className='ms-1 text-[11px] font-semibold text-muted-foreground'>
                             ر.س
                           </span>
-                        </div>
+                        </td>
 
-                        {!meta.isDelete && (
-                          <button
-                            type='button'
-                            disabled={deleteLogMut.isPending}
-                            onClick={() => setDeleteTarget(log)}
-                            title={
-                              log.action_type === 'ADD_CUSTODY'
-                                ? 'إلغاء العهدة المضافة'
-                                : 'حذف الحركة'
-                            }
-                            className='flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40'
-                          >
-                            <Trash2 className='size-3.5' />
-                          </button>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </AnimatePresence>
+                        {/* Delete Action Column */}
+                        <td className='px-4 py-3 text-center'>
+                          {!meta.isDelete ? (
+                            <button
+                              type='button'
+                              disabled={deleteLogMut.isPending}
+                              onClick={() => setDeleteTarget(log)}
+                              title={
+                                log.action_type === 'ADD_CUSTODY'
+                                  ? 'إلغاء العهدة المضافة'
+                                  : 'حذف الحركة'
+                              }
+                              className='inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40'
+                            >
+                              <Trash2 className='size-4' />
+                            </button>
+                          ) : (
+                            <span className='text-xs text-muted-foreground/40'>—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </motion.section>
