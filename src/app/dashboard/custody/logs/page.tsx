@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'motion/react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
@@ -36,6 +36,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   History,
   Image as ImageIcon,
   LayoutGrid,
@@ -49,6 +51,8 @@ import {
 
 const CARD_SURFACE =
   'rounded-[22px] border border-border bg-card shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none';
+
+const PAGE_SIZE = 25;
 
 const CATEGORY_NAMES: Record<string, string> = {
   fuel: 'وقود',
@@ -123,9 +127,15 @@ export default function CustodyLogsPage() {
 
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [actionType, setActionType] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
   const [viewMode, setViewMode] = useState<'table' | 'gallery'>('table');
   const [deleteTarget, setDeleteTarget] = useState<CustodyLog | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  // Reset to page 1 whenever filters change
+  useEffect(() => {
+    setPage(1);
+  }, [branchId, selectedDate, actionType]);
 
   const meQuery = useQuery({
     queryKey: ['me'],
@@ -145,18 +155,22 @@ export default function CustodyLogsPage() {
   });
 
   const logsQuery = useQuery({
-    queryKey: ['custody-logs', branchId, selectedDate, actionType],
+    queryKey: ['custody-logs', branchId, selectedDate, actionType, page],
     queryFn: () =>
       custodyApi.getLogs({
         branch_id: branchId ?? undefined,
         date: selectedDate || undefined,
         action_type: actionType || undefined,
-        limit: 300
+        page,
+        limit: PAGE_SIZE
       }),
-    staleTime: 5000
+    placeholderData: keepPreviousData,
+    staleTime: 10_000
   });
 
   const rawLogs: CustodyLog[] = useMemo(() => logsQuery.data?.data ?? [], [logsQuery.data]);
+  const totalRecords = logsQuery.data?.total ?? rawLogs.length;
+  const totalPages = Math.max(1, logsQuery.data?.total_pages ?? Math.ceil(totalRecords / PAGE_SIZE));
 
   const filteredLogs = useMemo(() => {
     const q = headerSearch.trim();
@@ -450,10 +464,10 @@ export default function CustodyLogsPage() {
               </span>
               <div className='mt-1.5 flex items-baseline gap-2'>
                 <span className='font-mono text-2xl font-black tabular-nums text-foreground'>
-                  <CorbelCount value={filteredLogs.length} duration={0.45} />
+                  <CorbelCount value={totalRecords} duration={0.45} />
                 </span>
                 <span className='text-xs font-bold text-muted-foreground'>
-                  حركة · {galleryItems.length} فاتورة
+                  إجمالي · {galleryItems.length} فاتورة بالصفحة
                 </span>
               </div>
             </div>
@@ -749,6 +763,47 @@ export default function CustodyLogsPage() {
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {/* Server-Side Pagination Footer */}
+          {totalRecords > PAGE_SIZE && (
+            <div className='flex flex-wrap items-center justify-between gap-3 border-t border-border/70 bg-muted/20 px-5 py-3.5'>
+              <p className='text-xs font-semibold text-muted-foreground'>
+                عرض{' '}
+                <span className='font-mono font-bold text-foreground'>
+                  {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, totalRecords)}
+                </span>{' '}
+                من أصل{' '}
+                <span className='font-mono font-bold text-foreground'>{totalRecords}</span> حركة
+                {logsQuery.isPlaceholderData && ' · جاري التحميل...'}
+              </p>
+
+              <div className='flex items-center gap-1.5'>
+                <button
+                  type='button'
+                  disabled={page <= 1 || logsQuery.isFetching}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className='inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-45'
+                >
+                  <ChevronRight className='size-3.5' />
+                  <span>السابق</span>
+                </button>
+
+                <span className='px-2.5 font-mono text-xs font-extrabold text-foreground'>
+                  {page} / {totalPages}
+                </span>
+
+                <button
+                  type='button'
+                  disabled={page >= totalPages || logsQuery.isFetching}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className='inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-45'
+                >
+                  <span>التالي</span>
+                  <ChevronLeft className='size-3.5' />
+                </button>
+              </div>
             </div>
           )}
         </motion.section>
