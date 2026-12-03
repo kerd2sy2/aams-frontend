@@ -439,17 +439,31 @@ export default function EmployeesPage() {
 
     filteredEmployees.forEach((emp) => {
       const r = (emp.job_role || 'DRIVER').toUpperCase();
-      if (SUPPORT_ROLES.has(r)) {
-        if (!map.has('support_staff')) {
-          map.set('support_staff', {
-            id: 'support_staff',
-            name: 'المشرفين والميكانيكية والكلينر',
-            subtitle: 'طاقم الإشراف والصيانة والخدمات',
+      if (r === 'SUPERVISOR') {
+        if (!map.has('supervisors')) {
+          map.set('supervisors', {
+            id: 'supervisors',
+            name: 'المشرفين',
+            subtitle: 'مشرفو الورديات والميدان',
             isSupport: true,
             employees: []
           });
         }
-        map.get('support_staff')!.employees.push(emp);
+        map.get('supervisors')!.employees.push(emp);
+        return;
+      }
+
+      if (r === 'MECHANIC' || r === 'CLEANER' || r === 'WORKER') {
+        if (!map.has('maintenance_cleaners')) {
+          map.set('maintenance_cleaners', {
+            id: 'maintenance_cleaners',
+            name: 'الميكانيكية والكلينر',
+            subtitle: 'طاقم الصيانة والنظافة والخدمات',
+            isSupport: true,
+            employees: []
+          });
+        }
+        map.get('maintenance_cleaners')!.employees.push(emp);
         return;
       }
 
@@ -477,6 +491,14 @@ export default function EmployeesPage() {
       WORKER: 2
     };
 
+    const groupPriority = (g: BranchGroup) => {
+      if (g.id === 'maintenance_cleaners') return 4;
+      if (g.id === 'supervisors') return 3;
+      if (g.id === 'unassigned') return 2;
+      if (g.name.includes('الأول')) return 0;
+      return 1;
+    };
+
     return Array.from(map.values())
       .map((g) => ({
         ...g,
@@ -493,12 +515,9 @@ export default function EmployeesPage() {
           : [...g.employees].sort(sortEmployeesByKey)
       }))
       .sort((a, b) => {
-        if (a.isSupport) return 1;
-        if (b.isSupport) return -1;
-        if (a.id === 'unassigned') return 1;
-        if (b.id === 'unassigned') return -1;
-        if (a.name.includes('الأول')) return -1;
-        if (b.name.includes('الأول')) return 1;
+        const pa = groupPriority(a);
+        const pb = groupPriority(b);
+        if (pa !== pb) return pa - pb;
         return a.name.localeCompare(b.name, 'ar');
       });
   }, [filteredEmployees, branchMap]);
