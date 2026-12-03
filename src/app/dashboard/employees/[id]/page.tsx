@@ -276,7 +276,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
 
   return (
     <PageContainer>
-      <div className='mx-auto flex w-full max-w-6xl flex-col gap-5 pb-12' dir='rtl'>
+      <div className='flex w-full flex-col gap-4 pb-10' dir='rtl'>
         {/* Clean Single-Row Header Bar */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex min-w-0 items-center gap-3'>
@@ -285,7 +285,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
               variant='outline'
               size='icon'
               onClick={() => router.push('/dashboard/employees')}
-              className='size-10 shrink-0 rounded-xl'
+              className='size-10 shrink-0 rounded-full'
               title='العودة للموظفين'
             >
               <ArrowRight className='size-4' />
@@ -320,53 +320,61 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                 href={waUrl}
                 target='_blank'
                 rel='noopener noreferrer'
-                className='inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#dcfce7] px-3.5 text-xs font-bold text-[#212121] transition-colors hover:bg-[#bbf7d0] dark:bg-emerald-900/40 dark:text-[#f5f5f5]'
+                className={cn(
+                  buttonVariants({ variant: 'outline', size: 'sm' }),
+                  'h-9 gap-1.5 rounded-full px-3.5 text-xs font-bold'
+                )}
               >
-                <MessageCircle className='size-4' />
+                <MessageCircle className='size-3.5' />
                 <span>واتساب</span>
               </a>
             )}
             <Link
               href={`/dashboard/employee-orders?employeeId=${employee.id}`}
-              className='inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#e0f2fe] px-3.5 text-xs font-bold text-[#212121] transition-colors hover:bg-[#bae6fd] dark:bg-sky-900/40 dark:text-[#f5f5f5]'
+              className={cn(
+                buttonVariants({ variant: 'outline', size: 'sm' }),
+                'h-9 gap-1.5 rounded-full px-3.5 text-xs font-bold'
+              )}
             >
-              <Package className='size-4' />
+              <Package className='size-3.5' />
               <span>الطلبات</span>
             </Link>
             <Link
               href={`/dashboard/employees/${id}/edit`}
               className={cn(
-                buttonVariants({ variant: 'brand' }),
-                'h-10 gap-1.5 rounded-xl px-4 text-xs font-bold'
+                buttonVariants({ variant: 'brand', size: 'sm' }),
+                'h-9 gap-1.5 rounded-full px-4 text-xs font-bold'
               )}
             >
-              <Edit className='size-4' />
+              <Edit className='size-3.5' />
               <span>تعديل البيانات</span>
             </Link>
-            <button
+            <Button
               type='button'
+              variant='outline'
+              size='icon'
               onClick={() => setDeleteModalOpen(true)}
-              className='inline-flex size-10 cursor-pointer items-center justify-center rounded-xl bg-[#ffe4e6] text-[#212121] transition-colors hover:bg-[#fecdd3] dark:bg-rose-900/40 dark:text-[#f5f5f5]'
+              className='size-9 rounded-full text-muted-foreground hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40'
               title='أرشفة الموظف'
             >
-              <Trash2 className='size-4' />
-            </button>
+              <Trash2 className='size-3.5' />
+            </Button>
           </div>
         </div>
 
-        {/* 2-Column Clean Layout */}
-        <div className='grid grid-cols-1 items-start gap-5 lg:grid-cols-12'>
+        {/* 2-Column Clean Layout matching Overview Dashboard */}
+        <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
           {/* Main Column (8 cols) */}
-          <div className='flex flex-col gap-5 lg:col-span-8'>
+          <div className='flex flex-col gap-4 lg:col-span-8'>
             {/* Profile & Key Info Card */}
-            <section className='overflow-hidden rounded-2xl border border-border/80 bg-card p-5'>
+            <section className='rounded-[20px] border border-border/60 bg-card p-5'>
               <div className='flex flex-col items-center gap-5 sm:flex-row sm:items-start'>
                 <div
                   onClick={() =>
                     personalImg && setLightbox({ src: personalImg, alt: employee.name })
                   }
                   className={cn(
-                    'relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-muted',
+                    'relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted',
                     personalImg && 'cursor-pointer'
                   )}
                 >
@@ -377,36 +385,31 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                       className='size-full object-cover'
                     />
                   ) : (
-                    <User className='size-10 text-muted-foreground' />
+                    <User className='size-8 text-muted-foreground' />
                   )}
                 </div>
 
-                <div className='grid w-full flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2'>
+                <div className='grid w-full flex-1 grid-cols-1 divide-y divide-border/50 sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0'>
                   {/* National ID */}
                   <button
                     type='button'
                     onClick={() =>
                       employee.national_id && copyToClipboard(employee.national_id, 'nid')
                     }
-                    className='flex cursor-pointer items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5 text-right transition-colors hover:bg-muted/50'
+                    className='flex cursor-pointer items-center justify-between border-b border-border/50 py-2.5 text-right transition-colors hover:opacity-80'
                   >
-                    <div className='flex min-w-0 items-center gap-2.5'>
-                      <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#e0f2fe] text-[#212121] dark:bg-sky-900/40 dark:text-[#f5f5f5]'>
-                        <IdCard className='size-4' />
+                    <div className='min-w-0'>
+                      <span className='block text-[11px] text-muted-foreground'>
+                        الهوية / الإقامة
                       </span>
-                      <div className='min-w-0'>
-                        <span className='block text-[10px] font-semibold text-muted-foreground'>
-                          الهوية / الإقامة
-                        </span>
-                        <span className='block truncate font-mono text-xs font-bold text-foreground'>
-                          {employee.national_id || '—'}
-                        </span>
-                      </div>
+                      <span className='block truncate font-mono text-sm font-bold text-foreground'>
+                        {employee.national_id || '—'}
+                      </span>
                     </div>
                     {copiedField === 'nid' ? (
                       <Check className='size-3.5 shrink-0 text-emerald-600' />
                     ) : (
-                      <Copy className='size-3.5 shrink-0 text-muted-foreground/60' />
+                      <Copy className='size-3.5 shrink-0 text-muted-foreground/50' />
                     )}
                   </button>
 
@@ -414,28 +417,21 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                   <button
                     type='button'
                     onClick={() => empPhone && copyToClipboard(empPhone, 'phone')}
-                    className='flex cursor-pointer items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5 text-right transition-colors hover:bg-muted/50'
+                    className='flex cursor-pointer items-center justify-between border-b border-border/50 py-2.5 text-right transition-colors hover:opacity-80'
                   >
-                    <div className='flex min-w-0 items-center gap-2.5'>
-                      <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#dcfce7] text-[#212121] dark:bg-emerald-900/40 dark:text-[#f5f5f5]'>
-                        <Phone className='size-4' />
+                    <div className='min-w-0'>
+                      <span className='block text-[11px] text-muted-foreground'>رقم الجوال</span>
+                      <span
+                        className='block truncate font-mono text-sm font-bold text-foreground'
+                        dir='ltr'
+                      >
+                        {empPhone || '—'}
                       </span>
-                      <div className='min-w-0'>
-                        <span className='block text-[10px] font-semibold text-muted-foreground'>
-                          رقم الجوال
-                        </span>
-                        <span
-                          className='block truncate font-mono text-xs font-bold text-foreground'
-                          dir='ltr'
-                        >
-                          {empPhone || '—'}
-                        </span>
-                      </div>
                     </div>
                     {copiedField === 'phone' ? (
                       <Check className='size-3.5 shrink-0 text-emerald-600' />
                     ) : (
-                      <Copy className='size-3.5 shrink-0 text-muted-foreground/60' />
+                      <Copy className='size-3.5 shrink-0 text-muted-foreground/50' />
                     )}
                   </button>
 
@@ -446,41 +442,33 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                       onClick={() =>
                         employee.application_id && copyToClipboard(employee.application_id, 'appid')
                       }
-                      className='flex cursor-pointer items-center justify-between rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5 text-right transition-colors hover:bg-muted/50'
+                      className='flex cursor-pointer items-center justify-between border-b border-border/50 py-2.5 text-right transition-colors hover:opacity-80'
                     >
-                      <div className='flex min-w-0 items-center gap-2.5'>
-                        <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#f3e8ff] text-[#212121] dark:bg-purple-900/40 dark:text-[#f5f5f5]'>
-                          <Building2 className='size-4' />
+                      <div className='min-w-0'>
+                        <span className='block text-[11px] text-muted-foreground'>
+                          التطبيق والمعرّف
                         </span>
-                        <div className='min-w-0'>
-                          <span className='block text-[10px] font-semibold text-muted-foreground'>
-                            التطبيق والمعرّف
-                          </span>
-                          <span className='block truncate text-xs font-bold text-foreground'>
-                            {formatAppName(employee.application_type)}
-                            {employee.application_id ? ` · ${employee.application_id}` : ''}
-                          </span>
-                        </div>
+                        <span className='block truncate text-sm font-bold text-foreground'>
+                          {formatAppName(employee.application_type)}
+                          {employee.application_id ? ` · ${employee.application_id}` : ''}
+                        </span>
                       </div>
                       {copiedField === 'appid' ? (
                         <Check className='size-3.5 shrink-0 text-emerald-600' />
                       ) : (
-                        <Copy className='size-3.5 shrink-0 text-muted-foreground/60' />
+                        <Copy className='size-3.5 shrink-0 text-muted-foreground/50' />
                       )}
                     </button>
                   )}
 
                   {/* Vehicle & Key */}
                   {isDriver && (
-                    <div className='flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5'>
-                      <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#ffedd5] text-[#212121] dark:bg-orange-900/40 dark:text-[#f5f5f5]'>
-                        <Bike className='size-4' />
-                      </span>
+                    <div className='flex items-center justify-between border-b border-border/50 py-2.5'>
                       <div className='min-w-0'>
-                        <span className='block text-[10px] font-semibold text-muted-foreground'>
+                        <span className='block text-[11px] text-muted-foreground'>
                           المركبة والمفتاح
                         </span>
-                        <span className='block truncate font-mono text-xs font-bold text-foreground'>
+                        <span className='block truncate font-mono text-sm font-bold text-foreground'>
                           {employee.motorcycle_number || '—'}
                           {employee.key_number ? ` · مفتاح ${employee.key_number}` : ''}
                         </span>
@@ -489,15 +477,10 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                   )}
 
                   {/* Shift */}
-                  <div className='flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5'>
-                    <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#fef3c7] text-[#212121] dark:bg-amber-900/40 dark:text-[#f5f5f5]'>
-                      <Clock className='size-4' />
-                    </span>
+                  <div className='flex items-center justify-between py-2.5'>
                     <div className='min-w-0'>
-                      <span className='block text-[10px] font-semibold text-muted-foreground'>
-                        الوردية
-                      </span>
-                      <span className='block truncate text-xs font-bold text-foreground'>
+                      <span className='block text-[11px] text-muted-foreground'>الوردية</span>
+                      <span className='block truncate text-sm font-bold text-foreground'>
                         {employee.shift === 'evening'
                           ? 'مسائي'
                           : employee.shift === 'night'
@@ -508,15 +491,12 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                   </div>
 
                   {/* Document Expiry */}
-                  <div className='flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5'>
-                    <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#e0e7ff] text-[#212121] dark:bg-indigo-900/40 dark:text-[#f5f5f5]'>
-                      <Calendar className='size-4' />
-                    </span>
+                  <div className='flex items-center justify-between py-2.5'>
                     <div className='min-w-0'>
-                      <span className='block text-[10px] font-semibold text-muted-foreground'>
+                      <span className='block text-[11px] text-muted-foreground'>
                         انتهاء الإقامة / الرخصة
                       </span>
-                      <span className='block truncate font-mono text-xs font-bold text-foreground'>
+                      <span className='block truncate font-mono text-sm font-bold text-foreground'>
                         {employee.iqama_expiration_date?.slice(0, 10) || '—'} /{' '}
                         {employee.license_expiration_date?.slice(0, 10) || '—'}
                       </span>
@@ -527,9 +507,9 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
             </section>
 
             {/* Official Attached Documents */}
-            <section className='overflow-hidden rounded-2xl border border-border/80 bg-card'>
-              <div className='flex items-center gap-3 border-b border-border/60 px-5 py-3.5'>
-                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-900/40 dark:text-[#f5f5f5]'>
+            <section className='rounded-[20px] border border-border/60 bg-card p-5'>
+              <div className='mb-4 flex items-center gap-3'>
+                <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f3e8ff] text-[#212121] dark:bg-purple-900/40 dark:text-[#f5f5f5]'>
                   <FileCheck className='size-4' />
                 </div>
                 <div>
@@ -538,7 +518,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                 </div>
               </div>
 
-              <div className='grid grid-cols-1 gap-4 p-5 sm:grid-cols-2'>
+              <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
                 {docs.map((doc) => (
                   <div key={doc.key} className='space-y-2'>
                     <div className='flex items-center justify-between text-xs font-bold'>
@@ -554,7 +534,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                     {doc.src ? (
                       <div
                         onClick={() => setLightbox({ src: doc.src, alt: doc.label })}
-                        className='group relative flex h-40 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-border bg-muted/20'
+                        className='group relative flex h-40 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-border/60 bg-muted/15'
                       >
                         <EmployeeDocImage
                           src={doc.src}
@@ -567,7 +547,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                         </div>
                       </div>
                     ) : (
-                      <div className='flex h-40 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-muted/10 text-xs text-muted-foreground'>
+                      <div className='flex h-40 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-border bg-muted/10 text-xs text-muted-foreground'>
                         <FileCheck className='size-6 opacity-35' />
                         <span>لا توجد صورة</span>
                       </div>
@@ -579,18 +559,18 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
           </div>
 
           {/* Side Column (4 cols) */}
-          <div className='flex flex-col gap-5 lg:col-span-4'>
+          <div className='flex flex-col gap-4 lg:col-span-4'>
             {/* QR & Card Print */}
-            <section className='overflow-hidden rounded-2xl border border-border/80 bg-card'>
-              <div className='flex items-center gap-3 border-b border-border/60 px-5 py-3.5'>
-                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-900/40 dark:text-[#f5f5f5]'>
+            <section className='rounded-[20px] border border-border/60 bg-card p-5'>
+              <div className='mb-4 flex items-center gap-3'>
+                <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e0f2fe] text-[#212121] dark:bg-sky-900/40 dark:text-[#f5f5f5]'>
                   <QrCode className='size-4' />
                 </div>
                 <h2 className='text-sm font-extrabold text-foreground'>البطاقة والباركود</h2>
               </div>
 
-              <div className='flex flex-col items-center gap-4 p-5 text-center'>
-                <div className='rounded-2xl border border-border/70 bg-white p-3'>
+              <div className='flex flex-col items-center gap-4 text-center'>
+                <div className='rounded-2xl border border-border/60 bg-white p-3'>
                   <QRCodeImage value={employee.id} size={136} />
                 </div>
 
@@ -600,7 +580,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                     variant='outline'
                     size='sm'
                     onClick={() => copyToClipboard(employee.id, 'uuid')}
-                    className='h-10 gap-1.5 rounded-xl text-xs font-bold'
+                    className='h-10 gap-1.5 rounded-full text-xs font-bold'
                   >
                     {copiedField === 'uuid' ? (
                       <Check className='size-3.5 text-emerald-600' />
@@ -613,7 +593,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                     href={`/dashboard/employees/${id}/card`}
                     className={cn(
                       buttonVariants({ variant: 'outline', size: 'sm' }),
-                      'h-10 gap-1.5 rounded-xl text-xs font-bold'
+                      'h-10 gap-1.5 rounded-full text-xs font-bold'
                     )}
                   >
                     <Printer className='size-3.5' />
@@ -624,17 +604,17 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
             </section>
 
             {/* Password Reset Card */}
-            <section className='overflow-hidden rounded-2xl border border-border/80 bg-card'>
-              <div className='flex items-center gap-3 border-b border-border/60 px-5 py-3.5'>
-                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffedd5] text-[#212121] dark:bg-orange-900/40 dark:text-[#f5f5f5]'>
+            <section className='rounded-[20px] border border-border/60 bg-card p-5'>
+              <div className='mb-3 flex items-center gap-3'>
+                <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ffedd5] text-[#212121] dark:bg-orange-900/40 dark:text-[#f5f5f5]'>
                   <KeyRound className='size-4' />
                 </div>
                 <h2 className='text-sm font-extrabold text-foreground'>كلمة مرور التطبيق</h2>
               </div>
 
-              <div className='space-y-3 p-5'>
+              <div className='space-y-3'>
                 <p className='text-xs text-muted-foreground'>
-                  كلمة المرور الافتراضية هي رقم الهوية، ويمكنك تعيين كلمة مرور جديدة من هنا في أي وقت.
+                  كلمة المرور الافتراضية هي رقم الهوية، ويمكنك تعيين كلمة مرور جديدة من هنا.
                 </p>
                 {lastResetPassword && (
                   <div className='flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs dark:border-emerald-900 dark:bg-emerald-950/30'>
@@ -654,7 +634,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                   type='button'
                   variant='outline'
                   onClick={() => setPasswordSheetOpen(true)}
-                  className='h-10 w-full gap-2 rounded-xl text-xs font-bold'
+                  className='h-10 w-full gap-2 rounded-full text-xs font-bold'
                 >
                   <Lock className='size-3.5' />
                   <span>تعيين / إعادة تعيين كلمة المرور</span>

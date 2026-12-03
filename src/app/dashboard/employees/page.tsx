@@ -666,18 +666,18 @@ export default function EmployeesPage() {
               return (
                 <section
                   key={group.id}
-                  className='overflow-hidden rounded-2xl border border-border/80 bg-card'
+                  className='overflow-hidden rounded-[20px] border border-border/60 bg-card'
                 >
-                  {/* Clean Group Header */}
+                  {/* Clean Group Header matching Overview cards */}
                   <button
                     type='button'
                     onClick={() => toggleGroup(group.id)}
-                    className='flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-right transition-colors hover:bg-muted/30'
+                    className='flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-right transition-colors hover:bg-muted/20'
                   >
                     <div className='flex min-w-0 items-center gap-3'>
                       <div
                         className={cn(
-                          'flex size-9 shrink-0 items-center justify-center rounded-xl text-[#212121] dark:text-[#f5f5f5]',
+                          'flex size-10 shrink-0 items-center justify-center rounded-full text-[#212121] dark:text-[#f5f5f5]',
                           groupIconBg
                         )}
                       >
@@ -863,14 +863,14 @@ export default function EmployeesPage() {
                                     className='text-end'
                                     onClick={(e) => e.stopPropagation()}
                                   >
-                                    <div className='inline-flex items-center justify-end gap-1.5'>
+                                    <div className='inline-flex items-center justify-end gap-1'>
                                       {waUrl && (
                                         <a
                                           href={waUrl}
                                           target='_blank'
                                           rel='noopener noreferrer'
                                           title='واتساب'
-                                          className='flex size-8 items-center justify-center rounded-lg bg-[#dcfce7] text-[#212121] transition-colors hover:bg-[#bbf7d0] dark:bg-emerald-900/40 dark:text-[#f5f5f5] dark:hover:bg-emerald-900/60'
+                                          className='flex size-8 items-center justify-center rounded-full text-[#212121]/75 transition-colors hover:bg-muted hover:text-[#212121] dark:text-[#f5f5f5]/75 dark:hover:text-[#f5f5f5]'
                                         >
                                           <Icons.whatsapp className='size-4' />
                                         </a>
@@ -878,7 +878,7 @@ export default function EmployeesPage() {
                                       <Link
                                         href={`/dashboard/employees/${emp.id}/edit`}
                                         title='تعديل الموظف'
-                                        className='flex size-8 items-center justify-center rounded-lg bg-[#e0f2fe] text-[#212121] transition-colors hover:bg-[#bae6fd] dark:bg-sky-900/40 dark:text-[#f5f5f5] dark:hover:bg-sky-900/60'
+                                        className='flex size-8 items-center justify-center rounded-full text-[#212121]/75 transition-colors hover:bg-muted hover:text-[#212121] dark:text-[#f5f5f5]/75 dark:hover:text-[#f5f5f5]'
                                       >
                                         <Edit2 className='size-3.5' />
                                       </Link>
@@ -886,7 +886,7 @@ export default function EmployeesPage() {
                                         type='button'
                                         onClick={() => openPermissionSheet(emp)}
                                         title='القسم والصلاحيات'
-                                        className='flex size-8 cursor-pointer items-center justify-center rounded-lg bg-[#f3e8ff] text-[#212121] transition-colors hover:bg-[#e9d5ff] dark:bg-purple-900/40 dark:text-[#f5f5f5] dark:hover:bg-purple-900/60'
+                                        className='flex size-8 cursor-pointer items-center justify-center rounded-full text-[#212121]/75 transition-colors hover:bg-muted hover:text-[#212121] dark:text-[#f5f5f5]/75 dark:hover:text-[#f5f5f5]'
                                       >
                                         <ShieldCheck className='size-4' />
                                       </button>
@@ -894,7 +894,7 @@ export default function EmployeesPage() {
                                         type='button'
                                         onClick={() => setDeleteTarget(emp)}
                                         title='أرشفة الموظف'
-                                        className='flex size-8 cursor-pointer items-center justify-center rounded-lg bg-[#ffe4e6] text-[#212121] transition-colors hover:bg-[#fecdd3] dark:bg-rose-900/40 dark:text-[#f5f5f5] dark:hover:bg-rose-900/60'
+                                        className='flex size-8 cursor-pointer items-center justify-center rounded-full text-[#212121]/75 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:text-[#f5f5f5]/75 dark:hover:bg-rose-950/40 dark:hover:text-rose-400'
                                       >
                                         <Trash2 className='size-3.5' />
                                       </button>

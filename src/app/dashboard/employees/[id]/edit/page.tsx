@@ -323,7 +323,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
     <PageContainer>
       <form
         onSubmit={handleSubmit(onSubmit)}
-        className='mx-auto flex w-full max-w-5xl flex-col gap-5 pb-12'
+        className='flex w-full flex-col gap-4 pb-10'
         dir='rtl'
       >
         {/* Clean Single-Row Top Header */}
@@ -372,9 +372,9 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         </div>
 
         {/* Section 1: Personal & Job Information */}
-        <section className='overflow-hidden rounded-2xl border border-border/80 bg-card'>
-          <div className='flex items-center gap-3 border-b border-border/60 px-5 py-3.5'>
-            <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-900/40 dark:text-[#f5f5f5]'>
+        <section className='rounded-[20px] border border-border/60 bg-card p-5'>
+          <div className='mb-4 flex items-center gap-3'>
+            <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e0f2fe] text-[#212121] dark:bg-sky-900/40 dark:text-[#f5f5f5]'>
               <User className='size-4' />
             </div>
             <div>
@@ -385,7 +385,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
             </div>
           </div>
 
-          <div className='space-y-4 p-5'>
+          <div className='space-y-4'>
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
               <div className='space-y-1.5'>
                 <Label htmlFor='name' className='text-xs font-bold text-muted-foreground'>
@@ -580,9 +580,9 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
 
         {/* Section 2: Field Status & Operations (Drivers only) */}
         {isDriver && (
-          <section className='overflow-hidden rounded-2xl border border-border/80 bg-card'>
-            <div className='flex items-center gap-3 border-b border-border/60 px-5 py-3.5'>
-              <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#dcfce7] text-[#212121] dark:bg-emerald-900/40 dark:text-[#f5f5f5]'>
+          <section className='rounded-[20px] border border-border/60 bg-card p-5'>
+            <div className='mb-4 flex items-center gap-3'>
+              <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#dcfce7] text-[#212121] dark:bg-emerald-900/40 dark:text-[#f5f5f5]'>
                 <ShieldCheck className='size-4' />
               </div>
               <div>
@@ -593,7 +593,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               </div>
             </div>
 
-            <div className='space-y-5 p-5'>
+            <div className='space-y-5'>
               {/* 4-option Work Status Selector */}
               <div className='space-y-2'>
                 <Label className='text-xs font-bold text-muted-foreground'>الحالة الميدانية</Label>
@@ -721,10 +721,10 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
 
         {/* Section 3: Assigned Vehicle (Drivers only) */}
         {isDriver && (
-          <section className='overflow-hidden rounded-2xl border border-border/80 bg-card'>
-            <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-5 py-3.5'>
+          <section className='rounded-[20px] border border-border/60 bg-card p-5'>
+            <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
               <div className='flex items-center gap-3'>
-                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffedd5] text-[#212121] dark:bg-orange-900/40 dark:text-[#f5f5f5]'>
+                <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ffedd5] text-[#212121] dark:bg-orange-900/40 dark:text-[#f5f5f5]'>
                   <Bike className='size-4' />
                 </div>
                 <div>
@@ -757,7 +757,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               </div>
             </div>
 
-            <div className='space-y-3 p-5'>
+            <div className='space-y-3'>
               {!isManualVehicle ? (
                 <>
                   <VehicleSearchSelect
@@ -867,9 +867,9 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         )}
 
         {/* Section 4: Documents & Photos */}
-        <section className='overflow-hidden rounded-2xl border border-border/80 bg-card'>
-          <div className='flex items-center gap-3 border-b border-border/60 px-5 py-3.5'>
-            <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-900/40 dark:text-[#f5f5f5]'>
+        <section className='rounded-[20px] border border-border/60 bg-card p-5'>
+          <div className='mb-4 flex items-center gap-3'>
+            <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f3e8ff] text-[#212121] dark:bg-purple-900/40 dark:text-[#f5f5f5]'>
               <FileText className='size-4' />
             </div>
             <div>
@@ -880,7 +880,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
             </div>
           </div>
 
-          <div className='grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3'>
+          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
             <ImageUploader
               label='الصورة الشخصية'
               value={personalImage}
