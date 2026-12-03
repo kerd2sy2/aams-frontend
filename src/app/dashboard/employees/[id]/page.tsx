@@ -353,12 +353,12 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
           </div>
         </div>
 
-        {/* 2-Column Clean Layout matching Overview Dashboard */}
+        {/* 2-Column Clean Layout matching /dashboard */}
         <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
           {/* Main Column (8 cols) */}
           <div className='flex flex-col gap-4 lg:col-span-8'>
             {/* Profile & Key Info Card */}
-            <section className='rounded-[20px] border border-border/60 bg-card p-5'>
+            <section className='rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
               <div className='flex flex-col items-center gap-5 sm:flex-row sm:items-start'>
                 <div
                   onClick={() =>
@@ -498,15 +498,12 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
             </section>
 
             {/* Official Attached Documents */}
-            <section className='rounded-[20px] border border-border/60 bg-card p-5'>
-              <div className='mb-4 flex items-center gap-3'>
-                <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f3e8ff] text-[#212121] dark:bg-purple-900/40 dark:text-[#f5f5f5]'>
-                  <FileCheck className='size-4' />
+            <section className='rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
+              <div className='mb-4 flex items-center gap-2.5'>
+                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
+                  <FileCheck className='size-4' strokeWidth={2.2} />
                 </div>
-                <div>
-                  <h2 className='text-sm font-extrabold text-foreground'>المستندات المرفقة</h2>
-                  <p className='text-[11px] text-muted-foreground'>اضغط على أي مستند للتكبير</p>
-                </div>
+                <h2 className='text-[15px] font-extrabold text-foreground'>المستندات المرفقة</h2>
               </div>
 
               <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
@@ -552,12 +549,12 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
           {/* Side Column (4 cols) */}
           <div className='flex flex-col gap-4 lg:col-span-4'>
             {/* Identity & Dates Summary */}
-            <section className='rounded-[20px] border border-border/60 bg-card p-5'>
-              <div className='mb-3 flex items-center gap-3'>
-                <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e0f2fe] text-[#212121] dark:bg-sky-900/40 dark:text-[#f5f5f5]'>
-                  <Calendar className='size-4' />
+            <section className='rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
+              <div className='mb-3 flex items-center gap-2.5'>
+                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
+                  <Calendar className='size-4' strokeWidth={2.2} />
                 </div>
-                <h2 className='text-sm font-extrabold text-foreground'>تفاصيل إضافية</h2>
+                <h2 className='text-[15px] font-extrabold text-foreground'>تفاصيل إضافية</h2>
               </div>
 
               <div className='divide-y divide-border/50 text-sm'>
@@ -589,12 +586,12 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
             </section>
 
             {/* Password Reset Card */}
-            <section className='rounded-[20px] border border-border/60 bg-card p-5'>
-              <div className='mb-3 flex items-center gap-3'>
-                <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ffedd5] text-[#212121] dark:bg-orange-900/40 dark:text-[#f5f5f5]'>
-                  <KeyRound className='size-4' />
+            <section className='rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
+              <div className='mb-3 flex items-center gap-2.5'>
+                <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
+                  <KeyRound className='size-4' strokeWidth={2.2} />
                 </div>
-                <h2 className='text-sm font-extrabold text-foreground'>كلمة مرور التطبيق</h2>
+                <h2 className='text-[15px] font-extrabold text-foreground'>كلمة مرور التطبيق</h2>
               </div>
 
               <div className='space-y-3'>
