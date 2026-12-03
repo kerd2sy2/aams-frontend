@@ -142,7 +142,8 @@ export default function VehiclesPage() {
     queryKey: ['vehicles-list'],
     queryFn: () => vehicleApi.getAll({ limit: 500 }),
     cacheKey: 'vehicles_cache',
-    staleTime: 1000 * 30
+    staleTime: 1000 * 10,
+    refetchInterval: 1000 * 30
   });
 
   const vehicles = useMemo(() => data?.data ?? [], [data]);
@@ -191,9 +192,8 @@ export default function VehiclesPage() {
   }
 
   function isVehicleActiveInField(v: Vehicle): boolean {
-    if (v.status === 'IN_USE') return true;
-    const assigned = getAssignedEmployee(v.plate_number);
-    return Boolean(assigned && (assigned.is_shift_active || (assigned as { is_working?: boolean }).is_working));
+    if (v.status === 'MAINTENANCE') return false;
+    return v.status === 'IN_USE';
   }
 
   // Branch-scoped vehicles for KPI counts
