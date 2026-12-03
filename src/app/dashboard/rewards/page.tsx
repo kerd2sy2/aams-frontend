@@ -22,6 +22,16 @@ import { toEnglishDigits } from '@/lib/aams/plate-utils';
 import { cn } from '@/lib/utils';
 import type { Employee } from '@/types/aams';
 
+const BANKNOTE_DENOMINATIONS = [5, 10, 20, 100, 200, 500] as const;
+
+function getBanknoteSrc(val: number): string | null {
+  const rounded = Math.round(Number(val || 0));
+  if ((BANKNOTE_DENOMINATIONS as readonly number[]).includes(rounded)) {
+    return `/banknote/${rounded}.png`;
+  }
+  return null;
+}
+
 const STATUS_META: Record<
   ScratchRewardStatus,
   { label: string; badgeClass: string }
@@ -55,7 +65,7 @@ export default function RewardsPage() {
   // Create form state
   const [empSearch, setEmpSearch] = useState('');
   const [selectedEmpIds, setSelectedEmpIds] = useState<string[]>([]);
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState('100');
   const [title, setTitle] = useState('مكافأة خاصة');
   const [note, setNote] = useState('');
 
@@ -124,7 +134,7 @@ export default function RewardsPage() {
       queryClient.invalidateQueries({ queryKey: ['scratch-rewards'] });
       setCreateOpen(false);
       setSelectedEmpIds([]);
-      setAmount('');
+      setAmount('100');
       setTitle('مكافأة خاصة');
       setNote('');
       setEmpSearch('');
@@ -278,8 +288,21 @@ export default function RewardsPage() {
                             </span>
                           )}
                         </td>
-                        <td className='px-4 py-3 font-mono text-base font-black text-[#e15200] dark:text-[#ff8d4c]'>
-                          {Number(item.amount).toLocaleString('en-US')} ر.س
+                        <td className='px-4 py-3'>
+                          {getBanknoteSrc(item.amount) ? (
+                            <div className='inline-flex items-center gap-2'>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={getBanknoteSrc(item.amount)!}
+                                alt={`${item.amount} ر.س`}
+                                className='h-10 w-auto rounded-md border border-border/60 object-contain shadow-2xs'
+                              />
+                            </div>
+                          ) : (
+                            <span className='font-mono text-base font-black text-[#e15200] dark:text-[#ff8d4c]'>
+                              {Number(item.amount).toLocaleString('en-US')} ر.س
+                            </span>
+                          )}
                         </td>
                         <td className='max-w-[240px] truncate px-4 py-3 text-xs text-muted-foreground'>
                           {item.note || item.title || '—'}
@@ -352,9 +375,18 @@ export default function RewardsPage() {
                             {item.note || item.title || 'مكافأة خاصة'}
                           </p>
                         </div>
-                        <span className='shrink-0 font-mono text-lg font-black text-[#e15200] dark:text-[#ff8d4c]'>
-                          {Number(item.amount).toLocaleString('en-US')} ر.س
-                        </span>
+                        {getBanknoteSrc(item.amount) ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={getBanknoteSrc(item.amount)!}
+                            alt={`${item.amount} ر.س`}
+                            className='h-10 w-auto shrink-0 rounded-md border border-border/60 object-contain'
+                          />
+                        ) : (
+                          <span className='shrink-0 font-mono text-lg font-black text-[#e15200] dark:text-[#ff8d4c]'>
+                            {Number(item.amount).toLocaleString('en-US')} ر.س
+                          </span>
+                        )}
                       </div>
 
                       <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -411,25 +443,44 @@ export default function RewardsPage() {
           </DialogHeader>
 
           <form onSubmit={handleSubmitCreate} className='flex flex-col gap-4'>
-            {/* Amount + Title */}
-            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-              <div className='flex flex-col gap-1.5'>
-                <label className='text-xs font-bold text-foreground'>
-                  مبلغ المكافأة (ر.س) <span className='text-destructive'>*</span>
-                </label>
-                <Input
-                  type='text'
-                  inputMode='decimal'
-                  placeholder='مثال: 100'
-                  value={amount}
-                  onChange={(e) => {
-                    const v = toEnglishDigits(e.target.value).replace(/[^0-9.]/g, '');
-                    if ((v.match(/\./g) || []).length <= 1) setAmount(v);
-                  }}
-                  required
-                  className='h-11 rounded-xl font-mono text-base font-extrabold md:text-sm'
-                />
+            {/* Visual Banknote Denomination Picker */}
+            <div className='flex flex-col gap-2'>
+              <label className='text-xs font-bold text-foreground'>
+                اختر فئة المكافأة <span className='text-destructive'>*</span>
+              </label>
+              <div className='grid grid-cols-3 gap-2'>
+                {BANKNOTE_DENOMINATIONS.map((denom) => {
+                  const selected = Number(toEnglishDigits(amount)) === denom;
+                  return (
+                    <button
+                      key={denom}
+                      type='button'
+                      onClick={() => setAmount(String(denom))}
+                      className={cn(
+                        'relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 p-1.5 transition-all',
+                        selected
+                          ? 'border-[#e15200] bg-[#e15200]/10 ring-2 ring-[#e15200]/25'
+                          : 'border-border/70 bg-muted/20 hover:border-foreground/30'
+                      )}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={`/banknote/${denom}.png`}
+                        alt={`${denom} ر.س`}
+                        className='h-14 w-full rounded-lg object-contain'
+                      />
+                      {selected && (
+                        <span className='absolute top-1.5 left-1.5 flex size-5 items-center justify-center rounded-full bg-[#e15200] text-white shadow-xs'>
+                          <Check className='size-3' />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
+            </div>
+
+            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
               <div className='flex flex-col gap-1.5'>
                 <label className='text-xs font-bold text-foreground'>عنوان الكرت</label>
                 <Input
@@ -440,17 +491,16 @@ export default function RewardsPage() {
                   className='h-11 rounded-xl text-base md:text-sm'
                 />
               </div>
-            </div>
-
-            <div className='flex flex-col gap-1.5'>
-              <label className='text-xs font-bold text-foreground'>ملاحظة / سبب (اختياري)</label>
-              <Input
-                type='text'
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder='مثال: تميّز في الأداء هذا الأسبوع'
-                className='h-11 rounded-xl text-base md:text-sm'
-              />
+              <div className='flex flex-col gap-1.5'>
+                <label className='text-xs font-bold text-foreground'>ملاحظة / سبب (اختياري)</label>
+                <Input
+                  type='text'
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder='مثال: تميّز في الأداء هذا الأسبوع'
+                  className='h-11 rounded-xl text-base md:text-sm'
+                />
+              </div>
             </div>
 
             {/* Multi-Select Employees */}
@@ -572,11 +622,20 @@ export default function RewardsPage() {
 
           {confirmTarget && (
             <div className='flex flex-col gap-4'>
-              <div className='rounded-2xl border border-border bg-muted/40 p-4 text-center'>
+              <div className='flex flex-col items-center gap-2.5 rounded-2xl border border-border bg-muted/40 p-4 text-center'>
                 <p className='text-sm font-bold text-foreground'>{confirmTarget.employee_name}</p>
-                <p className='mt-1 font-mono text-2xl font-black text-[#e15200] dark:text-[#ff8d4c]'>
-                  {Number(confirmTarget.amount).toLocaleString('en-US')} ر.س
-                </p>
+                {getBanknoteSrc(confirmTarget.amount) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={getBanknoteSrc(confirmTarget.amount)!}
+                    alt={`${confirmTarget.amount} ر.س`}
+                    className='h-24 w-auto rounded-xl border border-border/60 object-contain shadow-xs'
+                  />
+                ) : (
+                  <p className='mt-1 font-mono text-2xl font-black text-[#e15200] dark:text-[#ff8d4c]'>
+                    {Number(confirmTarget.amount).toLocaleString('en-US')} ر.س
+                  </p>
+                )}
                 {confirmTarget.note && (
                   <p className='mt-1 text-xs text-muted-foreground'>{confirmTarget.note}</p>
                 )}
