@@ -974,7 +974,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                 </div>
 
                 <div className='space-y-4'>
-                  {/* Work Status Pill Switcher */}
+                  {/* Work Status Pill Switcher (clean CSS — zero layoutId jump on tab switch) */}
                   <div className='space-y-1.5'>
                     <Label className='text-xs font-bold text-muted-foreground'>
                       الحالة الميدانية
@@ -988,21 +988,14 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                             type='button'
                             onClick={() => setWorkStatus(opt.value)}
                             className={cn(
-                              'relative flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-bold transition-colors',
+                              'flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-bold transition-colors',
                               active
-                                ? 'text-white dark:text-[#141416]'
+                                ? 'bg-[#212121] text-white dark:bg-[#f5f5f5] dark:text-[#141416]'
                                 : 'text-muted-foreground hover:text-foreground'
                             )}
                           >
-                            {active && (
-                              <motion.span
-                                layoutId='edit-work-status-pill'
-                                transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                                className='absolute inset-0 rounded-xl bg-[#212121] dark:bg-[#f5f5f5]'
-                              />
-                            )}
-                            <span className={cn('relative z-10 size-1.5 rounded-full', opt.dot)} />
-                            <span className='relative z-10 truncate'>{opt.label}</span>
+                            <span className={cn('size-1.5 rounded-full', opt.dot)} />
+                            <span className='truncate'>{opt.label}</span>
                           </button>
                         );
                       })}
@@ -1022,20 +1015,13 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                               type='button'
                               onClick={() => setShift(opt.value)}
                               className={cn(
-                                'relative min-h-8 cursor-pointer rounded-full px-2 text-xs font-bold transition-colors',
+                                'min-h-8 cursor-pointer rounded-full px-2 text-xs font-bold transition-colors',
                                 active
-                                  ? 'text-white dark:text-[#141416]'
+                                  ? 'bg-[#212121] text-white dark:bg-[#f5f5f5] dark:text-[#141416]'
                                   : 'text-muted-foreground hover:text-foreground'
                               )}
                             >
-                              {active && (
-                                <motion.span
-                                  layoutId='edit-shift-pill'
-                                  transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                                  className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
-                                />
-                              )}
-                              <span className='relative z-10'>{opt.label}</span>
+                              {opt.label}
                             </button>
                           );
                         })}
@@ -1058,36 +1044,42 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                     </div>
                   </div>
 
-                  {/* App Type */}
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-bold text-muted-foreground'>التطبيق</Label>
-                    <Select
-                      value={applicationType}
-                      onValueChange={(val) => setApplicationType(val || 'ninja')}
-                    >
-                      <SelectTrigger className='h-10 w-full rounded-xl bg-muted/30'>
-                        <SelectValue>{appTypeLabel}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {APP_TYPE_OPTIONS.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                  {/* Identifier (auto-sets Application Type from the selected identifier) */}
+                  <div className='space-y-2'>
+                    <div className='flex items-center justify-between gap-2'>
+                      <span className='text-xs font-bold text-muted-foreground'>
+                        التطبيق يُحدَّد تلقائياً من المعرّف
+                      </span>
+                      {applicationType && (
+                        <span className='inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-foreground'>
+                          {appTypeLabel}
+                        </span>
+                      )}
+                    </div>
+                    <ApplicationIdentifierSelect
+                      value={applicationIdVal}
+                      currentEmployeeId={id}
+                      onChange={(val, item) => {
+                        setApplicationIdVal(val);
+                        setValue('application_id', val);
+                        setSelectedIdentifier(item || null);
+                        if (item?.app_name) {
+                          const upper = item.app_name.toUpperCase();
+                          if (upper.includes('KEETA')) setApplicationType('keeta');
+                          else if (upper.includes('NINJA')) setApplicationType('ninja');
+                          else if (upper.includes('HUNGER')) setApplicationType('hungerstation');
+                          else if (upper.includes('TOYOU')) setApplicationType('toyou');
+                          else if (upper.includes('JAHEZ')) setApplicationType('jahez');
+                          else if (upper.includes('MRSOOL')) setApplicationType('mrsool');
+                          else if (upper.includes('SHGARDI')) setApplicationType('shgardi');
+                          else setApplicationType(item.app_name.toLowerCase());
+                        }
+                      }}
+                      onApplicationTypeChange={(type) => {
+                        if (type) setApplicationType(type.toLowerCase());
+                      }}
+                    />
                   </div>
-
-                  <ApplicationIdentifierSelect
-                    value={applicationIdVal}
-                    currentEmployeeId={id}
-                    onChange={(val, item) => {
-                      setApplicationIdVal(val);
-                      setValue('application_id', val);
-                      setSelectedIdentifier(item || null);
-                    }}
-                    onApplicationTypeChange={(type) => setApplicationType(type)}
-                  />
                 </div>
               </section>
 
