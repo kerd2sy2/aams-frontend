@@ -101,7 +101,7 @@ export function LandingNavbar({
 
               <Link
                 href='/login'
-                className='hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-l from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 shadow-[0_6px_20px_-6px_rgba(249,115,22,0.65)] transition-all active:scale-[0.98]'
+                className='hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-l from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 shadow-xs transition-all active:scale-[0.98]'
               >
                 <ShieldCheck className='w-4 h-4' />
                 <span>بوابة المشرفين</span>

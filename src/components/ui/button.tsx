@@ -11,7 +11,7 @@ const buttonVariants = cva(
         default:
           'bg-[#212121] text-white shadow-xs hover:bg-[#212121]/88 dark:bg-[#f5f5f5] dark:text-[#141416] dark:hover:bg-[#f5f5f5]/90',
         brand:
-          'bg-gradient-to-l from-[#ff8d4c] to-[#e15200] text-white shadow-[0_8px_20px_-8px_rgba(225,82,0,0.55)] hover:opacity-92',
+          'bg-gradient-to-l from-[#ff8d4c] to-[#e15200] text-white shadow-xs hover:opacity-92',
         outline:
           'border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
         secondary:

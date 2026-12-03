@@ -127,7 +127,7 @@ export default function OilSetupPage() {
               size='lg'
               disabled={saveMutation.isPending || filledCount === 0}
               onClick={() => saveMutation.mutate()}
-              className='h-11 px-6 font-bold gap-2 shadow-lg shadow-primary/20'
+              className='h-11 px-6 font-bold gap-2 shadow-xs'
             >
               {saveMutation.isPending ? (
                 <>

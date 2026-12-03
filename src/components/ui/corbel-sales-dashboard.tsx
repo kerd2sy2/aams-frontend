@@ -556,7 +556,7 @@ export function CorbelLensBarChart({
   distanceUnit = 'كم',
   fuelUnit = 'ر.س',
   accentGradient = 'linear-gradient(180deg, #ff8d4c 0%, #e15200 100%)',
-  accentShadow = '0 8px 20px -6px rgba(225, 82, 0, 0.5)',
+  accentShadow = 'none',
   externalActiveIndex = null,
   focusedSeries: controlledSeries,
   onFocusedSeriesChange

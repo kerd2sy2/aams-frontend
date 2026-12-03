@@ -24,8 +24,7 @@ import {
 import { hasPermission, hasAnyPermission, isExecutiveAdmin } from '@/lib/aams/permissions';
 
 const ACTIVE_ICON_STYLE: React.CSSProperties = {
-  backgroundImage: 'linear-gradient(135deg, #ff8d4c 0%, #e15200 100%)',
-  boxShadow: '0 4px 12px -2px rgba(225, 82, 0, 0.55)'
+  backgroundImage: 'linear-gradient(135deg, #ff8d4c 0%, #e15200 100%)'
 };
 
 function isAllowed(item: NavItem, admin: ReturnType<typeof getAdminUser>): boolean {

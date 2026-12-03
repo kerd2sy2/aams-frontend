@@ -167,7 +167,7 @@ export function LandingHero() {
             >
               <a
                 href='#download'
-                className='group inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl text-sm sm:text-base font-extrabold text-white bg-gradient-to-l from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 shadow-[0_12px_32px_-8px_rgba(249,115,22,0.7)] transition-all active:scale-[0.98]'
+                className='group inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl text-sm sm:text-base font-extrabold text-white bg-gradient-to-l from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 shadow-sm transition-all active:scale-[0.98]'
               >
                 <Download className='w-5 h-5' />
                 <span>حمّل تطبيق المندوب</span>

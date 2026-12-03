@@ -89,7 +89,7 @@ export function LandingDownloadSection({
                     href={resolvedAppUrl}
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm font-extrabold text-white bg-gradient-to-l from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 shadow-[0_10px_28px_-8px_rgba(249,115,22,0.7)] transition-all active:scale-[0.98]'
+                    className='inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm font-extrabold text-white bg-gradient-to-l from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 shadow-sm transition-all active:scale-[0.98]'
                   >
                     <span>تحميل مباشر من Google Play</span>
                     <ExternalLink className='w-4 h-4' />
