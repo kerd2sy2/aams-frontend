@@ -669,6 +669,23 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                 </div>
               )}
 
+              {/* Key Number */}
+              {isDriver && (
+                <div className='flex items-center gap-3 border-b border-border/50 py-4'>
+                  <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0e7ff] text-[#212121] dark:bg-indigo-500/20 dark:text-[#f5f5f5]'>
+                    <KeyRound className='size-4' strokeWidth={2} />
+                  </div>
+                  <div className='min-w-0'>
+                    <span className='block text-[11px] font-medium text-muted-foreground'>
+                      رقم المفتاح
+                    </span>
+                    <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
+                      {employee.key_number ? `#${employee.key_number}` : '—'}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {/* Nationality */}
               <div className='flex items-center gap-3 border-b border-border/50 py-4'>
                 <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#fef3c7] text-[#212121] dark:bg-amber-500/20 dark:text-[#f5f5f5]'>
