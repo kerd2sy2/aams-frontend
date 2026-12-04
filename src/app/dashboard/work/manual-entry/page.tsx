@@ -12,6 +12,12 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ManualEntryCardsGridSkeleton } from '@/components/aams/dashboard-skeleton';
 import {
+  ManualIdentifierPickerDialog,
+  ManualIdentifierTrigger,
+  resolveAppBrandKey,
+  type ManualIdentifierOption
+} from '@/components/aams/manual-identifier-picker';
+import {
   Table,
   TableBody,
   TableCell,
@@ -73,14 +79,7 @@ interface EntryRow {
   notes: string;
 }
 
-interface IdentifierOption {
-  value: string; // `${appType}||${code}`
-  code: string;
-  appType: string;
-  appLabel: string;
-  accountName: string;
-  employeeId: string;
-}
+type IdentifierOption = ManualIdentifierOption;
 
 type GridColKey = 'orders_count' | 'distance' | 'fuel_cost';
 const GRID_COLS: GridColKey[] = ['orders_count', 'distance', 'fuel_cost'];
@@ -293,6 +292,7 @@ export default function ManualOrdersEntryPage() {
   const [absenceReason, setAbsenceReason] = useState<string>(ABSENCE_REASONS[0]);
   const [customAbsenceReason, setCustomAbsenceReason] = useState('');
   const [localAbsentDays, setLocalAbsentDays] = useState<Record<string, string>>({});
+  const [pickerRow, setPickerRow] = useState<EntryRow | null>(null);
 
   const [rows, setRows] = useState<EntryRow[]>(() => {
     const now = new Date();
@@ -458,13 +458,25 @@ export default function ManualOrdersEntryPage() {
         value: val,
         code,
         appType,
+        appKey: resolveAppBrandKey(appType),
         appLabel: formatAppLabel(appType),
         accountName: String(item.name_ar || item.name || item.employee?.name || '').trim(),
+        avatar: String(item.avatar || '').trim() || undefined,
         employeeId: String(item.employee_id || item.employee?.id || '')
       });
     }
     return opts;
   }, [identifiersRes]);
+
+  const identifierLookup = useMemo(() => {
+    const byVal = new Map<string, IdentifierOption>();
+    const byCode = new Map<string, IdentifierOption>();
+    for (const opt of identifierOptions) {
+      byVal.set(opt.value, opt);
+      if (opt.code) byCode.set(opt.code, opt);
+    }
+    return { byVal, byCode };
+  }, [identifierOptions]);
 
   const selectedDefaultApp = useMemo(
     () => parseEmployeeDefaultApp(selectedEmployee, identifierOptions),
@@ -1348,7 +1360,7 @@ export default function ManualOrdersEntryPage() {
                           />
                         </TableCell>
 
-                        {/* 4. Identifier & App Column */}
+                        {/* 4. Identifier & App Column (Visual App-First Picker) */}
                         <TableCell className='py-2'>
                           {(() => {
                             const currentVal = makeIdentifierValue(
@@ -1362,71 +1374,21 @@ export default function ManualOrdersEntryPage() {
                             const isDifferentFromDefault =
                               Boolean(row.application_id || row.application_type) &&
                               currentVal !== defaultVal;
-                            const empLinkedOpts = identifierOptions.filter(
-                              (o) => o.employeeId === String(selectedEmployee.id)
-                            );
-                            const otherOpts = identifierOptions.filter(
-                              (o) => o.employeeId !== String(selectedEmployee.id)
-                            );
-                            const knownValues = new Set(identifierOptions.map((o) => o.value));
-                            if (defaultVal !== '||') knownValues.add(defaultVal);
-                            const hasCustomCurrent =
-                              currentVal !== '||' && !knownValues.has(currentVal);
-                            const hasDefaultOption =
-                              defaultVal !== '||' &&
-                              !empLinkedOpts.some((o) => o.value === defaultVal);
+                            const matchedOpt =
+                              identifierLookup.byVal.get(currentVal) ||
+                              (row.application_id
+                                ? identifierLookup.byCode.get(row.application_id)
+                                : undefined);
 
                             return (
-                              <select
-                                value={currentVal}
-                                onChange={(e) => handleRowIdentifierChange(row.id, e.target.value)}
-                                className={cn(
-                                  'h-10 w-full min-w-[205px] rounded-lg border px-2.5 text-base font-bold outline-none transition-colors focus:ring-2 focus:ring-[#e15200]/40 md:text-xs',
-                                  isDifferentFromDefault
-                                    ? 'border-[#e15200]/60 bg-[#e15200]/[0.06] text-foreground'
-                                    : 'border-input bg-background text-foreground'
-                                )}
-                              >
-                                {currentVal === '||' && (
-                                  <option value='||'>— اختر المعرف والتطبيق —</option>
-                                )}
-                                {hasCustomCurrent && (
-                                  <option value={currentVal}>
-                                    {formatAppLabel(row.application_type)}
-                                    {row.application_id ? ` · ${row.application_id}` : ''} (مسجّل)
-                                  </option>
-                                )}
-                                {(hasDefaultOption || empLinkedOpts.length > 0) && (
-                                  <optgroup label='المرتبط بالمندوب (افتراضي)'>
-                                    {hasDefaultOption && (
-                                      <option value={defaultVal}>
-                                        {formatAppLabel(selectedDefaultApp.application_type)}
-                                        {selectedDefaultApp.application_id
-                                          ? ` · ${selectedDefaultApp.application_id}`
-                                          : ''}
-                                      </option>
-                                    )}
-                                    {empLinkedOpts.map((opt) => (
-                                      <option key={opt.value} value={opt.value}>
-                                        {opt.appLabel}
-                                        {opt.code ? ` · ${opt.code}` : ''}
-                                        {opt.accountName ? ` (${opt.accountName})` : ''}
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                )}
-                                {otherOpts.length > 0 && (
-                                  <optgroup label='معرفات أخرى'>
-                                    {otherOpts.map((opt) => (
-                                      <option key={opt.value} value={opt.value}>
-                                        {opt.appLabel}
-                                        {opt.code ? ` · ${opt.code}` : ''}
-                                        {opt.accountName ? ` (${opt.accountName})` : ''}
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                )}
-                              </select>
+                              <ManualIdentifierTrigger
+                                rowAppType={row.application_type}
+                                rowAppId={row.application_id}
+                                matchedOption={matchedOpt}
+                                appLabel={formatAppLabel(row.application_type)}
+                                isDifferentFromDefault={isDifferentFromDefault}
+                                onClick={() => setPickerRow(row)}
+                              />
                             );
                           })()}
                         </TableCell>
@@ -1566,6 +1528,22 @@ export default function ManualOrdersEntryPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Visual App-First Identifier Picker Dialog */}
+      <ManualIdentifierPickerDialog
+        open={Boolean(pickerRow)}
+        onClose={() => setPickerRow(null)}
+        options={identifierOptions}
+        currentValue={
+          pickerRow ? makeIdentifierValue(pickerRow.application_type, pickerRow.application_id) : ''
+        }
+        currentAppType={pickerRow?.application_type || selectedDefaultApp.application_type || ''}
+        employeeId={selectedEmployee ? String(selectedEmployee.id) : ''}
+        rowDateLabel={pickerRow ? formatArabicDayName(pickerRow.date) : undefined}
+        onSelect={(val) => {
+          if (pickerRow) handleRowIdentifierChange(pickerRow.id, val);
+        }}
+      />
     </PageContainer>
   );
 }
