@@ -1,12 +1,13 @@
 'use client';
 
-import React, { use, useState } from 'react';
+import React, { use, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
 import { employeeApi } from '@/lib/aams/services';
+import { targetWebApi } from '@/lib/aams/target-api';
 import { DetailSkeleton } from '@/components/aams/skeletons';
 import { SaudiPlate } from '@/components/aams/saudi-plate';
 import { toast } from 'sonner';
@@ -221,6 +222,35 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
   });
 
   const isDriver = !employee?.job_role || employee.job_role === 'DRIVER';
+
+  const { data: identifiersList = [] } = useQuery({
+    queryKey: ['identifiers-performance'],
+    queryFn: () => targetWebApi.listIdentifiers(),
+    enabled: Boolean(employee && isDriver && employee.application_id),
+    staleTime: 60_000
+  });
+
+  const matchedIdentifier = useMemo(() => {
+    const cleanCode = String(employee?.application_id || '').trim();
+    if (!cleanCode || !Array.isArray(identifiersList) || identifiersList.length === 0) return null;
+    const rawType = String(employee?.application_type || '').toUpperCase();
+    const normCat = (s?: string) => {
+      const u = String(s || '').toUpperCase();
+      if (u.includes('KEETA') || u.includes('كيتا')) return 'KEETA';
+      if (u.includes('HUNGER') || u.includes('هنجر') || u.includes('هنقر')) return 'HUNGER';
+      if (u.includes('TOYOU') || u.includes('TOYO')) return 'TOYOU';
+      if (u.includes('NINJA') || u.includes('نينجا')) return 'NINJA';
+      return '';
+    };
+    const empCat = normCat(rawType);
+    const codeEq = (it: (typeof identifiersList)[number]) =>
+      String(it.code || it.ninja_id || '').trim() === cleanCode;
+    if (empCat) {
+      const exact = identifiersList.find((it) => codeEq(it) && normCat(it.app_name) === empCat);
+      if (exact) return exact;
+    }
+    return identifiersList.find(codeEq) || null;
+  }, [employee?.application_id, employee?.application_type, identifiersList]);
 
   const resetPasswordMutation = useMutation({
     mutationFn: (newPass: string) => employeeApi.resetPassword(id, newPass),
@@ -643,18 +673,37 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                 )}
               </button>
 
-              {/* App & Identifier */}
+              {/* App & Identifier (Shows Identifier Image & Name instead of raw ID number) */}
               {isDriver && (
                 <button
                   type='button'
+                  title={employee.application_id ? `نسخ رقم المعرّف: ${employee.application_id}` : undefined}
                   onClick={() =>
                     employee.application_id && copyToClipboard(employee.application_id, 'appid')
                   }
                   className='flex cursor-pointer items-center justify-between gap-2 border-b border-border/50 py-4 text-right transition-colors hover:opacity-80'
                 >
                   <div className='flex min-w-0 items-center gap-3'>
-                    {appVis.logo ? (
-                      <div className='flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full'>
+                    {matchedIdentifier?.avatar ? (
+                      <div className='relative size-10 shrink-0'>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={matchedIdentifier.avatar}
+                          alt={matchedIdentifier.name_ar || matchedIdentifier.name || appVis.label}
+                          referrerPolicy='no-referrer'
+                          className='size-full rounded-full border border-border/70 object-cover'
+                        />
+                        {appVis.logo && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={appVis.logo}
+                            alt={appVis.label}
+                            className='absolute -right-0.5 -bottom-0.5 size-4 rounded-full border border-background bg-white object-cover shadow-xs'
+                          />
+                        )}
+                      </div>
+                    ) : appVis.logo ? (
+                      <div className='flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/60 bg-white'>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={appVis.logo}
@@ -663,7 +712,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                         />
                       </div>
                     ) : (
-                      <div className='flex size-9 shrink-0 items-center justify-center rounded-full bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
+                      <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
                         <Smartphone className='size-4' strokeWidth={2} />
                       </div>
                     )}
@@ -671,8 +720,11 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                       <span className='block text-[11px] font-medium text-muted-foreground'>
                         المعرّف
                       </span>
-                      <span className='block truncate font-mono text-sm font-extrabold text-foreground'>
-                        {employee.application_id || '—'}
+                      <span className='block truncate text-sm font-extrabold text-foreground'>
+                        {matchedIdentifier?.name_ar ||
+                          matchedIdentifier?.name ||
+                          employee.application_id ||
+                          '—'}
                       </span>
                     </div>
                   </div>
