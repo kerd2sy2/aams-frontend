@@ -547,6 +547,10 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         key_number: isDriver && resolvedMotorcycle ? values.key_number || '' : '',
         application_type: isDriver ? applicationType : '',
         application_id: isDriver ? resolvedAppId : '',
+        assigned_apps:
+          isDriver && resolvedAppId && applicationType
+            ? JSON.stringify({ [applicationType.toUpperCase()]: resolvedAppId })
+            : '',
         shift: shift || 'morning',
         role_id: selectedRoleId || undefined,
         role_name: matchedRole?.name || '',
