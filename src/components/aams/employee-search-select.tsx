@@ -114,13 +114,15 @@ export const EmployeeSearchSelect: React.FC<EmployeeSearchSelectProps> = ({
           }
         }}
         className={cn(
-          'flex items-center justify-between w-full h-10 px-3 rounded-md border bg-background text-sm cursor-text transition-colors',
-          isOpen ? 'ring-2 ring-primary/20 border-primary' : 'border-input hover:border-border',
-          disabled && 'opacity-60 cursor-not-allowed'
+          'flex h-10 w-full cursor-text items-center justify-between rounded-xl border bg-background px-3 text-sm transition-all',
+          isOpen
+            ? 'border-[#e15200] ring-2 ring-[#e15200]/15'
+            : 'border-input hover:border-foreground/25',
+          disabled && 'cursor-not-allowed opacity-60'
         )}
       >
-        <div className='flex items-center gap-2 flex-1 min-w-0 pr-1'>
-          <User className='size-4 text-muted-foreground shrink-0' />
+        <div className='flex min-w-0 flex-1 items-center gap-2 pe-1'>
+          <User className='size-4 shrink-0 text-muted-foreground' />
           <input
             ref={inputRef}
             type='text'
@@ -130,23 +132,31 @@ export const EmployeeSearchSelect: React.FC<EmployeeSearchSelectProps> = ({
               setSearchQuery(e.target.value);
               if (!isOpen) setIsOpen(true);
             }}
-            onFocus={() => {
-              setIsOpen(true);
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown' || (e.key === 'Enter' && !isOpen)) {
+                e.preventDefault();
+                setIsOpen(true);
+              } else if (e.key === 'Escape' && isOpen) {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsOpen(false);
+                setSearchQuery('');
+              }
             }}
             placeholder={displayLabel || placeholder}
-            className='w-full bg-transparent border-0 outline-none text-foreground text-sm font-medium placeholder:text-muted-foreground truncate'
+            className='w-full truncate border-0 bg-transparent text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground'
           />
         </div>
 
-        <div className='flex items-center gap-1 shrink-0 text-muted-foreground'>
-          {loading && <Loader2 className='size-4 animate-spin text-primary' />}
+        <div className='flex shrink-0 items-center gap-1 text-muted-foreground'>
+          {loading && <Loader2 className='size-4 animate-spin text-[#e15200]' />}
           {(value && value !== allValue) || searchQuery ? (
             <Button
               type='button'
               variant='ghost'
               size='icon'
               onClick={handleClear}
-              className='size-7 text-muted-foreground hover:text-destructive'
+              className='size-7 rounded-lg text-muted-foreground hover:text-destructive'
               title='مسح الاختيار'
             >
               <X className='size-3.5' />
@@ -158,10 +168,12 @@ export const EmployeeSearchSelect: React.FC<EmployeeSearchSelectProps> = ({
             size='icon'
             onClick={(e) => {
               e.stopPropagation();
-              setIsOpen(!isOpen);
-              if (!isOpen) inputRef.current?.focus();
+              if (disabled) return;
+              const next = !isOpen;
+              setIsOpen(next);
+              if (next) inputRef.current?.focus();
             }}
-            className='size-7 text-muted-foreground hover:text-foreground'
+            className='size-7 rounded-lg text-muted-foreground hover:text-foreground'
           >
             <ChevronsUpDown className='size-4 opacity-60' />
           </Button>
@@ -170,7 +182,7 @@ export const EmployeeSearchSelect: React.FC<EmployeeSearchSelectProps> = ({
 
       {/* Dropdown Popover List */}
       {isOpen && (
-        <div className='absolute z-50 left-0 right-0 top-full mt-1 bg-popover border border-border shadow-xl rounded-md overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100 max-h-64 flex flex-col'>
+        <div className='animate-in fade-in-0 zoom-in-95 absolute left-0 right-0 top-full z-50 mt-1.5 flex max-h-64 flex-col overflow-hidden rounded-xl border border-border/80 bg-popover shadow-xl duration-100'>
           {/* Header indicator */}
           <div className='px-3 py-1.5 border-b border-border/60 bg-muted/30 flex items-center justify-between text-xs text-muted-foreground shrink-0'>
             <span>

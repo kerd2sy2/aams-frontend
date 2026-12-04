@@ -29,7 +29,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
     <SheetPrimitive.Backdrop
       data-slot='sheet-overlay'
       className={cn(
-        'fixed inset-0 z-50 bg-black/10 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs',
+        'fixed inset-0 z-50 bg-black/45 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-[2px]',
         className
       )}
       {...props}
@@ -41,7 +41,7 @@ function SheetContent({
   className,
   children,
   side: explicitSide,
-  showCloseButton = false,
+  showCloseButton = true,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left';
@@ -57,7 +57,7 @@ function SheetContent({
         data-slot='sheet-content'
         data-side={side}
         className={cn(
-          'fixed z-50 flex flex-col bg-background bg-clip-padding text-sm text-foreground shadow-2xl transition duration-300 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-full data-[side=bottom]:data-starting-style:translate-y-full data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-full data-[side=left]:sm:max-w-md data-[side=left]:md:max-w-lg data-[side=left]:border-r data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-full data-[side=right]:sm:max-w-md data-[side=right]:md:max-w-lg data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:-translate-y-full data-[side=top]:data-starting-style:-translate-y-full',
+          'fixed z-50 flex flex-col overflow-hidden bg-card bg-clip-padding text-sm text-foreground shadow-[0_24px_60px_-12px_rgba(0,0,0,0.28)] ring-1 ring-border/80 outline-none transition duration-250 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:rounded-t-2xl data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-full data-[side=bottom]:data-starting-style:translate-y-full data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-full data-[side=left]:sm:inset-y-3 data-[side=left]:sm:left-3 data-[side=left]:sm:h-[calc(100%-1.5rem)] data-[side=left]:sm:max-w-md data-[side=left]:sm:rounded-2xl data-[side=left]:md:max-w-lg data-[side=left]:data-ending-style:-translate-x-8 data-[side=left]:data-starting-style:-translate-x-8 data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-full data-[side=right]:sm:inset-y-3 data-[side=right]:sm:right-3 data-[side=right]:sm:h-[calc(100%-1.5rem)] data-[side=right]:sm:max-w-md data-[side=right]:sm:rounded-2xl data-[side=right]:md:max-w-lg data-[side=right]:data-ending-style:translate-x-8 data-[side=right]:data-starting-style:translate-x-8 data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:rounded-b-2xl data-[side=top]:border-b data-[side=top]:data-ending-style:-translate-y-full data-[side=top]:data-starting-style:-translate-y-full',
           className
         )}
         dir={dir}
@@ -71,7 +71,7 @@ function SheetContent({
               <Button
                 variant='ghost'
                 className={cn(
-                  'absolute top-4 z-20 size-8 rounded-lg p-0 text-muted-foreground hover:bg-muted hover:text-foreground',
+                  'absolute top-3.5 z-20 size-8 rounded-xl border border-border/60 bg-muted/40 p-0 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
                   dir === 'rtl' ? 'left-4' : 'right-4'
                 )}
                 size='icon-sm'
@@ -93,8 +93,8 @@ function SheetHeader({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot='sheet-header'
       className={cn(
-        'flex flex-col gap-1.5 border-b bg-muted/20 px-6 py-5',
-        dir === 'rtl' ? 'text-right pl-12' : 'text-left pr-12',
+        'flex flex-col gap-1 border-b border-border/80 bg-card px-6 py-4',
+        dir === 'rtl' ? 'pl-14 text-right' : 'pr-14 text-left',
         className
       )}
       {...props}
@@ -107,7 +107,7 @@ function SheetFooter({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot='sheet-footer'
       className={cn(
-        'mt-auto flex flex-col-reverse gap-2 border-t bg-muted/20 px-6 py-4 sm:flex-row sm:justify-end',
+        'mt-auto flex flex-col-reverse gap-2 border-t border-border/80 bg-muted/25 px-6 py-3.5 sm:flex-row sm:justify-end',
         className
       )}
       {...props}
@@ -119,7 +119,7 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
   return (
     <SheetPrimitive.Title
       data-slot='sheet-title'
-      className={cn('text-lg font-bold tracking-tight text-foreground', className)}
+      className={cn('text-base font-extrabold tracking-tight text-foreground', className)}
       {...props}
     />
   );
