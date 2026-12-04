@@ -2,41 +2,34 @@
 
 import { usePathname } from 'next/navigation';
 import { useMemo } from 'react';
+import { getPageTitle } from '@/config/page-titles';
+import { useLocale } from '@/components/layout/locale-provider';
 
 type BreadcrumbItem = {
   title: string;
   link: string;
 };
 
-// This allows to add custom title as well
-const routeMapping: Record<string, BreadcrumbItem[]> = {
-  '/dashboard': [{ title: 'Dashboard', link: '/dashboard' }]
-};
-
 export function useBreadcrumbs() {
   const pathname = usePathname();
+  const { locale } = useLocale();
 
   const breadcrumbs = useMemo(() => {
-    // Check if we have a custom mapping for this exact path
-    if (routeMapping[pathname]) {
-      return routeMapping[pathname];
-    }
-
-    // If no exact match, fall back to generating breadcrumbs from the path
     const segments = pathname.split('/').filter(Boolean);
     return segments.map((segment, index) => {
       const path = `/${segments.slice(0, index + 1).join('/')}`;
-      const title = segment
+      const unifiedTitle = getPageTitle(path, locale);
+      const fallbackTitle = segment
         .replace(/[-_]/g, ' ')
         .split(' ')
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
         .join(' ');
       return {
-        title,
+        title: unifiedTitle || fallbackTitle,
         link: path
-      };
+      } satisfies BreadcrumbItem;
     });
-  }, [pathname]);
+  }, [pathname, locale]);
 
   return breadcrumbs;
 }

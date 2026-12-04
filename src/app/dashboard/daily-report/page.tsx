@@ -275,7 +275,7 @@ export default function DailyReportPage() {
         {/* Single-Row Clean Screen Header & Date Controls */}
         <div className='no-print flex flex-wrap items-center justify-between gap-3'>
           <div className='flex flex-wrap items-center gap-2.5'>
-            <h1 className='text-xl font-black tracking-tight text-foreground'>التقرير اليومي</h1>
+            <h1 className='text-xl font-black tracking-tight text-foreground'>التقرير التشغيلي اليومي</h1>
             <span className='rounded-full bg-muted px-3 py-1 text-xs font-bold text-muted-foreground'>
               {formatArabicDate(selectedDate)}
             </span>

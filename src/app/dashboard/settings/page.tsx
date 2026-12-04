@@ -189,7 +189,7 @@ export default function SettingsPage() {
         {/* Clean Minimal Single-Row Header */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
-            <h1 className='text-lg font-black tracking-tight text-foreground'>الإعدادات العامة</h1>
+            <h1 className='text-lg font-black tracking-tight text-foreground'>إعدادات النظام</h1>
             <p className='text-xs font-medium text-muted-foreground'>
               تخصيص الشعار والهوية البصرية للداشبورد وتطبيق الموبايل وإدارة الأفرع
             </p>

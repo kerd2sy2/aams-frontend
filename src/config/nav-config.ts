@@ -83,9 +83,9 @@ export const navGroups: NavGroup[] = [
     ]
   },
 
-  // 4. الموظفين والمالية
+  // 4. الموارد البشرية والمالية
   {
-    label: 'الموظفين والمالية',
+    label: 'الموارد البشرية والمالية',
     items: [
       {
         title: 'Employees',

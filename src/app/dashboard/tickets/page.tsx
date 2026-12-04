@@ -181,7 +181,7 @@ export default function SupportTicketsPage() {
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
             <h1 className='text-lg font-black tracking-tight text-foreground'>
-              تذاكر الدعم والشكاوى
+              تذاكر الدعم
             </h1>
             <p className='text-xs font-medium text-muted-foreground'>
               متابعة شكاوى المناديب، المحادثة الفورية، ومسار الحل والإغلاق

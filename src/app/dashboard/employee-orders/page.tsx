@@ -384,7 +384,7 @@ export default function EmployeeTotalOrdersPage() {
         {/* Single-Row Clean Header */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex flex-wrap items-center gap-2.5'>
-            <h1 className='text-xl font-black tracking-tight text-foreground'>طلبات المناديب</h1>
+            <h1 className='text-xl font-black tracking-tight text-foreground'>ملخص طلبات المناديب</h1>
             <Badge className='gap-1 rounded-full bg-[#e15200]/15 px-3 py-1 text-xs font-extrabold text-[#e15200] hover:bg-[#e15200]/15 dark:text-[#ff8d4c]'>
               <Target className='size-3.5' />
               <span>{periodTargetLabel}</span>

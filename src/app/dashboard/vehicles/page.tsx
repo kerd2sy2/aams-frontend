@@ -496,7 +496,7 @@ export default function VehiclesPage() {
             </div>
             <div>
               <h1 className='text-lg font-black tracking-tight text-foreground'>
-                المركبات والدبابات
+                المركبات
               </h1>
               <p className='text-xs font-medium text-muted-foreground'>
                 إدارة الأسطول، اللوحات، العدادات، ومواعيد غيار الزيت

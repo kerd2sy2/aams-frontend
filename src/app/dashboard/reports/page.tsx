@@ -338,7 +338,7 @@ export default function ReportsPage() {
         {/* Single-Row Clean Header & Export */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-2.5'>
-            <h1 className='text-xl font-black tracking-tight text-foreground'>كشف الشفتات</h1>
+            <h1 className='text-xl font-black tracking-tight text-foreground'>تقرير الورديات</h1>
             <Badge variant='secondary' className='rounded-full font-mono text-xs font-bold'>
               {total.toLocaleString('en-US')} سجل
             </Badge>

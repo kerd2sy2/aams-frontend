@@ -967,7 +967,7 @@ export default function ManualOrdersEntryPage() {
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-2.5'>
             <h1 className='text-xl font-black tracking-tight text-foreground'>
-              تسجيل الطلبات
+              الإدخال اليدوي للطلبات
             </h1>
             {selectedEmployee && (
               <Badge className='rounded-full bg-[#e15200]/15 px-3 py-1 text-xs font-bold text-[#e15200] hover:bg-[#e15200]/15 dark:text-[#ff8d4c]'>

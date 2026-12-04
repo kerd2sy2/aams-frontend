@@ -408,7 +408,7 @@ export default function IdentifiersPage() {
         {/* Header & Primary Action */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-2.5'>
-            <h1 className='text-xl font-black tracking-tight text-foreground'>المعرّفات</h1>
+            <h1 className='text-xl font-black tracking-tight text-foreground'>معرفات التطبيقات</h1>
             <Badge variant='secondary' className='rounded-full font-mono text-xs font-bold'>
               {statusFilter === 'BLOCKED'
                 ? `${filteredIdentifiers.length} محظور`

@@ -1,8 +1,10 @@
 'use client';
 
 import React from 'react';
+import { usePathname } from 'next/navigation';
 import { Heading } from '../ui/heading';
 import { useLocale } from '@/components/layout/locale-provider';
+import { PAGE_TITLES } from '@/config/page-titles';
 import type { InfobarContent } from '@/components/ui/infobar';
 
 function PageSkeleton() {
@@ -68,7 +70,8 @@ export default function PageContainer({
   infoContent?: InfobarContent;
   pageHeaderAction?: React.ReactNode;
 }) {
-  const { t, dir } = useLocale();
+  const pathname = usePathname();
+  const { t, dir, locale } = useLocale();
 
   if (!access) {
     return (
@@ -86,9 +89,10 @@ export default function PageContainer({
 
   const hasHeader = pageTitle || pageHeaderAction;
 
-  // Translate title & description if key exists in dictionary
-  const translatedTitle = pageTitle ? t(pageTitle, pageTitle) : '';
-  const translatedDesc = pageDescription ? t(pageDescription, pageDescription) : '';
+  // Prefer unified route title for exact routes; keep custom dynamic titles (e.g. employee name) intact
+  const cleanPath = pathname && pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname || '';
+  const exactRouteTitle = PAGE_TITLES[cleanPath]?.[locale];
+  const translatedTitle = pageTitle ? exactRouteTitle || t(pageTitle, pageTitle) : '';
 
   return (
     <div

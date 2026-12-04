@@ -293,7 +293,7 @@ export default function CustodyLogsPage() {
             </Link>
             <div>
               <h1 className='text-lg font-black tracking-tight text-foreground'>
-                سجل حركة العهدة
+                سجل حركات العهد
               </h1>
               <p className='text-xs font-medium text-muted-foreground'>
                 متابعة الإضافات والمصاريف ومراجعة صور الفواتير

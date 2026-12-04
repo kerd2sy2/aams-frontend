@@ -1,5 +1,7 @@
 'use client';
 import { navGroups } from '@/config/nav-config';
+import { getNavItemTitle } from '@/config/page-titles';
+import { useLocale } from '@/components/layout/locale-provider';
 import { KBarAnimator, KBarPortal, KBarPositioner, KBarProvider, KBarSearch } from 'kbar';
 import { Kbd } from '@/components/ui/kbd';
 import { useRouter } from 'next/navigation';
@@ -10,11 +12,11 @@ import { useFilteredNavGroups } from '@/hooks/use-nav';
 
 export default function KBar({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const { locale } = useLocale();
   const filteredGroups = useFilteredNavGroups(navGroups);
 
   // These action are for the navigation
   const actions = useMemo(() => {
-    // Define navigateTo inside the useMemo callback to avoid dependency array issues
     const navigateTo = (url: string) => {
       router.push(url);
     };
@@ -22,36 +24,42 @@ export default function KBar({ children }: { children: React.ReactNode }) {
     const allItems = filteredGroups.flatMap((group) => group.items);
 
     return allItems.flatMap((navItem) => {
-      // Only include base action if the navItem has a real URL and is not just a container
+      const parentAr = getNavItemTitle(navItem.url, navItem.title, 'ar');
+      const parentEn = getNavItemTitle(navItem.url, navItem.title, 'en');
+      const parentLabel = locale === 'en' ? parentEn : parentAr;
+
       const baseAction =
         navItem.url !== '#'
           ? {
               id: `${navItem.title.toLowerCase()}Action`,
-              name: navItem.title,
+              name: parentLabel,
               shortcut: navItem.shortcut,
-              keywords: navItem.title.toLowerCase(),
-              section: 'Navigation',
-              subtitle: `Go to ${navItem.title}`,
+              keywords: `${parentAr} ${parentEn} ${navItem.title}`.toLowerCase(),
+              section: locale === 'en' ? 'Navigation' : 'التنقل',
+              subtitle: locale === 'en' ? `Go to ${parentEn}` : `الانتقال إلى ${parentAr}`,
               perform: () => navigateTo(navItem.url)
             }
           : null;
 
-      // Map child items into actions
       const childActions =
-        navItem.items?.map((childItem) => ({
-          id: `${childItem.title.toLowerCase()}Action`,
-          name: childItem.title,
-          shortcut: childItem.shortcut,
-          keywords: childItem.title.toLowerCase(),
-          section: navItem.title,
-          subtitle: `Go to ${childItem.title}`,
-          perform: () => navigateTo(childItem.url)
-        })) ?? [];
+        navItem.items?.map((childItem) => {
+          const childAr = getNavItemTitle(childItem.url, childItem.title, 'ar');
+          const childEn = getNavItemTitle(childItem.url, childItem.title, 'en');
+          const childLabel = locale === 'en' ? childEn : childAr;
+          return {
+            id: `${childItem.title.toLowerCase()}Action`,
+            name: childLabel,
+            shortcut: childItem.shortcut,
+            keywords: `${childAr} ${childEn} ${childItem.title}`.toLowerCase(),
+            section: parentLabel,
+            subtitle: locale === 'en' ? `Go to ${childEn}` : `الانتقال إلى ${childAr}`,
+            perform: () => navigateTo(childItem.url)
+          };
+        }) ?? [];
 
-      // Return only valid actions (ignoring null base actions for containers)
       return baseAction ? [baseAction, ...childActions] : childActions;
     });
-  }, [router, filteredGroups]);
+  }, [router, filteredGroups, locale]);
 
   return (
     <KBarProvider actions={actions}>

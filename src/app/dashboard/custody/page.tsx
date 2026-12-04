@@ -411,7 +411,7 @@ export default function CustodyPage() {
                 <div className='flex size-9 items-center justify-center rounded-xl bg-white/15'>
                   <Wallet className='size-4 text-white' strokeWidth={2.2} />
                 </div>
-                <h1 className='text-base font-black text-white sm:text-lg'>العهدة اليومية</h1>
+                <h1 className='text-base font-black text-white sm:text-lg'>العهد المالية</h1>
 
                 {isSuperAdmin && (branchesQuery.data ?? []).length > 0 && (
                   <div className='inline-flex items-center gap-0.5 rounded-full bg-black/15 p-1'>

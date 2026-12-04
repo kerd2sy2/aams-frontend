@@ -321,7 +321,7 @@ export default function ArchivePage() {
               <span>نظام الحماية والأرشفة الآمنة</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              سجل الأرشيف والمحذوفات
+              الأرشيف والمحذوفات
             </h1>
             <p className="text-sm text-slate-300 max-w-xl leading-relaxed">
               جميع العناصر المحذوفة في النظام يتم الاحتفاظ بها هنا بأمان. يمكنك استرجاع أي عنصر بضغطة زر أو حذفه نهائياً عند الحاجة.

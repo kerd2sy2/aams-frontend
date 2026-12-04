@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { navGroups } from '@/config/nav-config';
+import { getNavItemTitle } from '@/config/page-titles';
 import { Icons } from '@/components/icons';
 import { getAdminUser } from '@/lib/aams/auth';
 import { useLocale } from './locale-provider';
@@ -89,7 +90,7 @@ function isRouteActive(pathname: string, url: string, allUrls: string[] = []): b
 
 export default function AppSidebar() {
   const pathname = usePathname();
-  const { t, dir } = useLocale();
+  const { dir, locale } = useLocale();
   const { state, isMobile, setOpenMobile } = useSidebar();
   const isCollapsed = state === 'collapsed' && !isMobile;
   const [admin, setAdmin] = React.useState(() => getAdminUser());
@@ -186,24 +187,25 @@ export default function AppSidebar() {
                       onToggle={() =>
                         setOpenDropdown((prev) => (prev === item.title ? null : item.title))
                       }
-                      t={t}
+                      locale={locale}
                       Icon={Icon}
                     />
                   );
                 }
 
                 const isItemActive = isRouteActive(pathname, item.url, allNavUrls);
+                const itemLabel = getNavItemTitle(item.url, item.title, locale);
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       render={
                         <Link
                           href={item.url}
-                          aria-label={t(item.title)}
+                          aria-label={itemLabel}
                           onClick={() => setOpenDropdown(null)}
                         />
                       }
-                      tooltip={t(item.title)}
+                      tooltip={itemLabel}
                       isActive={isItemActive}
                       className={`h-9! w-full! justify-start! gap-2.5 overflow-hidden rounded-xl px-1! font-semibold text-[#212121] transition-colors duration-150 hover:bg-foreground/[0.05] dark:text-[#f5f5f5] ${
                         isItemActive
@@ -226,7 +228,7 @@ export default function AppSidebar() {
                           isCollapsed ? 'pointer-events-none opacity-0' : 'opacity-100'
                         }`}
                       >
-                        {t(item.title)}
+                        {itemLabel}
                       </span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -251,7 +253,7 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
   isCollapsed,
   onOpen,
   onToggle,
-  t,
+  locale,
   Icon
 }: {
   item: NavItem;
@@ -261,7 +263,7 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
   isCollapsed: boolean;
   onOpen: () => void;
   onToggle: () => void;
-  t: (key: string, fallback?: string) => string;
+  locale: 'ar' | 'en';
   Icon: React.ComponentType<{ className?: string }>;
 }) {
   const children = item.items!;
@@ -274,8 +276,8 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
     ? isFirstActive || (hasActiveChild && !isOpen)
     : hasActiveChild;
 
-  const sectionTitle = t(item.title);
-  const firstTitle = t(firstChild.title);
+  const sectionTitle = getNavItemTitle(item.url, item.title, locale);
+  const firstTitle = getNavItemTitle(firstChild.url, firstChild.title, locale);
   const collapsedTooltip =
     !isOpen && sectionTitle !== firstTitle ? `${sectionTitle} — ${firstTitle}` : firstTitle;
 
@@ -359,12 +361,13 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
                   {restChildren.map((child) => {
                     const ChildIcon = child.icon ? Icons[child.icon] : Icon;
                     const isChildActive = isRouteActive(pathname, child.url, allNavUrls);
+                    const childLabel = getNavItemTitle(child.url, child.title, locale);
 
                     return (
                       <SidebarMenuButton
                         key={`${child.url}-${child.title}`}
-                        render={<Link href={child.url} aria-label={t(child.title)} />}
-                        tooltip={t(child.title)}
+                        render={<Link href={child.url} aria-label={childLabel} />}
+                        tooltip={childLabel}
                         isActive={isChildActive}
                         tabIndex={isOpen ? 0 : -1}
                         className='h-8! w-full! justify-start! overflow-hidden rounded-lg px-1! transition-colors duration-150 hover:bg-foreground/[0.06] data-[active=true]:bg-transparent!'
@@ -386,18 +389,21 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
               ) : null
             ) : (
               <SidebarMenuSub className='border-border/70'>
-                {children.map((child) => (
-                  <SidebarMenuSubItem key={child.title}>
-                    <SidebarMenuSubButton
-                      render={<Link href={child.url} aria-label={t(child.title)} />}
-                      isActive={isRouteActive(pathname, child.url, allNavUrls)}
-                      tabIndex={isOpen ? 0 : -1}
-                      className='rounded-lg transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground data-[active=true]:bg-foreground/[0.08] data-[active=true]:font-bold data-[active=true]:text-foreground'
-                    >
-                      <span className='truncate whitespace-nowrap'>{t(child.title)}</span>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                ))}
+                {children.map((child) => {
+                  const childLabel = getNavItemTitle(child.url, child.title, locale);
+                  return (
+                    <SidebarMenuSubItem key={child.title}>
+                      <SidebarMenuSubButton
+                        render={<Link href={child.url} aria-label={childLabel} />}
+                        isActive={isRouteActive(pathname, child.url, allNavUrls)}
+                        tabIndex={isOpen ? 0 : -1}
+                        className='rounded-lg transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground data-[active=true]:bg-foreground/[0.08] data-[active=true]:font-bold data-[active=true]:text-foreground'
+                      >
+                        <span className='truncate whitespace-nowrap'>{childLabel}</span>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  );
+                })}
               </SidebarMenuSub>
             )}
           </div>
