@@ -10,6 +10,7 @@ import {
 } from '@/config/page-titles';
 import { Icons } from '@/components/icons';
 import { getAdminUser } from '@/lib/aams/auth';
+import { resetDashboardScrollPosition } from './dashboard-scroll-reset';
 import { useLocale } from './locale-provider';
 import type { NavItem, NavGroup } from '@/types';
 import {
@@ -104,6 +105,7 @@ export default function AppSidebar() {
       if (!url || url === '#') return;
       const target = resolveDashboardHref(url);
       if (pathname === target) return;
+      resetDashboardScrollPosition();
       router.push(target);
     },
     [pathname, router]

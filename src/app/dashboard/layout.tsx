@@ -2,6 +2,7 @@ import { AuthGuard } from '@/components/aams/auth-guard';
 import { BrandFaviconSync } from '@/hooks/use-brand-settings';
 import KBar from '@/components/kbar';
 import AppSidebar from '@/components/layout/app-sidebar';
+import { DashboardScrollReset } from '@/components/layout/dashboard-scroll-reset';
 import { DashboardSearchProvider } from '@/components/layout/dashboard-search-context';
 import Header from '@/components/layout/header';
 import { InfoSidebar } from '@/components/layout/info-sidebar';
@@ -17,6 +18,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <BrandFaviconSync />
       <KBar>
         <DashboardSearchProvider>
+          <DashboardScrollReset />
           <SidebarProvider defaultOpen={defaultOpen}>
             <a
               href='#main-content'
