@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import { AamsPipelineHero } from '@/components/landing/aams-pipeline-hero';
@@ -89,6 +89,22 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
   const [contactInfo, setContactInfo] = useState('');
   const [notes, setNotes] = useState('');
   const [submitted, setSubmitted] = useState(false);
+
+  // Keep dynamic favicon synced from brand settings without loading dashboard route maps
+  useEffect(() => {
+    if (typeof document === 'undefined' || !logoUrl) return;
+    const icons = Array.from(document.querySelectorAll<HTMLLinkElement>("link[rel~='icon']"));
+    let primary = icons[0];
+    for (let i = 1; i < icons.length; i++) icons[i].remove();
+    if (!primary) {
+      primary = document.createElement('link');
+      primary.rel = 'icon';
+      document.head.appendChild(primary);
+    }
+    if (primary.getAttribute('href') !== logoUrl) {
+      primary.href = logoUrl;
+    }
+  }, [logoUrl]);
 
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, {
@@ -223,7 +239,7 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
         <section
           ref={workflowRef}
           id='workflow'
-          className='border-t border-[#212121]/8 bg-white py-16 sm:py-22'
+          className='relative border-t border-[#212121]/8 bg-white py-16 sm:py-22'
         >
           <div className='mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-10'>
             <div className='grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14'>

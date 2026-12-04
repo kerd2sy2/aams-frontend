@@ -48,6 +48,7 @@ export const authApi = {
       access_token: string;
       refresh_token: string;
       admin: Admin;
+      portal_origin?: string;
     }>('/login', { login, password });
     return res.data;
   },

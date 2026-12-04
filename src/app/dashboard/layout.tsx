@@ -1,4 +1,5 @@
 import { AuthGuard } from '@/components/aams/auth-guard';
+import { BrandFaviconSync } from '@/hooks/use-brand-settings';
 import KBar from '@/components/kbar';
 import AppSidebar from '@/components/layout/app-sidebar';
 import { DashboardSearchProvider } from '@/components/layout/dashboard-search-context';
@@ -13,6 +14,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const defaultOpen = cookieStore.get('sidebar_state')?.value !== 'false';
   return (
     <AuthGuard defaultSidebarOpen={defaultOpen}>
+      <BrandFaviconSync />
       <KBar>
         <DashboardSearchProvider>
           <SidebarProvider defaultOpen={defaultOpen}>

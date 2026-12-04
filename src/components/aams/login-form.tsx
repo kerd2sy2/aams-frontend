@@ -10,7 +10,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Icons } from '@/components/icons';
 import { authApi, settingsApi } from '@/lib/aams/services';
 import { buildOpsRedirectUrl, setAdminUser, setTokens } from '@/lib/aams/auth';
-import { resolveDashboardHref } from '@/config/page-titles';
 import { cn } from '@/lib/utils';
 
 function normalizeDigits(str: string): string {
@@ -67,14 +66,20 @@ export function LoginFormContent({
       const res = await authApi.login(cleanLogin, cleanPassword);
       toast.success(`أهلاً بك، ${res.admin.name}`);
 
-      if (redirectToOps) {
-        window.location.href = buildOpsRedirectUrl(res.access_token, res.refresh_token);
+      if (redirectToOps && res.portal_origin) {
+        window.location.href = buildOpsRedirectUrl(
+          res.access_token,
+          res.refresh_token,
+          res.portal_origin
+        );
         return;
       }
 
       setTokens(res.access_token, res.refresh_token);
       setAdminUser(res.admin);
-      window.location.href = resolveDashboardHref('/dashboard');
+      const host = window.location.hostname.toLowerCase();
+      const isLocal = host === 'localhost' || host === '127.0.0.1';
+      window.location.href = isLocal ? ['/', 'dashboard'].join('') : '/';
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||

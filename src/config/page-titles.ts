@@ -102,11 +102,10 @@ export const NAV_GROUP_LABELS: Record<string, PageTitleEntry> = {
   النظام: { ar: 'النظام', en: 'System' }
 };
 
-const OPS_HOST = (process.env.NEXT_PUBLIC_OPS_HOST || 'ops.kerd2sy.com').toLowerCase();
-
 export function isOpsHostClient(): boolean {
   if (typeof window === 'undefined') return false;
-  return window.location.hostname.toLowerCase() === OPS_HOST;
+  const host = window.location.hostname.toLowerCase();
+  return !['localhost', '127.0.0.1', 'aams.kerd2sy.com'].includes(host);
 }
 
 export function normalizeDashboardPath(path: string): string {

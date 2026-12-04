@@ -7,7 +7,6 @@ const REFRESH_TOKEN_KEY = 'refresh_token';
 const ADMIN_USER_KEY = 'admin_user';
 const SESSION_COOKIE_NAME = 'aams_session';
 const SHARED_COOKIE_ROOT = '.kerd2sy.com';
-const OPS_HOST = (process.env.NEXT_PUBLIC_OPS_HOST || 'ops.kerd2sy.com').toLowerCase();
 
 function isKerd2syDomain(): boolean {
   if (typeof window === 'undefined') return false;
@@ -95,12 +94,17 @@ function decodeHandoffPayload(encoded: string): { t: string; r: string } | null 
 
 /**
  * Transfers verified login tokens to the isolated ops subdomain via URL fragment (#_s=...)
- * so tokens never hit HTTP logs and the public B2B domain stays stateless.
+ * using the portal_origin returned server-side upon valid authentication.
  */
-export function buildOpsRedirectUrl(accessToken: string, refreshToken: string): string {
+export function buildOpsRedirectUrl(
+  accessToken: string,
+  refreshToken: string,
+  portalOrigin?: string
+): string {
   setSessionCookie(true);
   const payload = encodeHandoffPayload(accessToken, refreshToken);
-  return `https://${OPS_HOST}/#_s=${payload}`;
+  const base = (portalOrigin || window.location.origin).replace(/\/+$/, '');
+  return `${base}/#_s=${payload}`;
 }
 
 /**

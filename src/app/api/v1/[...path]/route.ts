@@ -38,6 +38,20 @@ async function proxyRequest(
     const setCookie = upstream.headers.get('set-cookie');
     if (setCookie) respHeaders.set('set-cookie', setCookie);
 
+    // Attach portal_origin ONLY on verified 200 OK login so the ops host stays invisible until authenticated
+    if (method === 'POST' && path.join('/') === 'login' && upstream.ok) {
+      const json = (await upstream.json()) as Record<string, unknown>;
+      const opsHost = (
+        process.env.OPS_HOST ||
+        process.env.NEXT_PUBLIC_OPS_HOST ||
+        'ops.kerd2sy.com'
+      )
+        .trim()
+        .toLowerCase();
+      json.portal_origin = `https://${opsHost}`;
+      return NextResponse.json(json, { status: upstream.status });
+    }
+
     const data = await upstream.arrayBuffer();
     return new NextResponse(data, {
       status: upstream.status,
