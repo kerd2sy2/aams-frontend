@@ -131,25 +131,29 @@ export function ManualEntryPageSkeleton() {
   );
 }
 
-export function WorkHubCardsGridSkeleton({ count = 15 }: { count?: number }) {
+export function WorkHubCardsGridSkeleton({ count = 12 }: { count?: number }) {
   return (
-    <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3'>
+    <div className='grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3'>
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className='flex h-[74px] w-full items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card p-3'
+          className='flex flex-col justify-between gap-3 rounded-2xl border border-border/80 border-s-4 border-s-muted bg-card p-4'
         >
-          <div className='flex min-w-0 flex-1 items-center gap-3'>
-            <Skeleton className='size-11 shrink-0 rounded-full' />
-            <div className='min-w-0 flex-1 space-y-1.5'>
-              <Skeleton className='h-4 w-36 rounded-md' />
-              <div className='flex items-center gap-2'>
-                <Skeleton className='h-3 w-10 rounded-md' />
-                <Skeleton className='h-3 w-20 rounded-md' />
+          <div className='flex items-start justify-between gap-2.5'>
+            <div className='flex min-w-0 flex-1 items-center gap-3'>
+              <Skeleton className='size-11 shrink-0 rounded-full' />
+              <div className='min-w-0 flex-1 space-y-1.5'>
+                <Skeleton className='h-4 w-32 rounded-md' />
+                <Skeleton className='h-3 w-24 rounded-md' />
               </div>
             </div>
+            <Skeleton className='h-5 w-14 shrink-0 rounded-full' />
           </div>
-          <Skeleton className='h-6 w-14 shrink-0 rounded-full' />
+          <Skeleton className='h-8 w-full rounded-xl' />
+          <div className='flex items-center justify-between border-t border-border/60 pt-2.5'>
+            <Skeleton className='h-3 w-20 rounded-md' />
+            <Skeleton className='h-6 w-20 rounded-full' />
+          </div>
         </div>
       ))}
     </div>
