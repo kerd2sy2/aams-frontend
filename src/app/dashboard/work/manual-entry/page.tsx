@@ -1111,7 +1111,7 @@ export default function ManualOrdersEntryPage() {
             </div>
 
             {/* Roster Rows */}
-            <div className='flex-1 divide-y divide-border/50 overflow-y-auto lg:max-h-[calc(100vh-250px)]'>
+            <div className='flex-1 divide-y divide-border/50 overflow-y-auto lg:max-h-[calc(100vh-205px)]'>
               {isLoadingCards ? (
                 <ManualEntryRosterSkeleton count={10} />
               ) : visibleRoster.length === 0 ? (
@@ -1290,75 +1290,44 @@ export default function ManualOrdersEntryPage() {
               </div>
             ) : (
               <div className='flex min-h-0 flex-1 flex-col'>
-                {/* Integrated Top Delegate Summary & Actions Strip */}
+                {/* Integrated Top Delegate Header & Actions Strip */}
                 <div className='flex flex-wrap items-center justify-between gap-2.5 border-b border-border/70 bg-muted/20 px-3 py-2.5'>
-                  <div className='flex min-w-0 flex-wrap items-center gap-2.5'>
-                    <div className='flex min-w-0 items-center gap-2'>
-                      <Button
-                        type='button'
-                        variant='outline'
-                        size='icon'
-                        onClick={() => setIsRosterCollapsed((prev) => !prev)}
-                        className='hidden size-8 shrink-0 rounded-lg lg:inline-flex'
-                        title={isRosterCollapsed ? 'إظهار قائمة المناديب' : 'طي قائمة المناديب'}
-                        aria-label={
-                          isRosterCollapsed ? 'إظهار قائمة المناديب' : 'طي قائمة المناديب'
-                        }
-                      >
-                        {isRosterCollapsed ? (
-                          <PanelRightOpen className='size-4' />
-                        ) : (
-                          <PanelRightClose className='size-4' />
-                        )}
-                      </Button>
-                      <Avatar className='size-9 shrink-0 border border-border'>
-                        <AvatarImage
-                          src={selectedEmployee.personal_image}
-                          alt={selectedEmployee.name}
-                        />
-                        <AvatarFallback className='bg-[#212121] text-xs font-bold text-white dark:bg-[#f5f5f5] dark:text-[#141416]'>
-                          {selectedEmployee.name?.slice(0, 2)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className='min-w-0'>
-                        <div className='flex flex-wrap items-center gap-1.5'>
-                          <h2 className='truncate text-sm font-black text-foreground'>
-                            {selectedEmployee.name}
-                          </h2>
-                          {selectedEmployee.key_number && (
-                            <Badge
-                              variant='outline'
-                              className='border-[#e15200]/35 bg-[#e15200]/10 font-mono text-[10px] font-bold text-[#e15200] dark:text-[#ff8d4c]'
-                            >
-                              <KeyRound className='me-0.5 size-2.5' />#{selectedEmployee.key_number}
-                            </Badge>
-                          )}
-                          {selectedEmployeeMeta && !selectedEmployeeMeta.isWorking && selectedEmployeeMeta.missingDays > 0 && (
-                            <Badge className='bg-red-500/15 text-[10px] font-bold text-red-700 hover:bg-red-500/15 dark:text-red-300'>
-                              ناقص {selectedEmployeeMeta.missingDays} أيام
-                            </Badge>
-                          )}
-                        </div>
-                        <div className='mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-bold'>
-                          <span className='inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400'>
-                            <Package className='size-3' />
-                            الطلبات: <strong className='font-mono text-xs'>{formTotals.orders}</strong>
-                          </span>
-                          <span className='inline-flex items-center gap-1 text-sky-600 dark:text-sky-400'>
-                            <Route className='size-3' />
-                            المسافة: <strong className='font-mono text-xs'>{formTotals.km.toFixed(1)}</strong> كم
-                          </span>
-                          <span className='inline-flex items-center gap-1 text-amber-600 dark:text-amber-400'>
-                            <Fuel className='size-3' />
-                            البنزين: <strong className='font-mono text-xs'>{formTotals.fuel.toFixed(1)}</strong> ر.س
-                          </span>
-                          <span className='inline-flex items-center gap-1 text-muted-foreground'>
-                            <CheckCircle2 className='size-3 text-emerald-600' />
-                            مسجل:{' '}
-                            <strong className='font-mono text-foreground'>{sessionsByDate.size}</strong> ي
-                          </span>
-                        </div>
-                      </div>
+                  <div className='flex min-w-0 items-center gap-2'>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='icon'
+                      onClick={() => setIsRosterCollapsed((prev) => !prev)}
+                      className='hidden size-8 shrink-0 rounded-lg lg:inline-flex'
+                      title={isRosterCollapsed ? 'إظهار قائمة المناديب' : 'طي قائمة المناديب'}
+                      aria-label={
+                        isRosterCollapsed ? 'إظهار قائمة المناديب' : 'طي قائمة المناديب'
+                      }
+                    >
+                      {isRosterCollapsed ? (
+                        <PanelRightOpen className='size-4' />
+                      ) : (
+                        <PanelRightClose className='size-4' />
+                      )}
+                    </Button>
+                    <Avatar className='size-9 shrink-0 border border-border'>
+                      <AvatarImage
+                        src={selectedEmployee.personal_image}
+                        alt={selectedEmployee.name}
+                      />
+                      <AvatarFallback className='bg-[#212121] text-xs font-bold text-white dark:bg-[#f5f5f5] dark:text-[#141416]'>
+                        {selectedEmployee.name?.slice(0, 2)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+                      <h2 className='truncate text-sm font-black text-foreground'>
+                        {selectedEmployee.name}
+                      </h2>
+                      {selectedEmployeeMeta && !selectedEmployeeMeta.isWorking && selectedEmployeeMeta.missingDays > 0 && (
+                        <Badge className='bg-red-500/15 text-[10px] font-bold text-red-700 hover:bg-red-500/15 dark:text-red-300'>
+                          ناقص {selectedEmployeeMeta.missingDays} أيام
+                        </Badge>
+                      )}
                     </div>
                   </div>
 
@@ -1405,21 +1374,8 @@ export default function ManualOrdersEntryPage() {
                   </div>
                 </div>
 
-                {/* Vertical Tab Hint Bar */}
-                <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-background/60 px-3 py-1 text-[10px] font-semibold text-muted-foreground'>
-                  <span>
-                    ترتيب الإدخال السريع:{' '}
-                    <strong className='text-emerald-600 dark:text-emerald-400'>1. الطلبات</strong> ←{' '}
-                    <strong className='text-sky-600 dark:text-sky-400'>2. المسافات</strong> ←{' '}
-                    <strong className='text-amber-600 dark:text-amber-400'>3. البنزين</strong>
-                  </span>
-                  <span className='rounded-full bg-muted px-2 py-0.5 font-mono text-[10px]'>
-                    Tab / Enter = السطر التالي ↓
-                  </span>
-                </div>
-
                 {/* Clean Excel-Grade Entry Table Inside the Big Card */}
-                <div className='flex-1 overflow-auto overscroll-contain lg:max-h-[calc(100vh-310px)]'>
+                <div className='flex-1 overflow-x-auto'>
                   <Table>
                     <TableHeader>
                       <TableRow className='bg-muted/45 hover:bg-muted/45'>
@@ -1454,7 +1410,7 @@ export default function ManualOrdersEntryPage() {
                         >
                           3. بنزين ↓
                         </TableHead>
-                        <TableHead className='min-w-[140px] px-1.5 text-[11px] font-bold'>
+                        <TableHead className='w-[168px] max-w-[168px] px-1.5 text-[11px] font-bold'>
                           المعرف والتطبيق
                         </TableHead>
                         <TableHead className='w-[80px] px-1 text-center text-[11px] font-bold'>
@@ -1595,7 +1551,7 @@ export default function ManualOrdersEntryPage() {
                             </TableCell>
 
                             {/* 4. Identifier & App Column */}
-                            <TableCell className='px-1.5 py-1.5'>
+                            <TableCell className='w-[168px] max-w-[168px] px-1.5 py-1.5'>
                               {(() => {
                                 const currentVal = makeIdentifierValue(
                                   row.application_type,
