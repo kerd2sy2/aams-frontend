@@ -63,7 +63,7 @@ export default function SupportTicketsPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('OPEN');
   const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [search] = usePageSearch('ابحث برقم التذكرة، اسم المندوب، رقم المفتاح، أو المشكلة...');
 
