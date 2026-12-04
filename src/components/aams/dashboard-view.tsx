@@ -74,6 +74,7 @@ export function DashboardView() {
   const todayEmployees = Number(stats?.today_employees ?? 0);
   const workingEmployees = Number(stats?.working_employees ?? 0);
   const finishedEmployees = Number(stats?.finished_employees ?? 0);
+  const sickEmployees = Number(stats?.sick_employees ?? 0);
 
   // Current calendar month days (1..28/29/30/31) with Orders + Distance + Fuel combined per day
   const { chartData, weekRangeLabel } = useMemo(() => {
@@ -272,7 +273,7 @@ export function DashboardView() {
     return todayEmployees > 0 ? 100 : 0;
   }, [totalEmployees, todayEmployees]);
 
-  const absentOrNotStarted = Math.max(0, totalEmployees - todayEmployees);
+  const absentOrNotStarted = Math.max(0, totalEmployees - todayEmployees - sickEmployees);
 
   if (isLoading && !stats) {
     return (
@@ -302,7 +303,8 @@ export function DashboardView() {
                 '--cb-primary-2': '#ff8d4c',
                 '--cb-c1': '#10b981',
                 '--cb-c2': 'var(--foreground)',
-                '--cb-c3': '#e15200'
+                '--cb-c3': '#f59e0b',
+                '--cb-c4': '#e15200'
               } as React.CSSProperties
             }
           >
@@ -322,8 +324,12 @@ export function DashboardView() {
                   score={fleetAttendanceScore}
                   subtitle={
                     isAr
-                      ? `حضر ${todayEmployees} من أصل ${totalEmployees || todayEmployees}`
-                      : `${todayEmployees} of ${totalEmployees || todayEmployees}`
+                      ? sickEmployees > 0
+                        ? `حضر ${todayEmployees} من أصل ${totalEmployees || todayEmployees} · منهم ${sickEmployees} مرضى`
+                        : `حضر ${todayEmployees} من أصل ${totalEmployees || todayEmployees}`
+                      : sickEmployees > 0
+                        ? `${todayEmployees} of ${totalEmployees || todayEmployees} · ${sickEmployees} sick`
+                        : `${todayEmployees} of ${totalEmployees || todayEmployees}`
                   }
                 />
               </div>
@@ -347,6 +353,7 @@ export function DashboardView() {
                     parts={[
                       { label: isAr ? 'يعمل الآن' : 'Working Now', value: workingEmployees },
                       { label: isAr ? 'أنهى الوردية' : 'Finished Shift', value: finishedEmployees },
+                      { label: isAr ? 'مرضى' : 'Sick', value: sickEmployees },
                       { label: isAr ? 'لم يبدأ اليوم' : 'Not Started', value: absentOrNotStarted }
                     ]}
                   />

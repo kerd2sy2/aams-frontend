@@ -212,6 +212,7 @@ export interface DashboardResponse {
   today_employees: number;
   working_employees: number;
   finished_employees: number;
+  sick_employees?: number;
   today_orders: number;
   today_distance: number;
   today_fuel_cost: number;
