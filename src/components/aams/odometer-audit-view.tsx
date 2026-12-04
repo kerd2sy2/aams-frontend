@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CorbelCount } from '@/components/ui/corbel-sales-dashboard';
+import { getTodayRiyadh } from '@/lib/aams/riyadh-time';
 import {
   Table,
   TableBody,
@@ -122,39 +122,37 @@ export default function OdometerAuditView() {
   const [editEndKM, setEditEndKM] = useState<number>(0);
   const [editFuelCost, setEditFuelCost] = useState<number>(0);
 
-  // Fetch sessions - prioritized by pending status
+  // Fetch ALL completed sessions for selected period so tab counts never vanish or truncate
   const {
     data: reportsData,
     isLoading,
     refetch
   } = useQuery({
-    queryKey: ['odometer-audits', dateFilter, statusFilter],
+    queryKey: ['odometer-audits', dateFilter],
     queryFn: async () => {
       let startDate: string | undefined;
       let endDate: string | undefined;
-      const now = new Date();
+      const todayRiyadh = getTodayRiyadh();
+      const [y, m, d] = todayRiyadh.split('-').map(Number);
+      const formatYMD = (dt: Date) =>
+        `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
 
       if (dateFilter === 'today') {
-        const todayStr = now.toISOString().split('T')[0];
-        startDate = todayStr;
-        endDate = todayStr;
+        startDate = todayRiyadh;
+        endDate = todayRiyadh;
       } else if (dateFilter === '7days') {
-        const last7 = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        startDate = last7.toISOString().split('T')[0];
-        endDate = now.toISOString().split('T')[0];
+        const startDt = new Date(Date.UTC(y, m - 1, d - 6));
+        startDate = formatYMD(startDt);
+        endDate = todayRiyadh;
       } else if (dateFilter === 'month') {
-        const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-        startDate = firstDay.toISOString().split('T')[0];
-        endDate = now.toISOString().split('T')[0];
+        startDate = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-01`;
+        endDate = todayRiyadh;
       }
 
       const res = await reportApi.getReports({
         start_date: startDate,
         end_date: endDate,
-        status: 'COMPLETED',
-        is_reviewed:
-          statusFilter === 'pending' ? false : statusFilter === 'reviewed' ? true : undefined,
-        limit: statusFilter === 'pending' ? 100 : 50
+        limit: 5000
       });
       return res?.data || [];
     }
@@ -371,86 +369,11 @@ export default function OdometerAuditView() {
         </div>
       </div>
 
-      {/* 4 Corbel Bento KPI Cards */}
-      <div className='grid grid-cols-2 gap-3.5 lg:grid-cols-4'>
-        {[
-          {
-            key: 'pending' as const,
-            label: 'بانتظار المصادقة',
-            value: stats.pending,
-            iconBg: 'bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]',
-            icon: IconClock
-          },
-          {
-            key: 'reviewed' as const,
-            label: 'مصادق عليه',
-            value: stats.reviewed,
-            iconBg: 'bg-[#dcfce7] text-[#212121] dark:bg-emerald-500/20 dark:text-[#f5f5f5]',
-            icon: IconCheck
-          },
-          {
-            key: 'all' as const,
-            label: 'إجمالي الشفتات',
-            value: stats.total,
-            iconBg: 'bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]',
-            icon: IconGauge
-          },
-          {
-            key: 'edited' as const,
-            label: 'معدّل من المشرف',
-            value: stats.edited,
-            iconBg: 'bg-[#f3e8ff] text-[#212121] dark:bg-violet-500/20 dark:text-[#f5f5f5]',
-            icon: IconEdit
-          }
-        ].map((item, idx) => {
-          const active =
-            item.key === 'edited' ? editedOnly : !editedOnly && statusFilter === item.key;
-          const Icon = item.icon;
-          return (
-            <motion.button
-              key={item.key}
-              type='button'
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: idx * 0.04, ease: [0.22, 1, 0.36, 1] }}
-              onClick={() => {
-                if (item.key === 'edited') {
-                  setEditedOnly((prev) => !prev);
-                } else {
-                  setEditedOnly(false);
-                  setStatusFilter(item.key);
-                }
-              }}
-              className={cn(
-                CARD_SURFACE,
-                'flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-start transition-all hover:border-[#e15200]/45',
-                active && 'border-[#e15200]/60 ring-1 ring-[#e15200]/25'
-              )}
-            >
-              <div className='min-w-0'>
-                <p className='truncate text-xs font-bold text-muted-foreground'>{item.label}</p>
-                <p className='mt-1 font-mono text-2xl font-black leading-none tabular-nums text-foreground'>
-                  <CorbelCount value={item.value} duration={0.4} />
-                </p>
-              </div>
-              <div
-                className={cn(
-                  'flex size-10 shrink-0 items-center justify-center rounded-xl',
-                  item.iconBg
-                )}
-              >
-                <Icon className='size-4' stroke={2.2} />
-              </div>
-            </motion.button>
-          );
-        })}
-      </div>
-
       {/* Unified Big Workspace Card: Integrated Toolbar + Cards / Table */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         className={cn(CARD_SURFACE, 'flex flex-1 flex-col overflow-hidden')}
       >
         {/* Integrated Toolbar: Status Filter + Edited Toggle + View Mode Switcher */}
@@ -501,7 +424,7 @@ export default function OdometerAuditView() {
               )}
             >
               <IconEdit className='size-3.5' />
-              <span>المعدّل فقط</span>
+              <span>المعدّل فقط ({stats.edited})</span>
             </button>
           </div>
 
