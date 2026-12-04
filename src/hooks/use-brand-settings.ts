@@ -38,7 +38,10 @@ export function BrandFaviconSync() {
 
   useIsomorphicLayoutEffect(() => {
     if (typeof document === 'undefined') return;
-    const pageTitle = getPageTitle(pathname || '/', locale);
+    const isOpsHost =
+      window.location.hostname.toLowerCase() ===
+      (process.env.NEXT_PUBLIC_OPS_HOST || 'ops.kerd2sy.com').toLowerCase();
+    const pageTitle = getPageTitle(pathname || '/', locale, isOpsHost);
     const expectedTitle = pageTitle ? `${siteName} - ${pageTitle}` : siteName;
 
     const applyTitle = () => {

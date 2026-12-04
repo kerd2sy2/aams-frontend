@@ -102,30 +102,37 @@ export const NAV_GROUP_LABELS: Record<string, PageTitleEntry> = {
   النظام: { ar: 'النظام', en: 'System' }
 };
 
-export function getPageTitle(pathname: string, locale: Locale = 'ar'): string {
+export function getPageTitle(pathname: string, locale: Locale = 'ar', isOpsHost = false): string {
   const cleanPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  const exact = PAGE_TITLES[cleanPath];
+  if (isOpsHost && cleanPath === '/') {
+    return PAGE_TITLES['/dashboard'][locale];
+  }
+  const exact = PAGE_TITLES[cleanPath] ?? PAGE_TITLES[`/dashboard${cleanPath}`];
   if (exact) return exact[locale];
 
-  if (/^\/dashboard\/employees\/[^/]+\/edit$/.test(cleanPath)) {
+  const normalized = cleanPath.startsWith('/dashboard/')
+    ? cleanPath
+    : `/dashboard${cleanPath}`;
+
+  if (/^\/dashboard\/employees\/[^/]+\/edit$/.test(normalized)) {
     return locale === 'en' ? 'Edit Employee' : 'تعديل بيانات الموظف';
   }
-  if (/^\/dashboard\/employees\/[^/]+\/card$/.test(cleanPath)) {
+  if (/^\/dashboard\/employees\/[^/]+\/card$/.test(normalized)) {
     return locale === 'en' ? 'Employee Card' : 'بطاقة الموظف';
   }
-  if (/^\/dashboard\/employees\/[^/]+$/.test(cleanPath)) {
+  if (/^\/dashboard\/employees\/[^/]+$/.test(normalized)) {
     return locale === 'en' ? 'Employee Profile' : 'ملف الموظف';
   }
-  if (/^\/dashboard\/documents\/[^/]+$/.test(cleanPath)) {
+  if (/^\/dashboard\/documents\/[^/]+$/.test(normalized)) {
     return locale === 'en' ? 'Document Details' : 'تفاصيل المستند';
   }
-  if (/^\/dashboard\/investigation\/[^/]+\/[^/]+$/.test(cleanPath)) {
+  if (/^\/dashboard\/investigation\/[^/]+\/[^/]+$/.test(normalized)) {
     return locale === 'en' ? 'Request Details' : 'تفاصيل الطلب';
   }
-  if (/^\/dashboard\/investigation\/[^/]+$/.test(cleanPath)) {
+  if (/^\/dashboard\/investigation\/[^/]+$/.test(normalized)) {
     return locale === 'en' ? 'Requests & Investigations' : 'الطلبات والتحقيقات';
   }
-  if (/^\/dashboard\/profile\//.test(cleanPath)) {
+  if (/^\/dashboard\/profile\//.test(normalized)) {
     return locale === 'en' ? 'Profile' : 'الملف الشخصي';
   }
   if (/^\/doc\//.test(cleanPath)) {

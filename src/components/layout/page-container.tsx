@@ -91,7 +91,8 @@ export default function PageContainer({
 
   // Prefer unified route title for exact routes; keep custom dynamic titles (e.g. employee name) intact
   const cleanPath = pathname && pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname || '';
-  const exactRouteTitle = PAGE_TITLES[cleanPath]?.[locale];
+  const exactRouteTitle =
+    PAGE_TITLES[cleanPath]?.[locale] ?? PAGE_TITLES[`/dashboard${cleanPath}`]?.[locale];
   const translatedTitle = pageTitle ? exactRouteTitle || t(pageTitle, pageTitle) : '';
 
   return (

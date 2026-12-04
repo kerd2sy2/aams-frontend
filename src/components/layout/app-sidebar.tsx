@@ -67,23 +67,29 @@ function filterNavGroups(admin: ReturnType<typeof getAdminUser>): NavGroup[] {
     .filter((group) => group.items.length > 0);
 }
 
+function normalizeDashboardPath(path: string): string {
+  if (path === '/dashboard') return '/';
+  if (path.startsWith('/dashboard/')) return path.slice('/dashboard'.length);
+  return path;
+}
+
 function isRouteActive(pathname: string, url: string, allUrls: string[] = []): boolean {
-  if (url === '/dashboard/work') {
-    return (
-      pathname === '/dashboard/work' ||
-      pathname === '/dashboard/work/start' ||
-      pathname === '/dashboard/work/end'
-    );
+  const normPath = normalizeDashboardPath(pathname);
+  const normUrl = normalizeDashboardPath(url);
+  if (normUrl === '/work') {
+    return normPath === '/work' || normPath === '/work/start' || normPath === '/work/end';
   }
-  if (pathname === url) return true;
-  if (url === '/dashboard' || !pathname.startsWith(`${url}/`)) return false;
-  const hasMoreSpecificMatch = allUrls.some(
-    (other) =>
-      other !== url &&
-      other.length > url.length &&
-      other.startsWith(`${url}/`) &&
-      (pathname === other || pathname.startsWith(`${other}/`))
-  );
+  if (normPath === normUrl) return true;
+  if (normUrl === '/' || !normPath.startsWith(`${normUrl}/`)) return false;
+  const hasMoreSpecificMatch = allUrls.some((other) => {
+    const normOther = normalizeDashboardPath(other);
+    return (
+      normOther !== normUrl &&
+      normOther.length > normUrl.length &&
+      normOther.startsWith(`${normUrl}/`) &&
+      (normPath === normOther || normPath.startsWith(`${normOther}/`))
+    );
+  });
   return !hasMoreSpecificMatch;
 }
 
@@ -95,20 +101,33 @@ export default function AppSidebar() {
   const isCollapsed = state === 'collapsed' && !isMobile;
   const [admin, setAdmin] = React.useState(() => getAdminUser());
 
+  const resolveTargetUrl = React.useCallback((url: string) => {
+    if (
+      typeof window !== 'undefined' &&
+      window.location.hostname.toLowerCase() ===
+        (process.env.NEXT_PUBLIC_OPS_HOST || 'ops.kerd2sy.com').toLowerCase()
+    ) {
+      return normalizeDashboardPath(url);
+    }
+    return url;
+  }, []);
+
   const navigateTo = React.useCallback(
     (url: string) => {
-      if (!url || url === '#' || pathname === url) return;
-      router.push(url);
+      if (!url || url === '#') return;
+      const target = resolveTargetUrl(url);
+      if (pathname === target) return;
+      router.push(target);
     },
-    [pathname, router]
+    [pathname, router, resolveTargetUrl]
   );
 
   const prefetchUrl = React.useCallback(
     (url: string) => {
       if (!url || url === '#') return;
-      router.prefetch(url);
+      router.prefetch(resolveTargetUrl(url));
     },
-    [router]
+    [router, resolveTargetUrl]
   );
 
   // Close mobile drawer automatically whenever the user navigates to a new route
