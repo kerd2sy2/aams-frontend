@@ -22,6 +22,11 @@ import { useLocale } from '@/components/layout/locale-provider';
 import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
 import { employeeApi, roleApi, branchApi } from '@/lib/aams/services';
 import { targetWebApi } from '@/lib/aams/target-api';
+import {
+  getAppDisplayInfo,
+  matchIdentifierRecord,
+  parseEmployeeIdentifiers
+} from '@/lib/aams/employee-identifiers';
 import { smartMatch } from '@/lib/aams/smart-search';
 import { cn } from '@/lib/utils';
 
@@ -853,57 +858,59 @@ export default function EmployeesPage() {
                                           </span>
                                         )}
                                       </div>
-                                    ) : emp.application_id || appVis.label ? (
+                                    ) : (
                                       (() => {
-                                        const matchedIdent = identifierMaps.find(emp);
-                                        const identName =
-                                          matchedIdent?.name_ar ||
-                                          matchedIdent?.name ||
-                                          emp.application_id ||
-                                          appVis.label;
+                                        const empIdents = parseEmployeeIdentifiers(emp);
+                                        if (empIdents.length === 0) {
+                                          return (
+                                            <span className='text-xs text-muted-foreground'>—</span>
+                                          );
+                                        }
                                         return (
-                                          <div
-                                            className='flex items-center gap-2.5'
-                                            title={
-                                              emp.application_id
-                                                ? `${appVis.label || ''} · ${emp.application_id}`
-                                                : undefined
-                                            }
-                                          >
-                                            {matchedIdent?.avatar ? (
-                                              <div className='relative size-8 shrink-0'>
-                                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                <img
-                                                  src={matchedIdent.avatar}
-                                                  alt={identName || ''}
-                                                  referrerPolicy='no-referrer'
-                                                  className='size-full rounded-full border border-border/70 object-cover'
-                                                />
-                                                {appVis.logo && (
-                                                  // eslint-disable-next-line @next/next/no-img-element
-                                                  <img
-                                                    src={appVis.logo}
-                                                    alt={appVis.label}
-                                                    className='absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border border-background bg-white object-cover shadow-xs'
-                                                  />
-                                                )}
-                                              </div>
-                                            ) : appVis.logo ? (
-                                              // eslint-disable-next-line @next/next/no-img-element
-                                              <img
-                                                src={appVis.logo}
-                                                alt={appVis.label}
-                                                className='size-8 shrink-0 rounded-full border border-border/60 bg-white object-cover'
-                                              />
-                                            ) : null}
-                                            <span className='truncate text-xs font-extrabold text-foreground'>
-                                              {identName}
-                                            </span>
+                                          <div className='flex flex-col gap-1.5'>
+                                            {empIdents.map((entry) => {
+                                              const matchedIdent = matchIdentifierRecord(
+                                                entry,
+                                                identifiersList
+                                              );
+                                              const info = getAppDisplayInfo(entry.appType);
+                                              const identName =
+                                                matchedIdent?.name_ar ||
+                                                matchedIdent?.name ||
+                                                entry.code ||
+                                                info.label;
+                                              return (
+                                                <div
+                                                  key={`${entry.appType}::${entry.code}`}
+                                                  className='flex items-center gap-2'
+                                                  title={`${info.label} · ${entry.code}`}
+                                                >
+                                                  <div className='relative size-7 shrink-0'>
+                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                    <img
+                                                      src={matchedIdent?.avatar || info.logo}
+                                                      alt={identName}
+                                                      referrerPolicy='no-referrer'
+                                                      className='size-full rounded-full border border-border/70 bg-white object-cover'
+                                                    />
+                                                    {matchedIdent?.avatar && (
+                                                      // eslint-disable-next-line @next/next/no-img-element
+                                                      <img
+                                                        src={info.logo}
+                                                        alt={info.label}
+                                                        className='absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border border-background bg-white object-cover'
+                                                      />
+                                                    )}
+                                                  </div>
+                                                  <span className='truncate text-xs font-extrabold text-foreground'>
+                                                    {identName}
+                                                  </span>
+                                                </div>
+                                              );
+                                            })}
                                           </div>
                                         );
                                       })()
-                                    ) : (
-                                      <span className='text-xs text-muted-foreground'>—</span>
                                     )}
                                   </TableCell>
 
@@ -1029,30 +1036,33 @@ export default function EmployeesPage() {
 
                               <div className='flex flex-wrap items-center gap-1.5 text-xs'>
                                 <WorkStatusBadge emp={emp} />
-                                {(appVis.label || emp.application_id) &&
-                                  (() => {
-                                    const matchedIdent = identifierMaps.find(emp);
-                                    const identName =
-                                      matchedIdent?.name_ar ||
-                                      matchedIdent?.name ||
-                                      emp.application_id ||
-                                      appVis.label;
-                                    const thumbSrc = matchedIdent?.avatar || appVis.logo;
-                                    return (
-                                      <span className='inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-foreground'>
-                                        {thumbSrc && (
-                                          // eslint-disable-next-line @next/next/no-img-element
-                                          <img
-                                            src={thumbSrc}
-                                            alt=''
-                                            referrerPolicy='no-referrer'
-                                            className='size-4 rounded-full bg-white object-cover'
-                                          />
-                                        )}
-                                        <span className='max-w-[140px] truncate'>{identName}</span>
-                                      </span>
-                                    );
-                                  })()}
+                                {parseEmployeeIdentifiers(emp).map((entry) => {
+                                  const matchedIdent = matchIdentifierRecord(
+                                    entry,
+                                    identifiersList
+                                  );
+                                  const info = getAppDisplayInfo(entry.appType);
+                                  const identName =
+                                    matchedIdent?.name_ar ||
+                                    matchedIdent?.name ||
+                                    entry.code ||
+                                    info.label;
+                                  return (
+                                    <span
+                                      key={`m-id-${entry.appType}-${entry.code}`}
+                                      className='inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-foreground'
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={matchedIdent?.avatar || info.logo}
+                                        alt=''
+                                        referrerPolicy='no-referrer'
+                                        className='size-4 rounded-full bg-white object-cover'
+                                      />
+                                      <span className='max-w-[140px] truncate'>{identName}</span>
+                                    </span>
+                                  );
+                                })}
                                 {emp.motorcycle_number && (
                                   <span className='inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] font-semibold'>
                                     <Bike className='size-3' />

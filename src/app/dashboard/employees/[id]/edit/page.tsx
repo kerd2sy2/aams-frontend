@@ -7,7 +7,7 @@ import { motion } from 'motion/react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useOfflineQuery,
   clearOfflineMemoryCache,
@@ -17,6 +17,14 @@ import {
 import { employeeApi, vehicleApi, roleApi, branchApi } from '@/lib/aams/services';
 import type { Employee, Role } from '@/types/aams';
 import { targetWebApi } from '@/lib/aams/target-api';
+import {
+  getAppDisplayInfo,
+  matchIdentifierRecord,
+  normalizeAppKey,
+  parseEmployeeIdentifiers,
+  serializeAssignedApps,
+  type EmployeeAssignedIdentifier
+} from '@/lib/aams/employee-identifiers';
 import { ApplicationIdentifierSelect } from '@/components/aams/application-identifier-select';
 import { VehicleSearchSelect } from '@/components/aams/vehicle-search-select';
 import type { IdentifierPerformance } from '@/types/target';
@@ -316,9 +324,14 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   const [scanningDoc, setScanningDoc] = useState(false);
   const [selectedVehiclePlate, setSelectedVehiclePlate] = useState('');
   const [isManualVehicle, setIsManualVehicle] = useState(false);
-  const [selectedIdentifier, setSelectedIdentifier] = useState<IdentifierPerformance | null>(null);
-  const [applicationIdVal, setApplicationIdVal] = useState('');
+  const [assignedIdentifiers, setAssignedIdentifiers] = useState<EmployeeAssignedIdentifier[]>([]);
   const [selectedRoleId, setSelectedRoleId] = useState('');
+
+  const { data: allIdentifiers = [] } = useQuery<IdentifierPerformance[]>({
+    queryKey: ['identifiers-performance'],
+    queryFn: () => targetWebApi.listIdentifiers(),
+    staleTime: 60_000
+  });
 
   const isDriver = jobRole === 'DRIVER';
 
@@ -503,7 +516,8 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
       setVehicleType(employee.vehicle_type || 'motorcycle');
       setShift(employee.shift || 'morning');
       setSelectedVehiclePlate(employee.motorcycle_number || '');
-      setApplicationIdVal(employee.application_id || '');
+      const parsedIdents = parseEmployeeIdentifiers(employee);
+      setAssignedIdentifiers(parsedIdents);
       setSelectedRoleId(employee.role_id || '');
       setBranchId(employee.branch_id || '');
     }
@@ -518,7 +532,10 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   const onSubmit = async (values: EmployeeFormValues) => {
     try {
       setSaving(true);
-      const resolvedAppId = applicationIdVal || values.application_id || '';
+      const primaryIdent = assignedIdentifiers[0] || null;
+      const resolvedAppId = primaryIdent?.code || '';
+      const resolvedAppType = primaryIdent?.appType || '';
+      const resolvedAssignedApps = serializeAssignedApps(assignedIdentifiers);
       const resolvedMotorcycle = isDriver
         ? (isManualVehicle ? values.motorcycle_number || '' : selectedVehiclePlate || '').trim()
         : '';
@@ -545,12 +562,9 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         motorcycle_number: resolvedMotorcycle,
         clear_motorcycle: !resolvedMotorcycle,
         key_number: isDriver && resolvedMotorcycle ? values.key_number || '' : '',
-        application_type: isDriver ? applicationType : '',
+        application_type: isDriver ? resolvedAppType : '',
         application_id: isDriver ? resolvedAppId : '',
-        assigned_apps:
-          isDriver && resolvedAppId && applicationType
-            ? JSON.stringify({ [applicationType.toUpperCase()]: resolvedAppId })
-            : '',
+        assigned_apps: isDriver ? resolvedAssignedApps : '',
         shift: shift || 'morning',
         role_id: selectedRoleId || undefined,
         role_name: matchedRole?.name || '',
@@ -563,11 +577,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
       };
 
       const res = await employeeApi.update(id, updatePayload as Partial<Employee>);
-
-      if (selectedIdentifier?.id) {
-        await targetWebApi.linkIdentifierToEmployee(selectedIdentifier.id, id).catch(() => {});
-        queryClient.invalidateQueries({ queryKey: ['identifiers-performance'] });
-      }
+      queryClient.invalidateQueries({ queryKey: ['identifiers-performance'] });
 
       toast.success('تم تحديث بيانات الموظف بنجاح');
 
@@ -1059,40 +1069,121 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                     </div>
                   </div>
 
-                  {/* Identifier (auto-sets Application Type from the selected identifier) */}
-                  <div className='space-y-2'>
+                  {/* Multi-Identifier Manager (Supports 1, 2, or more identifiers per courier) */}
+                  <div className='space-y-3'>
                     <div className='flex items-center justify-between gap-2'>
                       <span className='text-xs font-bold text-muted-foreground'>
-                        التطبيق يُحدَّد تلقائياً من المعرّف
+                        المعرّفات المرتبطة بالمندوب (يمكن ربط أكثر من معرّف)
                       </span>
-                      {applicationType && (
-                        <span className='inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-foreground'>
-                          {appTypeLabel}
-                        </span>
-                      )}
+                      <span className='inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-foreground'>
+                        {assignedIdentifiers.length} معرّف
+                      </span>
                     </div>
+
+                    {assignedIdentifiers.length > 0 && (
+                      <div className='space-y-2'>
+                        {assignedIdentifiers.map((entry, idx) => {
+                          const matched = matchIdentifierRecord(entry, allIdentifiers);
+                          const info = getAppDisplayInfo(entry.appType);
+                          const displayName =
+                            matched?.name_ar || matched?.name || entry.code || info.label;
+                          return (
+                            <div
+                              key={`${entry.appType}::${entry.code}`}
+                              className='flex items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/[0.04] p-2.5'
+                            >
+                              <div className='flex min-w-0 items-center gap-2.5'>
+                                <div className='relative size-10 shrink-0'>
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={matched?.avatar || info.logo}
+                                    alt={displayName}
+                                    referrerPolicy='no-referrer'
+                                    className='size-full rounded-full border border-border/70 bg-white object-cover'
+                                  />
+                                  {matched?.avatar && (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={info.logo}
+                                      alt={info.label}
+                                      className='absolute -right-0.5 -bottom-0.5 size-4 rounded-full border border-background bg-white object-cover'
+                                    />
+                                  )}
+                                </div>
+                                <div className='min-w-0'>
+                                  <div className='flex flex-wrap items-center gap-1.5'>
+                                    <span className='truncate text-sm font-extrabold text-foreground'>
+                                      {displayName}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        'rounded-full border px-2 py-0.2 text-[10px] font-bold',
+                                        info.badgeCls
+                                      )}
+                                    >
+                                      {info.label}
+                                    </span>
+                                    {idx === 0 && assignedIdentifiers.length > 1 && (
+                                      <span className='rounded-full bg-muted px-2 py-0.2 text-[10px] font-bold text-muted-foreground'>
+                                        رئيسي
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className='mt-0.5 font-mono text-[11px] font-bold text-muted-foreground'>
+                                    ID: {entry.code}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <button
+                                type='button'
+                                onClick={() =>
+                                  setAssignedIdentifiers((prev) =>
+                                    prev.filter(
+                                      (item) =>
+                                        !(item.appType === entry.appType && item.code === entry.code)
+                                    )
+                                  )
+                                }
+                                title='إزالة هذا المعرّف'
+                                className='flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-rose-500/15 hover:text-rose-600'
+                              >
+                                <X className='size-4' />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     <ApplicationIdentifierSelect
-                      value={applicationIdVal}
-                      applicationType={applicationType}
+                      value=''
+                      applicationType=''
                       currentEmployeeId={id}
+                      label={
+                        assignedIdentifiers.length > 0
+                          ? 'إضافة معرّف آخر للمندوب'
+                          : 'اختيار معرّف التطبيق (كيتا / نينجا / هنقرستيشن / تو يو)'
+                      }
                       onChange={(val, item) => {
-                        setApplicationIdVal(val);
-                        setValue('application_id', val);
-                        setSelectedIdentifier(item || null);
-                        if (item?.app_name) {
-                          const upper = item.app_name.toUpperCase();
-                          if (upper.includes('KEETA')) setApplicationType('keeta');
-                          else if (upper.includes('NINJA')) setApplicationType('ninja');
-                          else if (upper.includes('HUNGER')) setApplicationType('hungerstation');
-                          else if (upper.includes('TOYOU')) setApplicationType('toyou');
-                          else if (upper.includes('JAHEZ')) setApplicationType('jahez');
-                          else if (upper.includes('MRSOOL')) setApplicationType('mrsool');
-                          else if (upper.includes('SHGARDI')) setApplicationType('shgardi');
-                          else setApplicationType(item.app_name.toLowerCase());
-                        }
-                      }}
-                      onApplicationTypeChange={(type) => {
-                        if (type) setApplicationType(type.toLowerCase());
+                        const cleanCode = String(val || '').trim();
+                        if (!cleanCode) return;
+                        const nextAppType = item?.app_name
+                          ? normalizeAppKey(item.app_name)
+                          : normalizeAppKey(applicationType || 'ninja');
+                        setAssignedIdentifiers((prev) => {
+                          if (
+                            prev.some(
+                              (p) => p.appType === nextAppType && p.code === cleanCode
+                            )
+                          ) {
+                            toast.info('هذا المعرّف مضاف بالفعل للمندوب');
+                            return prev;
+                          }
+                          return [...prev, { appType: nextAppType, code: cleanCode }];
+                        });
+                        setApplicationType(nextAppType);
+                        setValue('application_id', cleanCode);
                       }}
                     />
                   </div>

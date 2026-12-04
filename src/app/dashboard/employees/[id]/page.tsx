@@ -8,6 +8,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
 import { employeeApi } from '@/lib/aams/services';
 import { targetWebApi } from '@/lib/aams/target-api';
+import {
+  getAppDisplayInfo,
+  matchIdentifierRecord,
+  parseEmployeeIdentifiers
+} from '@/lib/aams/employee-identifiers';
 import { DetailSkeleton } from '@/components/aams/skeletons';
 import { SaudiPlate } from '@/components/aams/saudi-plate';
 import { toast } from 'sonner';
@@ -226,31 +231,14 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
   const { data: identifiersList = [] } = useQuery({
     queryKey: ['identifiers-performance'],
     queryFn: () => targetWebApi.listIdentifiers(),
-    enabled: Boolean(employee && isDriver && employee.application_id),
+    enabled: Boolean(employee && isDriver),
     staleTime: 60_000
   });
 
-  const matchedIdentifier = useMemo(() => {
-    const cleanCode = String(employee?.application_id || '').trim();
-    if (!cleanCode || !Array.isArray(identifiersList) || identifiersList.length === 0) return null;
-    const rawType = String(employee?.application_type || '').toUpperCase();
-    const normCat = (s?: string) => {
-      const u = String(s || '').toUpperCase();
-      if (u.includes('KEETA') || u.includes('كيتا')) return 'KEETA';
-      if (u.includes('HUNGER') || u.includes('هنجر') || u.includes('هنقر')) return 'HUNGER';
-      if (u.includes('TOYOU') || u.includes('TOYO')) return 'TOYOU';
-      if (u.includes('NINJA') || u.includes('نينجا')) return 'NINJA';
-      return '';
-    };
-    const empCat = normCat(rawType);
-    const codeEq = (it: (typeof identifiersList)[number]) =>
-      String(it.code || it.ninja_id || '').trim() === cleanCode;
-    if (empCat) {
-      const exact = identifiersList.find((it) => codeEq(it) && normCat(it.app_name) === empCat);
-      if (exact) return exact;
-    }
-    return identifiersList.find(codeEq) || null;
-  }, [employee?.application_id, employee?.application_type, identifiersList]);
+  const employeeIdentifiers = useMemo(
+    () => parseEmployeeIdentifiers(employee),
+    [employee]
+  );
 
   const resetPasswordMutation = useMutation({
     mutationFn: (newPass: string) => employeeApi.resetPassword(id, newPass),
@@ -673,67 +661,65 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                 )}
               </button>
 
-              {/* App & Identifier (Shows Identifier Image & Name instead of raw ID number) */}
+              {/* App & Identifiers (Supports 1 or multiple linked identifiers, showing image & name) */}
               {isDriver && (
-                <button
-                  type='button'
-                  title={employee.application_id ? `نسخ رقم المعرّف: ${employee.application_id}` : undefined}
-                  onClick={() =>
-                    employee.application_id && copyToClipboard(employee.application_id, 'appid')
-                  }
-                  className='flex cursor-pointer items-center justify-between gap-2 border-b border-border/50 py-4 text-right transition-colors hover:opacity-80'
-                >
-                  <div className='flex min-w-0 items-center gap-3'>
-                    {matchedIdentifier?.avatar ? (
-                      <div className='relative size-10 shrink-0'>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={matchedIdentifier.avatar}
-                          alt={matchedIdentifier.name_ar || matchedIdentifier.name || appVis.label}
-                          referrerPolicy='no-referrer'
-                          className='size-full rounded-full border border-border/70 object-cover'
-                        />
-                        {appVis.logo && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={appVis.logo}
-                            alt={appVis.label}
-                            className='absolute -right-0.5 -bottom-0.5 size-4 rounded-full border border-background bg-white object-cover shadow-xs'
-                          />
-                        )}
-                      </div>
-                    ) : appVis.logo ? (
-                      <div className='flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/60 bg-white'>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={appVis.logo}
-                          alt={appVis.label}
-                          className='size-full object-cover'
-                        />
-                      </div>
-                    ) : (
-                      <div className='flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f3e8ff] text-[#212121] dark:bg-purple-500/20 dark:text-[#f5f5f5]'>
-                        <Smartphone className='size-4' strokeWidth={2} />
-                      </div>
-                    )}
-                    <div className='min-w-0'>
-                      <span className='block text-[11px] font-medium text-muted-foreground'>
-                        المعرّف
-                      </span>
-                      <span className='block truncate text-sm font-extrabold text-foreground'>
-                        {matchedIdentifier?.name_ar ||
-                          matchedIdentifier?.name ||
-                          employee.application_id ||
-                          '—'}
-                      </span>
-                    </div>
-                  </div>
-                  {copiedField === 'appid' ? (
-                    <Check className='size-4 shrink-0 text-emerald-600' />
+                <div className='flex flex-col justify-center gap-2 border-b border-border/50 py-3.5'>
+                  <span className='text-[11px] font-medium text-muted-foreground'>
+                    {employeeIdentifiers.length > 1
+                      ? `المعرّفات (${employeeIdentifiers.length})`
+                      : 'المعرّف'}
+                  </span>
+                  {employeeIdentifiers.length === 0 ? (
+                    <span className='text-sm font-extrabold text-foreground'>—</span>
                   ) : (
-                    <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
+                    <div className='flex flex-col gap-2'>
+                      {employeeIdentifiers.map((entry) => {
+                        const matched = matchIdentifierRecord(entry, identifiersList);
+                        const info = getAppDisplayInfo(entry.appType);
+                        const displayName =
+                          matched?.name_ar || matched?.name || entry.code || info.label;
+                        const copyKey = `appid-${entry.appType}-${entry.code}`;
+                        return (
+                          <button
+                            key={copyKey}
+                            type='button'
+                            title={`نسخ رقم المعرّف: ${entry.code}`}
+                            onClick={() => entry.code && copyToClipboard(entry.code, copyKey)}
+                            className='flex cursor-pointer items-center justify-between gap-2 text-right transition-opacity hover:opacity-80'
+                          >
+                            <div className='flex min-w-0 items-center gap-2.5'>
+                              <div className='relative size-9 shrink-0'>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={matched?.avatar || info.logo}
+                                  alt={displayName}
+                                  referrerPolicy='no-referrer'
+                                  className='size-full rounded-full border border-border/70 bg-white object-cover'
+                                />
+                                {matched?.avatar && (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={info.logo}
+                                    alt={info.label}
+                                    className='absolute -right-0.5 -bottom-0.5 size-4 rounded-full border border-background bg-white object-cover shadow-xs'
+                                  />
+                                )}
+                              </div>
+                              <span className='truncate text-sm font-extrabold text-foreground'>
+                                {displayName}
+                              </span>
+                            </div>
+                            {copiedField === copyKey ? (
+                              <Check className='size-4 shrink-0 text-emerald-600' />
+                            ) : (
+                              <Copy className='size-3.5 shrink-0 text-muted-foreground/45' />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
-                </button>
+                </div>
               )}
 
               {/* Vehicle */}
