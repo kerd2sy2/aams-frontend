@@ -10,7 +10,7 @@ import { LoadingButton } from '@/components/ui/loading-button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ManualEntryCardsGridSkeleton } from '@/components/aams/dashboard-skeleton';
+import { ManualEntryRosterSkeleton } from '@/components/aams/dashboard-skeleton';
 import {
   ManualIdentifierPickerDialog,
   ManualIdentifierTrigger,
@@ -45,6 +45,7 @@ import {
   Bike,
   Calendar,
   CheckCircle2,
+  ClipboardList,
   Fuel,
   KeyRound,
   Package,
@@ -275,6 +276,7 @@ export default function ManualOrdersEntryPage() {
   );
 
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
+  const [rosterFilter, setRosterFilter] = useState<'all' | 'missing' | 'complete'>('all');
   const [lastFocusedEmployeeId, setLastFocusedEmployeeId] = useState<string | null>(null);
   const cardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [activeCol, setActiveCol] = useState<GridColKey>('orders_count');
@@ -737,7 +739,6 @@ export default function ManualOrdersEntryPage() {
   const handleSelectEmployee = (emp: Employee) => {
     pendingAutoFocusEmpRef.current = emp.id;
     setSelectedEmployee(emp);
-    setHeaderSearch('');
   };
 
   const handleDateChange = (rowId: string, newDate: string) => {
@@ -938,19 +939,65 @@ export default function ManualOrdersEntryPage() {
     return { orders, km, fuel };
   }, [rows]);
 
-  const showSearchResultsOverlay = Boolean(selectedEmployee && headerSearch.trim().length > 0);
+  const rosterItems = useMemo(() => {
+    return filteredEmployees.map((emp) => {
+      const isWorking =
+        workingSet.has(String(emp.id)) || Boolean(emp.is_working || emp.is_shift_active);
+      const recordedDays = recordedDaysByEmp.get(String(emp.id));
+      let coveredCount = 0;
+      expectedDateKeys.forEach((dk) => {
+        if (recordedDays?.has(dk) || absentDaysMap[`${emp.id}:${dk}`]) {
+          coveredCount++;
+        }
+      });
+      const missingDays = Math.max(0, expectedDateKeys.length - coveredCount);
+      const needsRedFrame = !isWorking && missingDays > 0;
+      return { emp, isWorking, coveredCount, missingDays, needsRedFrame };
+    });
+  }, [filteredEmployees, workingSet, recordedDaysByEmp, expectedDateKeys, absentDaysMap]);
 
-  // Scroll back to the exact delegate card after saving / returning to the list
+  const rosterSummary = useMemo(() => {
+    let missing = 0;
+    let complete = 0;
+    rosterItems.forEach((item) => {
+      if (item.needsRedFrame) {
+        missing++;
+      } else {
+        complete++;
+      }
+    });
+    const firstMissingEmployee = rosterItems.find((item) => item.needsRedFrame)?.emp ?? null;
+    return {
+      all: rosterItems.length,
+      missing,
+      complete,
+      firstMissingEmployee
+    };
+  }, [rosterItems]);
+
+  const visibleRoster = useMemo(() => {
+    if (rosterFilter === 'missing') return rosterItems.filter((item) => item.needsRedFrame);
+    if (rosterFilter === 'complete') return rosterItems.filter((item) => !item.needsRedFrame);
+    return rosterItems;
+  }, [rosterItems, rosterFilter]);
+
+  const selectedEmployeeMeta = useMemo(() => {
+    if (!selectedEmployee) return null;
+    return (
+      rosterItems.find((item) => String(item.emp.id) === String(selectedEmployee.id)) || null
+    );
+  }, [rosterItems, selectedEmployee]);
+
+  // Scroll back to the exact delegate row after saving
   useEffect(() => {
-    if (selectedEmployee || !lastFocusedEmployeeId) return;
+    if (!lastFocusedEmployeeId) return;
     let raf1 = 0;
     let raf2 = 0;
     raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
         const el = cardRefs.current[lastFocusedEmployeeId];
         if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          el.focus({ preventScroll: true });
+          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
       });
     });
@@ -958,20 +1005,26 @@ export default function ManualOrdersEntryPage() {
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
     };
-  }, [selectedEmployee, lastFocusedEmployeeId, filteredEmployees.length]);
+  }, [lastFocusedEmployeeId, visibleRoster.length]);
 
   return (
     <PageContainer>
-      <div className='flex flex-1 flex-col gap-4' dir={dir}>
-        {/* Single-Row Clean Toolbar */}
+      <div className='flex flex-1 flex-col gap-3' dir={dir}>
+        {/* Single-Row Clean Page Header */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-2.5'>
             <h1 className='text-xl font-black tracking-tight text-foreground'>
               الإدخال اليدوي للطلبات
             </h1>
-            {selectedEmployee && (
-              <Badge className='rounded-full bg-[#e15200]/15 px-3 py-1 text-xs font-bold text-[#e15200] hover:bg-[#e15200]/15 dark:text-[#ff8d4c]'>
-                {selectedEmployee.name}
+            <Badge
+              variant='secondary'
+              className='rounded-full px-2.5 py-0.5 font-mono text-xs font-bold'
+            >
+              {rosterSummary.all} مندوب
+            </Badge>
+            {rosterSummary.missing > 0 && (
+              <Badge className='rounded-full bg-red-500/12 px-2.5 py-0.5 text-xs font-bold text-red-700 hover:bg-red-500/12 dark:text-red-300'>
+                {rosterSummary.missing} ناقص أيام
               </Badge>
             )}
           </div>
@@ -997,105 +1050,82 @@ export default function ManualOrdersEntryPage() {
                 onClick={() => {
                   if (selectedEmployee?.id) setLastFocusedEmployeeId(String(selectedEmployee.id));
                   setSelectedEmployee(null);
-                  setHeaderSearch('');
                 }}
-                className='min-h-10 gap-1.5 rounded-full px-4 font-bold'
+                className='min-h-10 gap-1.5 rounded-full px-4 font-bold lg:hidden'
               >
-                <span>تغيير المندوب</span>
+                <span>قائمة المناديب</span>
                 <ArrowLeft className='size-3.5 ltr:rotate-180' />
               </Button>
             )}
           </div>
         </div>
 
-        {/* Live Search Results When Searching Another Delegate While One Is Already Selected */}
-        {showSearchResultsOverlay && (
-          <div className='rounded-2xl border border-[#e15200]/35 bg-card p-3 shadow-sm'>
-            <div className='mb-2 flex items-center justify-between text-xs font-bold text-muted-foreground'>
-              <span>نتائج البحث ({filteredEmployees.length}) — اضغط للانتقال مباشرة:</span>
-              <button
-                type='button'
-                onClick={() => setHeaderSearch('')}
-                className='cursor-pointer text-[#e15200] hover:underline'
-              >
-                مسح البحث
-              </button>
-            </div>
-            {filteredEmployees.length === 0 ? (
-              <p className='py-3 text-center text-xs font-semibold text-muted-foreground'>
-                لا يوجد مندوب مطابق للبحث «{headerSearch}»
-              </p>
-            ) : (
-              <div className='grid max-h-[220px] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3'>
-                {filteredEmployees.slice(0, 18).map((emp) => {
-                  const isCurrent = selectedEmployee?.id === emp.id;
-                  return (
-                    <button
-                      key={emp.id}
-                      type='button'
-                      onClick={() => handleSelectEmployee(emp)}
-                      className={cn(
-                        'flex min-h-12 cursor-pointer items-center justify-between gap-2.5 rounded-xl border p-2.5 text-start transition-all active:scale-[0.99]',
-                        isCurrent
-                          ? 'border-[#e15200] bg-[#e15200]/10'
-                          : 'border-border/80 bg-background hover:border-[#e15200]/45 hover:bg-muted/40'
-                      )}
-                    >
-                      <div className='flex min-w-0 items-center gap-2.5'>
-                        <Avatar className='size-9 shrink-0'>
-                          <AvatarImage src={emp.personal_image} alt={emp.name} />
-                          <AvatarFallback className='text-xs font-bold'>
-                            {emp.name?.slice(0, 2)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className='min-w-0'>
-                          <p className='truncate text-sm font-bold text-foreground'>{emp.name}</p>
-                          <p className='truncate font-mono text-[11px] text-muted-foreground'>
-                            {emp.motorcycle_number || emp.national_id || '—'}
-                          </p>
-                        </div>
-                      </div>
-                      {emp.key_number && (
-                        <Badge variant='secondary' className='shrink-0 font-mono text-xs font-bold'>
-                          #{emp.key_number}
-                        </Badge>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+        {/* Unified Master-Detail Split Ledger Card */}
+        <div className='flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-border bg-card shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none lg:grid lg:grid-cols-[310px_minmax(0,1fr)]'>
+          {/* Right Rail: Compact Interactive Delegate Roster */}
+          <aside
+            className={cn(
+              'min-h-0 flex-col border-b border-border/70 bg-muted/15 lg:border-b-0 lg:border-e',
+              selectedEmployee ? 'hidden lg:flex' : 'flex flex-1'
             )}
-          </div>
-        )}
+          >
+            {/* Roster Filter Pills */}
+            <div className='flex items-center gap-1.5 border-b border-border/70 px-3 py-2.5'>
+              {(
+                [
+                  { id: 'all', label: 'الكل', count: rosterSummary.all },
+                  { id: 'missing', label: 'ناقص', count: rosterSummary.missing },
+                  { id: 'complete', label: 'مكتمل', count: rosterSummary.complete }
+                ] as const
+              ).map((tab) => {
+                const isActive = rosterFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type='button'
+                    onClick={() => setRosterFilter(tab.id)}
+                    className={cn(
+                      'flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-bold transition-all',
+                      isActive
+                        ? tab.id === 'missing'
+                          ? 'bg-red-600 text-white shadow-xs'
+                          : 'bg-foreground text-background shadow-xs'
+                        : 'bg-background/80 text-muted-foreground hover:bg-background hover:text-foreground'
+                    )}
+                  >
+                    <span>{tab.label}</span>
+                    <span className='font-mono opacity-80'>({tab.count})</span>
+                  </button>
+                );
+              })}
+            </div>
 
-        {/* Idle State: Clean Delegates Grid (Filtered by Unified Header Search) */}
-        {!selectedEmployee && (
-          <>
-            {isLoadingCards ? (
-              <ManualEntryCardsGridSkeleton count={16} />
-            ) : filteredEmployees.length === 0 ? (
-              <div className='flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-14 text-center'>
-                <Users className='size-8 text-muted-foreground/60' />
-                <p className='text-sm font-bold text-muted-foreground'>
-                  لا يوجد مندوب مطابق للبحث
-                </p>
-              </div>
-            ) : (
-              <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
-                {filteredEmployees.map((emp) => {
-                  const isWorking =
-                    workingSet.has(String(emp.id)) ||
-                    Boolean(emp.is_working || emp.is_shift_active);
-                  const recordedDays = recordedDaysByEmp.get(String(emp.id));
-                  let coveredCount = 0;
-                  expectedDateKeys.forEach((dk) => {
-                    if (recordedDays?.has(dk) || absentDaysMap[`${emp.id}:${dk}`]) {
-                      coveredCount++;
-                    }
-                  });
-                  const missingDays = Math.max(0, expectedDateKeys.length - coveredCount);
-                  const needsRedFrame = !isWorking && missingDays > 0;
-
+            {/* Roster Rows */}
+            <div className='flex-1 divide-y divide-border/50 overflow-y-auto lg:max-h-[calc(100vh-250px)]'>
+              {isLoadingCards ? (
+                <ManualEntryRosterSkeleton count={10} />
+              ) : visibleRoster.length === 0 ? (
+                <div className='flex flex-col items-center justify-center gap-2 px-4 py-14 text-center'>
+                  <Users className='size-7 text-muted-foreground/55' />
+                  <p className='text-xs font-bold text-muted-foreground'>
+                    لا يوجد مندوب مطابق للبحث أو الفلتر
+                  </p>
+                  {(headerSearch.trim() || rosterFilter !== 'all') && (
+                    <button
+                      type='button'
+                      onClick={() => {
+                        setHeaderSearch('');
+                        setRosterFilter('all');
+                      }}
+                      className='cursor-pointer text-xs font-bold text-[#e15200] hover:underline'
+                    >
+                      عرض جميع المناديب
+                    </button>
+                  )}
+                </div>
+              ) : (
+                visibleRoster.map(({ emp, isWorking, missingDays, needsRedFrame }) => {
+                  const isSelected = String(selectedEmployee?.id) === String(emp.id);
                   const isLastFocused = lastFocusedEmployeeId === String(emp.id);
 
                   return (
@@ -1107,403 +1137,522 @@ export default function ManualOrdersEntryPage() {
                       type='button'
                       onClick={() => handleSelectEmployee(emp)}
                       className={cn(
-                        'flex min-h-[92px] w-full cursor-pointer flex-col justify-between gap-2 rounded-2xl border p-3 text-start transition-all active:scale-[0.99]',
-                        needsRedFrame
-                          ? 'border-2 border-red-500/80 bg-red-500/[0.05] hover:bg-red-500/[0.08]'
-                          : 'border-border/80 bg-card hover:border-[#e15200]/50 hover:bg-muted/35',
-                        isLastFocused &&
-                          'ring-2 ring-emerald-500 ring-offset-2 ring-offset-background'
+                        'flex w-full cursor-pointer items-center justify-between gap-2.5 px-3.5 py-2.5 text-start transition-colors',
+                        isSelected
+                          ? 'border-s-4 border-s-[#e15200] bg-[#e15200]/[0.09]'
+                          : needsRedFrame
+                            ? 'bg-red-500/[0.04] hover:bg-red-500/[0.08]'
+                            : 'hover:bg-muted/50',
+                        !isSelected &&
+                          isLastFocused &&
+                          'bg-emerald-500/[0.06] ring-1 ring-inset ring-emerald-500/60'
                       )}
                     >
-                      <div className='flex w-full items-center justify-between gap-2.5'>
-                        <div className='flex min-w-0 flex-1 items-center gap-2.5'>
-                          <Avatar className='size-10 shrink-0 border border-border'>
-                            <AvatarImage src={emp.personal_image} alt={emp.name} />
-                            <AvatarFallback className='bg-[#212121] text-xs font-bold text-white dark:bg-[#f5f5f5] dark:text-[#141416]'>
-                              {emp.name?.slice(0, 2)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className='min-w-0 flex-1'>
-                            <p className='truncate text-sm font-extrabold text-foreground'>
+                      <div className='flex min-w-0 flex-1 items-center gap-2.5'>
+                        <Avatar className='size-9 shrink-0 border border-border/80'>
+                          <AvatarImage src={emp.personal_image} alt={emp.name} />
+                          <AvatarFallback className='bg-[#212121] text-[11px] font-bold text-white dark:bg-[#f5f5f5] dark:text-[#141416]'>
+                            {emp.name?.slice(0, 2)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className='min-w-0 flex-1'>
+                          <div className='flex items-center gap-1.5'>
+                            <p
+                              className={cn(
+                                'truncate text-[13px] font-extrabold',
+                                isSelected ? 'text-[#e15200] dark:text-[#ff8d4c]' : 'text-foreground'
+                              )}
+                            >
                               {emp.name}
                             </p>
-                            <div className='mt-0.5 flex items-center gap-2 text-xs text-muted-foreground'>
+                          </div>
+                          <div className='mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground'>
+                            {emp.key_number && (
+                              <span className='font-mono font-bold text-[#e15200] dark:text-[#ff8d4c]'>
+                                #{emp.key_number}
+                              </span>
+                            )}
+                            <span className='inline-flex items-center gap-1 truncate font-mono'>
                               {emp.motorcycle_number ? (
-                                <span className='inline-flex items-center gap-1 truncate font-mono'>
+                                <>
                                   <Bike className='size-3 shrink-0' />
                                   {emp.motorcycle_number}
-                                </span>
+                                </>
                               ) : (
-                                <span className='truncate font-mono'>{emp.national_id || '—'}</span>
+                                emp.national_id || '—'
                               )}
-                            </div>
+                            </span>
                           </div>
                         </div>
-                        {emp.key_number && (
-                          <Badge
-                            variant='outline'
-                            className='shrink-0 border-[#e15200]/35 bg-[#e15200]/10 font-mono text-xs font-bold text-[#e15200] dark:text-[#ff8d4c]'
-                          >
-                            #{emp.key_number}
-                          </Badge>
-                        )}
                       </div>
 
-                      <div className='flex w-full items-center justify-between gap-2'>
+                      <div className='shrink-0'>
                         {isWorking ? (
-                          <span className='rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300'>
-                            يعمل الآن
+                          <span className='inline-flex rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300'>
+                            يعمل
                           </span>
                         ) : missingDays > 0 ? (
-                          <span className='rounded-full bg-red-500/15 px-2.5 py-0.5 text-[11px] font-bold text-red-700 dark:text-red-300'>
-                            ناقص {missingDays} {missingDays === 1 ? 'يوم' : 'أيام'} غير مسجلة
+                          <span className='inline-flex rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300'>
+                            ناقص {missingDays}
                           </span>
                         ) : (
-                          <span className='rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300'>
-                            مكتمل ({expectedDateKeys.length}/{expectedDateKeys.length})
+                          <span className='inline-flex rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300'>
+                            مكتمل
                           </span>
                         )}
                       </div>
                     </button>
                   );
-                })}
+                })
+              )}
+            </div>
+          </aside>
+
+          {/* Left Workspace Pane: Readiness Overview OR Live Excel Entry Ledger */}
+          <section
+            className={cn(
+              'min-h-0 min-w-0 flex-1 flex-col bg-card',
+              !selectedEmployee ? 'hidden lg:flex' : 'flex'
+            )}
+          >
+            {!selectedEmployee ? (
+              <div className='flex flex-1 flex-col items-center justify-center p-6 text-center lg:p-10'>
+                <div className='flex w-full max-w-lg flex-col items-center gap-5'>
+                  <div className='flex size-14 items-center justify-center rounded-2xl bg-[#e15200]/12 text-[#e15200] dark:text-[#ff8d4c]'>
+                    <ClipboardList className='size-7' />
+                  </div>
+
+                  <div className='space-y-1.5'>
+                    <h2 className='text-lg font-black text-foreground'>
+                      اختر مندوباً من القائمة لفتح دفتر الإدخال السريع
+                    </h2>
+                    <p className='text-xs font-semibold text-muted-foreground'>
+                      جميع المناديب والأيام غير المسجلة لشهر{' '}
+                      <span className='font-mono font-bold text-foreground'>{selectedMonth}</span>{' '}
+                      تظهر مباشرة في القائمة الجانبية
+                    </p>
+                  </div>
+
+                  <div className='grid w-full grid-cols-3 gap-2.5'>
+                    <div className='rounded-2xl border border-border/80 bg-muted/25 p-3'>
+                      <p className='text-[11px] font-bold text-muted-foreground'>إجمالي المناديب</p>
+                      <p className='mt-1 font-mono text-2xl font-black text-foreground'>
+                        {rosterSummary.all}
+                      </p>
+                    </div>
+                    <div className='rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] p-3'>
+                      <p className='text-[11px] font-bold text-emerald-700 dark:text-emerald-300'>
+                        مكتمل / يعمل
+                      </p>
+                      <p className='mt-1 font-mono text-2xl font-black text-emerald-700 dark:text-emerald-300'>
+                        {rosterSummary.complete}
+                      </p>
+                    </div>
+                    <div className='rounded-2xl border border-red-500/25 bg-red-500/[0.06] p-3'>
+                      <p className='text-[11px] font-bold text-red-700 dark:text-red-300'>
+                        ناقص أيام
+                      </p>
+                      <p className='mt-1 font-mono text-2xl font-black text-red-700 dark:text-red-300'>
+                        {rosterSummary.missing}
+                      </p>
+                    </div>
+                  </div>
+
+                  {(rosterSummary.firstMissingEmployee || visibleRoster[0]?.emp) && (
+                    <Button
+                      type='button'
+                      onClick={() =>
+                        handleSelectEmployee(
+                          rosterSummary.firstMissingEmployee || visibleRoster[0].emp
+                        )
+                      }
+                      className='h-11 gap-2 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-6 text-sm font-extrabold text-white shadow-sm hover:opacity-95'
+                    >
+                      <span>
+                        {rosterSummary.firstMissingEmployee
+                          ? `فتح أول مندوب ناقص: ${rosterSummary.firstMissingEmployee.name}`
+                          : `فتح أول مندوب: ${visibleRoster[0].emp.name}`}
+                      </span>
+                      <ArrowLeft className='size-4 ltr:rotate-180' />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className='flex min-h-0 flex-1 flex-col'>
+                {/* Integrated Top Delegate Summary & Actions Strip */}
+                <div className='flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-muted/20 px-4 py-3'>
+                  <div className='flex flex-wrap items-center gap-3'>
+                    <div className='flex items-center gap-2.5'>
+                      <Avatar className='size-10 border border-border'>
+                        <AvatarImage
+                          src={selectedEmployee.personal_image}
+                          alt={selectedEmployee.name}
+                        />
+                        <AvatarFallback className='bg-[#212121] text-xs font-bold text-white dark:bg-[#f5f5f5] dark:text-[#141416]'>
+                          {selectedEmployee.name?.slice(0, 2)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <div className='flex flex-wrap items-center gap-1.5'>
+                          <h2 className='text-sm font-black text-foreground'>
+                            {selectedEmployee.name}
+                          </h2>
+                          {selectedEmployee.key_number && (
+                            <Badge
+                              variant='outline'
+                              className='border-[#e15200]/35 bg-[#e15200]/10 font-mono text-[11px] font-bold text-[#e15200] dark:text-[#ff8d4c]'
+                            >
+                              <KeyRound className='me-1 size-3' />#{selectedEmployee.key_number}
+                            </Badge>
+                          )}
+                          {selectedEmployeeMeta && !selectedEmployeeMeta.isWorking && selectedEmployeeMeta.missingDays > 0 && (
+                            <Badge className='bg-red-500/15 text-[11px] font-bold text-red-700 hover:bg-red-500/15 dark:text-red-300'>
+                              ناقص {selectedEmployeeMeta.missingDays} أيام
+                            </Badge>
+                          )}
+                        </div>
+                        <div className='mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold'>
+                          <span className='inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400'>
+                            <Package className='size-3.5' />
+                            الطلبات: <strong className='font-mono text-xs'>{formTotals.orders}</strong>
+                          </span>
+                          <span className='inline-flex items-center gap-1 text-sky-600 dark:text-sky-400'>
+                            <Route className='size-3.5' />
+                            المسافة: <strong className='font-mono text-xs'>{formTotals.km.toFixed(1)}</strong> كم
+                          </span>
+                          <span className='inline-flex items-center gap-1 text-amber-600 dark:text-amber-400'>
+                            <Fuel className='size-3.5' />
+                            البنزين: <strong className='font-mono text-xs'>{formTotals.fuel.toFixed(1)}</strong> ر.س
+                          </span>
+                          <span className='inline-flex items-center gap-1 text-muted-foreground'>
+                            <CheckCircle2 className='size-3.5 text-emerald-600' />
+                            مسجل مسبقاً:{' '}
+                            <strong className='font-mono text-foreground'>{sessionsByDate.size}</strong> يوم
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='icon'
+                      onClick={() => void refetchEmployeeHistory()}
+                      className='size-9 rounded-xl'
+                      aria-label='تحديث'
+                    >
+                      <RefreshCw className={cn('size-4', isLoadingHistory && 'animate-spin')} />
+                    </Button>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      onClick={handleAddNextDayRow}
+                      className='h-9 gap-1 rounded-xl font-bold'
+                    >
+                      <Plus className='size-3.5' />
+                      <span>+ يوم</span>
+                    </Button>
+                    <Button
+                      type='button'
+                      variant='secondary'
+                      size='sm'
+                      onClick={handleAddWeekDays}
+                      className='h-9 rounded-xl font-bold'
+                    >
+                      +7 أيام
+                    </Button>
+                    <LoadingButton
+                      type='button'
+                      loading={saveMutation.isPending}
+                      loadingLabel='جاري الحفظ...'
+                      onClick={() => saveMutation.mutate()}
+                      className='h-9 gap-1.5 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-4 font-extrabold text-white hover:opacity-95'
+                    >
+                      <Save className='size-4' />
+                      <span>حفظ واعتماد</span>
+                    </LoadingButton>
+                  </div>
+                </div>
+
+                {/* Vertical Tab Hint Bar */}
+                <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-background/60 px-4 py-1.5 text-[11px] font-semibold text-muted-foreground'>
+                  <span>
+                    ترتيب الإدخال السريع:{' '}
+                    <strong className='text-emerald-600 dark:text-emerald-400'>1. الطلبات</strong> ←{' '}
+                    <strong className='text-sky-600 dark:text-sky-400'>2. المسافات</strong> ←{' '}
+                    <strong className='text-amber-600 dark:text-amber-400'>3. البنزين</strong>
+                  </span>
+                  <span className='rounded-full bg-muted px-2.5 py-0.5 font-mono text-[11px]'>
+                    Tab / Enter = السطر التالي في نفس العمود ↓
+                  </span>
+                </div>
+
+                {/* Clean Excel-Grade Entry Table Inside the Big Card */}
+                <div className='flex-1 overflow-auto overscroll-contain lg:max-h-[calc(100vh-330px)]'>
+                  <Table>
+                    <TableHeader>
+                      <TableRow className='bg-muted/45 hover:bg-muted/45'>
+                        <TableHead className='w-[44px] text-center font-mono text-xs'>#</TableHead>
+                        <TableHead className='min-w-[165px] text-xs font-bold'>
+                          اليوم / التاريخ
+                        </TableHead>
+                        <TableHead
+                          className={cn(
+                            'min-w-[120px] text-center text-xs font-extrabold transition-colors',
+                            activeCol === 'orders_count' &&
+                              'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          )}
+                        >
+                          1. الطلبات ↓
+                        </TableHead>
+                        <TableHead
+                          className={cn(
+                            'min-w-[120px] text-center text-xs font-extrabold transition-colors',
+                            activeCol === 'distance' &&
+                              'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                          )}
+                        >
+                          2. المسافة (كم) ↓
+                        </TableHead>
+                        <TableHead
+                          className={cn(
+                            'min-w-[120px] text-center text-xs font-extrabold transition-colors',
+                            activeCol === 'fuel_cost' &&
+                              'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          )}
+                        >
+                          3. البنزين (ر.س) ↓
+                        </TableHead>
+                        <TableHead className='min-w-[215px] text-xs font-bold'>
+                          المعرف والتطبيق
+                        </TableHead>
+                        <TableHead className='w-[105px] text-center text-xs font-bold'>
+                          إجراء
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rows.map((row, idx) => {
+                        const existingForDay = sessionsByDate.get(row.date);
+                        const hasExisting = Boolean(existingForDay && existingForDay.length > 0);
+                        const rowAbsentReason =
+                          absentDaysMap[`${selectedEmployee.id}:${row.date}`] || '';
+                        const isAllZero =
+                          !hasExisting &&
+                          (!row.orders_count || Number(row.orders_count) === 0) &&
+                          (!row.distance || Number(row.distance) === 0) &&
+                          (!row.fuel_cost || Number(row.fuel_cost) === 0);
+                        const isEmpWorkingToday =
+                          row.date === todayStr &&
+                          (workingSet.has(String(selectedEmployee.id)) ||
+                            Boolean(
+                              selectedEmployee.is_working || selectedEmployee.is_shift_active
+                            ));
+                        const isRowRed = isAllZero && !rowAbsentReason && !isEmpWorkingToday;
+
+                        return (
+                          <TableRow
+                            key={row.id}
+                            className={cn(
+                              'transition-colors',
+                              isRowRed
+                                ? 'bg-red-500/[0.06] ring-1 ring-inset ring-red-500/40'
+                                : rowAbsentReason
+                                  ? 'bg-amber-500/[0.06]'
+                                  : hasExisting && 'bg-emerald-500/[0.04]'
+                            )}
+                          >
+                            <TableCell className='text-center font-mono text-xs font-bold text-muted-foreground'>
+                              {idx + 1}
+                            </TableCell>
+
+                            <TableCell className='py-2'>
+                              <div className='flex items-center gap-2'>
+                                <Input
+                                  type='date'
+                                  value={row.date}
+                                  onChange={(e) => handleDateChange(row.id, e.target.value)}
+                                  className='h-9 w-[132px] rounded-lg font-mono text-xs font-bold'
+                                />
+                                <div className='flex flex-col'>
+                                  <span className='text-[11px] font-bold whitespace-nowrap text-foreground'>
+                                    {formatArabicDayName(row.date)}
+                                  </span>
+                                  {hasExisting && (
+                                    <span className='text-[10px] font-bold text-emerald-600 dark:text-emerald-400'>
+                                      مسجل
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </TableCell>
+
+                            {/* 1. Orders Column */}
+                            <TableCell
+                              className={cn(
+                                'py-2',
+                                activeCol === 'orders_count' && 'bg-emerald-500/[0.04]'
+                              )}
+                            >
+                              <Input
+                                ref={(el) => {
+                                  cellRefs.current.orders_count[idx] = el;
+                                }}
+                                type='text'
+                                inputMode='numeric'
+                                placeholder='0'
+                                value={row.orders_count}
+                                onFocus={() => setActiveCol('orders_count')}
+                                onKeyDown={(e) => handleCellKeyDown(e, 'orders_count', idx)}
+                                onChange={(e) =>
+                                  handleRowChange(row.id, 'orders_count', e.target.value)
+                                }
+                                className='h-9 rounded-lg text-center font-mono text-base font-extrabold focus-visible:ring-emerald-500 md:text-sm'
+                              />
+                            </TableCell>
+
+                            {/* 2. Distance Column */}
+                            <TableCell
+                              className={cn(
+                                'py-2',
+                                activeCol === 'distance' && 'bg-sky-500/[0.04]'
+                              )}
+                            >
+                              <Input
+                                ref={(el) => {
+                                  cellRefs.current.distance[idx] = el;
+                                }}
+                                type='text'
+                                inputMode='decimal'
+                                placeholder='0'
+                                value={row.distance}
+                                onFocus={() => setActiveCol('distance')}
+                                onKeyDown={(e) => handleCellKeyDown(e, 'distance', idx)}
+                                onChange={(e) =>
+                                  handleRowChange(row.id, 'distance', e.target.value)
+                                }
+                                className='h-9 rounded-lg text-center font-mono text-base font-bold focus-visible:ring-sky-500 md:text-sm'
+                              />
+                            </TableCell>
+
+                            {/* 3. Fuel Column */}
+                            <TableCell
+                              className={cn(
+                                'py-2',
+                                activeCol === 'fuel_cost' && 'bg-amber-500/[0.04]'
+                              )}
+                            >
+                              <Input
+                                ref={(el) => {
+                                  cellRefs.current.fuel_cost[idx] = el;
+                                }}
+                                type='text'
+                                inputMode='decimal'
+                                placeholder='0'
+                                value={row.fuel_cost}
+                                onFocus={() => setActiveCol('fuel_cost')}
+                                onKeyDown={(e) => handleCellKeyDown(e, 'fuel_cost', idx)}
+                                onChange={(e) =>
+                                  handleRowChange(row.id, 'fuel_cost', e.target.value)
+                                }
+                                className='h-9 rounded-lg text-center font-mono text-base font-bold focus-visible:ring-amber-500 md:text-sm'
+                              />
+                            </TableCell>
+
+                            {/* 4. Identifier & App Column */}
+                            <TableCell className='py-2'>
+                              {(() => {
+                                const currentVal = makeIdentifierValue(
+                                  row.application_type,
+                                  row.application_id
+                                );
+                                const defaultVal = makeIdentifierValue(
+                                  selectedDefaultApp.application_type,
+                                  selectedDefaultApp.application_id
+                                );
+                                const isDifferentFromDefault =
+                                  Boolean(row.application_id || row.application_type) &&
+                                  currentVal !== defaultVal;
+                                const matchedOpt =
+                                  identifierLookup.byVal.get(currentVal) ||
+                                  (row.application_id
+                                    ? identifierLookup.byCode.get(row.application_id)
+                                    : undefined);
+
+                                return (
+                                  <ManualIdentifierTrigger
+                                    rowAppType={row.application_type}
+                                    rowAppId={row.application_id}
+                                    matchedOption={matchedOpt}
+                                    appLabel={formatAppLabel(row.application_type)}
+                                    isDifferentFromDefault={isDifferentFromDefault}
+                                    onClick={() => setPickerRow(row)}
+                                  />
+                                );
+                              })()}
+                            </TableCell>
+
+                            <TableCell className='py-2 text-center'>
+                              <div className='inline-flex items-center justify-center gap-1'>
+                                <Button
+                                  type='button'
+                                  size='sm'
+                                  variant='outline'
+                                  onClick={() => openAbsenceModal(selectedEmployee, row.date)}
+                                  className={cn(
+                                    'h-8 gap-1 rounded-lg px-2 text-[11px] font-bold',
+                                    rowAbsentReason
+                                      ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                      : 'border-red-500/40 text-red-600 hover:bg-red-500/10 dark:text-red-400'
+                                  )}
+                                >
+                                  <UserX className='size-3.5' />
+                                  <span>{rowAbsentReason ? 'غائب' : 'غياب'}</span>
+                                </Button>
+                                <Button
+                                  type='button'
+                                  variant='ghost'
+                                  size='icon'
+                                  disabled={rows.length <= 1}
+                                  onClick={() => handleRemoveRow(row.id)}
+                                  className='size-8 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive'
+                                  aria-label='حذف السطر'
+                                >
+                                  <Trash2 className='size-4' />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                    <TableFooter>
+                      <TableRow className='bg-muted/50 font-extrabold'>
+                        <TableCell colSpan={2} className='text-xs'>
+                          الإجمالي ({rows.length} أيام)
+                        </TableCell>
+                        <TableCell className='text-center font-mono text-sm text-emerald-600 dark:text-emerald-400'>
+                          {formTotals.orders} طلب
+                        </TableCell>
+                        <TableCell className='text-center font-mono text-sm text-sky-600 dark:text-sky-400'>
+                          {formTotals.km.toFixed(1)} كم
+                        </TableCell>
+                        <TableCell className='text-center font-mono text-sm text-amber-600 dark:text-amber-400'>
+                          {formTotals.fuel.toFixed(1)} ر.س
+                        </TableCell>
+                        <TableCell colSpan={2}></TableCell>
+                      </TableRow>
+                    </TableFooter>
+                  </Table>
+                </div>
               </div>
             )}
-          </>
-        )}
-
-        {/* Active Entry Workspace */}
-        {selectedEmployee && (
-          <div className='flex flex-1 flex-col gap-3'>
-            {/* Compact Single-Line Summary & Actions Strip */}
-            <div className='flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card px-4 py-3'>
-              <div className='flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-bold'>
-                {selectedEmployee.key_number && (
-                  <span className='inline-flex items-center gap-1 font-mono text-foreground'>
-                    <KeyRound className='size-3.5 text-muted-foreground' />
-                    مفتاح #{selectedEmployee.key_number}
-                  </span>
-                )}
-                <span className='inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400'>
-                  <Package className='size-3.5' />
-                  الطلبات: <strong className='font-mono text-sm'>{formTotals.orders}</strong>
-                </span>
-                <span className='inline-flex items-center gap-1.5 text-sky-600 dark:text-sky-400'>
-                  <Route className='size-3.5' />
-                  المسافة: <strong className='font-mono text-sm'>{formTotals.km.toFixed(1)}</strong> كم
-                </span>
-                <span className='inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400'>
-                  <Fuel className='size-3.5' />
-                  البنزين: <strong className='font-mono text-sm'>{formTotals.fuel.toFixed(1)}</strong> ر.س
-                </span>
-                <span className='inline-flex items-center gap-1 text-muted-foreground'>
-                  <CheckCircle2 className='size-3.5 text-emerald-600' />
-                  مسجل مسبقاً: <strong className='font-mono text-foreground'>{sessionsByDate.size}</strong> يوم
-                </span>
-              </div>
-
-              <div className='flex flex-wrap items-center gap-2'>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon'
-                  onClick={() => void refetchEmployeeHistory()}
-                  className='size-10 rounded-xl'
-                  aria-label='تحديث'
-                >
-                  <RefreshCw className={cn('size-4', isLoadingHistory && 'animate-spin')} />
-                </Button>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={handleAddNextDayRow}
-                  className='h-10 gap-1 rounded-xl font-bold'
-                >
-                  <Plus className='size-4' />
-                  <span>+ يوم</span>
-                </Button>
-                <Button
-                  type='button'
-                  variant='secondary'
-                  size='sm'
-                  onClick={handleAddWeekDays}
-                  className='h-10 rounded-xl font-bold'
-                >
-                  +7 أيام
-                </Button>
-                <LoadingButton
-                  type='button'
-                  loading={saveMutation.isPending}
-                  loadingLabel='جاري الحفظ...'
-                  onClick={() => saveMutation.mutate()}
-                  className='h-10 gap-1.5 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-4 font-extrabold text-white hover:opacity-95'
-                >
-                  <Save className='size-4' />
-                  <span>حفظ واعتماد</span>
-                </LoadingButton>
-              </div>
-            </div>
-
-            {/* Vertical Tab Hint Bar */}
-            <div className='flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-semibold text-muted-foreground'>
-              <span>
-                ترتيب الإدخال السريع: <strong className='text-emerald-600 dark:text-emerald-400'>1. الطلبات</strong> ←{' '}
-                <strong className='text-sky-600 dark:text-sky-400'>2. المسافات</strong> ←{' '}
-                <strong className='text-amber-600 dark:text-amber-400'>3. البنزين</strong>
-              </span>
-              <span className='rounded-full bg-muted px-2.5 py-0.5 font-mono text-[11px]'>
-                Tab / Enter = السطر التالي في نفس العمود ↓
-              </span>
-            </div>
-
-            {/* Clean Excel-Grade Entry Table */}
-            <div className='flex-1 overflow-x-auto overscroll-x-contain rounded-2xl border border-border/80 bg-card'>
-              <Table>
-                <TableHeader>
-                  <TableRow className='bg-muted/40 hover:bg-muted/40'>
-                    <TableHead className='w-[44px] text-center font-mono text-xs'>#</TableHead>
-                    <TableHead className='min-w-[165px] text-xs font-bold'>اليوم / التاريخ</TableHead>
-                    <TableHead
-                      className={cn(
-                        'min-w-[125px] text-center text-xs font-extrabold transition-colors',
-                        activeCol === 'orders_count' &&
-                          'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                      )}
-                    >
-                      1. الطلبات ↓
-                    </TableHead>
-                    <TableHead
-                      className={cn(
-                        'min-w-[125px] text-center text-xs font-extrabold transition-colors',
-                        activeCol === 'distance' && 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                      )}
-                    >
-                      2. المسافة (كم) ↓
-                    </TableHead>
-                    <TableHead
-                      className={cn(
-                        'min-w-[125px] text-center text-xs font-extrabold transition-colors',
-                        activeCol === 'fuel_cost' &&
-                          'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                      )}
-                    >
-                      3. البنزين (ر.س) ↓
-                    </TableHead>
-                    <TableHead className='min-w-[220px] text-xs font-bold'>
-                      المعرف والتطبيق
-                    </TableHead>
-                    <TableHead className='w-[110px] text-center text-xs font-bold'>إجراء</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row, idx) => {
-                    const existingForDay = sessionsByDate.get(row.date);
-                    const hasExisting = Boolean(existingForDay && existingForDay.length > 0);
-                    const rowAbsentReason =
-                      absentDaysMap[`${selectedEmployee.id}:${row.date}`] || '';
-                    const isAllZero =
-                      !hasExisting &&
-                      (!row.orders_count || Number(row.orders_count) === 0) &&
-                      (!row.distance || Number(row.distance) === 0) &&
-                      (!row.fuel_cost || Number(row.fuel_cost) === 0);
-                    const isEmpWorkingToday =
-                      row.date === todayStr &&
-                      (workingSet.has(String(selectedEmployee.id)) ||
-                        Boolean(selectedEmployee.is_working || selectedEmployee.is_shift_active));
-                    const isRowRed = isAllZero && !rowAbsentReason && !isEmpWorkingToday;
-
-                    return (
-                      <TableRow
-                        key={row.id}
-                        className={cn(
-                          'transition-colors',
-                          isRowRed
-                            ? 'bg-red-500/[0.06] ring-1 ring-inset ring-red-500/40'
-                            : rowAbsentReason
-                              ? 'bg-amber-500/[0.06]'
-                              : hasExisting && 'bg-emerald-500/[0.04]'
-                        )}
-                      >
-                        <TableCell className='text-center font-mono text-xs font-bold text-muted-foreground'>
-                          {idx + 1}
-                        </TableCell>
-
-                        <TableCell className='py-2'>
-                          <div className='flex items-center gap-2'>
-                            <Input
-                              type='date'
-                              value={row.date}
-                              onChange={(e) => handleDateChange(row.id, e.target.value)}
-                              className='h-10 w-[134px] rounded-lg font-mono text-xs font-bold'
-                            />
-                            <div className='flex flex-col'>
-                              <span className='text-[11px] font-bold text-foreground whitespace-nowrap'>
-                                {formatArabicDayName(row.date)}
-                              </span>
-                              {hasExisting && (
-                                <span className='text-[10px] font-bold text-emerald-600 dark:text-emerald-400'>
-                                  مسجل
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </TableCell>
-
-                        {/* 1. Orders Column */}
-                        <TableCell
-                          className={cn(
-                            'py-2',
-                            activeCol === 'orders_count' && 'bg-emerald-500/[0.04]'
-                          )}
-                        >
-                          <Input
-                            ref={(el) => {
-                              cellRefs.current.orders_count[idx] = el;
-                            }}
-                            type='text'
-                            inputMode='numeric'
-                            placeholder='0'
-                            value={row.orders_count}
-                            onFocus={() => setActiveCol('orders_count')}
-                            onKeyDown={(e) => handleCellKeyDown(e, 'orders_count', idx)}
-                            onChange={(e) => handleRowChange(row.id, 'orders_count', e.target.value)}
-                            className='h-10 rounded-lg text-center font-mono text-base font-extrabold focus-visible:ring-emerald-500 md:text-sm'
-                          />
-                        </TableCell>
-
-                        {/* 2. Distance Column */}
-                        <TableCell
-                          className={cn(
-                            'py-2',
-                            activeCol === 'distance' && 'bg-sky-500/[0.04]'
-                          )}
-                        >
-                          <Input
-                            ref={(el) => {
-                              cellRefs.current.distance[idx] = el;
-                            }}
-                            type='text'
-                            inputMode='decimal'
-                            placeholder='0'
-                            value={row.distance}
-                            onFocus={() => setActiveCol('distance')}
-                            onKeyDown={(e) => handleCellKeyDown(e, 'distance', idx)}
-                            onChange={(e) => handleRowChange(row.id, 'distance', e.target.value)}
-                            className='h-10 rounded-lg text-center font-mono text-base font-bold focus-visible:ring-sky-500 md:text-sm'
-                          />
-                        </TableCell>
-
-                        {/* 3. Fuel Column */}
-                        <TableCell
-                          className={cn(
-                            'py-2',
-                            activeCol === 'fuel_cost' && 'bg-amber-500/[0.04]'
-                          )}
-                        >
-                          <Input
-                            ref={(el) => {
-                              cellRefs.current.fuel_cost[idx] = el;
-                            }}
-                            type='text'
-                            inputMode='decimal'
-                            placeholder='0'
-                            value={row.fuel_cost}
-                            onFocus={() => setActiveCol('fuel_cost')}
-                            onKeyDown={(e) => handleCellKeyDown(e, 'fuel_cost', idx)}
-                            onChange={(e) => handleRowChange(row.id, 'fuel_cost', e.target.value)}
-                            className='h-10 rounded-lg text-center font-mono text-base font-bold focus-visible:ring-amber-500 md:text-sm'
-                          />
-                        </TableCell>
-
-                        {/* 4. Identifier & App Column (Visual App-First Picker) */}
-                        <TableCell className='py-2'>
-                          {(() => {
-                            const currentVal = makeIdentifierValue(
-                              row.application_type,
-                              row.application_id
-                            );
-                            const defaultVal = makeIdentifierValue(
-                              selectedDefaultApp.application_type,
-                              selectedDefaultApp.application_id
-                            );
-                            const isDifferentFromDefault =
-                              Boolean(row.application_id || row.application_type) &&
-                              currentVal !== defaultVal;
-                            const matchedOpt =
-                              identifierLookup.byVal.get(currentVal) ||
-                              (row.application_id
-                                ? identifierLookup.byCode.get(row.application_id)
-                                : undefined);
-
-                            return (
-                              <ManualIdentifierTrigger
-                                rowAppType={row.application_type}
-                                rowAppId={row.application_id}
-                                matchedOption={matchedOpt}
-                                appLabel={formatAppLabel(row.application_type)}
-                                isDifferentFromDefault={isDifferentFromDefault}
-                                onClick={() => setPickerRow(row)}
-                              />
-                            );
-                          })()}
-                        </TableCell>
-
-                        <TableCell className='py-2 text-center'>
-                          <div className='inline-flex items-center justify-center gap-1'>
-                            <Button
-                              type='button'
-                              size='sm'
-                              variant='outline'
-                              onClick={() => openAbsenceModal(selectedEmployee, row.date)}
-                              className={cn(
-                                'h-9 gap-1 rounded-lg px-2 text-[11px] font-bold',
-                                rowAbsentReason
-                                  ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                                  : 'border-red-500/40 text-red-600 hover:bg-red-500/10 dark:text-red-400'
-                              )}
-                            >
-                              <UserX className='size-3.5' />
-                              <span>{rowAbsentReason ? 'غائب' : 'غياب'}</span>
-                            </Button>
-                            <Button
-                              type='button'
-                              variant='ghost'
-                              size='icon'
-                              disabled={rows.length <= 1}
-                              onClick={() => handleRemoveRow(row.id)}
-                              className='size-9 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive'
-                              aria-label='حذف السطر'
-                            >
-                              <Trash2 className='size-4' />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-                <TableFooter>
-                  <TableRow className='bg-muted/50 font-extrabold'>
-                    <TableCell colSpan={2} className='text-xs'>
-                      الإجمالي ({rows.length} أيام)
-                    </TableCell>
-                    <TableCell className='text-center font-mono text-sm text-emerald-600 dark:text-emerald-400'>
-                      {formTotals.orders} طلب
-                    </TableCell>
-                    <TableCell className='text-center font-mono text-sm text-sky-600 dark:text-sky-400'>
-                      {formTotals.km.toFixed(1)} كم
-                    </TableCell>
-                    <TableCell className='text-center font-mono text-sm text-amber-600 dark:text-amber-400'>
-                      {formTotals.fuel.toFixed(1)} ر.س
-                    </TableCell>
-                    <TableCell colSpan={2}></TableCell>
-                  </TableRow>
-                </TableFooter>
-              </Table>
-            </div>
-          </div>
-        )}
+          </section>
+        </div>
       </div>
 
       {/* Absence Reason Modal (Dropdown + Custom Note) */}

@@ -92,6 +92,25 @@ export function HeaderSkeleton() {
   );
 }
 
+export function ManualEntryRosterSkeleton({ count = 10 }: { count?: number }) {
+  return (
+    <div className='divide-y divide-border/50'>
+      {Array.from({ length: count }).map((_, idx) => (
+        <div key={idx} className='flex items-center justify-between gap-2.5 px-3.5 py-2.5'>
+          <div className='flex min-w-0 flex-1 items-center gap-2.5'>
+            <Skeleton className='size-9 shrink-0 rounded-full' />
+            <div className='min-w-0 flex-1 space-y-1.5'>
+              <Skeleton className='h-3.5 w-28 rounded-md' />
+              <Skeleton className='h-3 w-20 rounded-md' />
+            </div>
+          </div>
+          <Skeleton className='h-5 w-14 shrink-0 rounded-full' />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ManualEntryCardsGridSkeleton({ count = 16 }: { count?: number }) {
   return (
     <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
@@ -121,12 +140,34 @@ export function ManualEntryCardsGridSkeleton({ count = 16 }: { count?: number })
 
 export function ManualEntryPageSkeleton() {
   return (
-    <div className='flex flex-col gap-4' dir='rtl'>
+    <div className='flex flex-1 flex-col gap-3' dir='rtl'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <Skeleton className='h-7 w-32 rounded-lg' />
-        <Skeleton className='h-[42px] w-[186px] rounded-xl' />
+        <div className='flex items-center gap-2.5'>
+          <Skeleton className='h-7 w-44 rounded-lg' />
+          <Skeleton className='h-6 w-16 rounded-full' />
+        </div>
+        <Skeleton className='h-10 w-[186px] rounded-xl' />
       </div>
-      <ManualEntryCardsGridSkeleton count={16} />
+      <div className='flex flex-1 flex-col overflow-hidden rounded-[22px] border border-border bg-card lg:grid lg:grid-cols-[310px_minmax(0,1fr)]'>
+        <div className='border-b border-border/70 lg:border-b-0 lg:border-e'>
+          <div className='flex gap-1.5 border-b border-border/70 px-3 py-2.5'>
+            <Skeleton className='h-7 flex-1 rounded-full' />
+            <Skeleton className='h-7 flex-1 rounded-full' />
+            <Skeleton className='h-7 flex-1 rounded-full' />
+          </div>
+          <ManualEntryRosterSkeleton count={10} />
+        </div>
+        <div className='hidden flex-col items-center justify-center gap-4 p-8 lg:flex'>
+          <Skeleton className='h-12 w-12 rounded-2xl' />
+          <Skeleton className='h-5 w-56 rounded-md' />
+          <div className='grid w-full max-w-md grid-cols-3 gap-3'>
+            <Skeleton className='h-20 rounded-2xl' />
+            <Skeleton className='h-20 rounded-2xl' />
+            <Skeleton className='h-20 rounded-2xl' />
+          </div>
+          <Skeleton className='h-10 w-44 rounded-xl' />
+        </div>
+      </div>
     </div>
   );
 }
