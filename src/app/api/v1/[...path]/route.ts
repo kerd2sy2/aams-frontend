@@ -1,4 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  isKerd2syHost,
+  normalizeRequestHost,
+  setLoginCookies
+} from '@/lib/server/sso-handoff';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,18 +43,43 @@ async function proxyRequest(
     const setCookie = upstream.headers.get('set-cookie');
     if (setCookie) respHeaders.set('set-cookie', setCookie);
 
-    // Attach portal_origin ONLY on verified 200 OK login so the ops host stays invisible until authenticated
+    // Transfer session cleanly via HttpOnly encrypted cookie on .kerd2sy.com (zero tokens in URL)
     if (method === 'POST' && path.join('/') === 'login' && upstream.ok) {
       const json = (await upstream.json()) as Record<string, unknown>;
-      const opsHost = (
-        process.env.OPS_HOST ||
-        process.env.NEXT_PUBLIC_OPS_HOST ||
-        'ops.kerd2sy.com'
-      )
-        .trim()
-        .toLowerCase();
-      json.portal_origin = `https://${opsHost}`;
-      return NextResponse.json(json, { status: upstream.status });
+      const reqHost = normalizeRequestHost(req.headers.get('x-forwarded-host') || req.headers.get('host'));
+      const proto = req.headers.get('x-forwarded-proto') || req.nextUrl.protocol.replace(':', '');
+      const isHttps = proto === 'https';
+
+      if (isKerd2syHost(reqHost)) {
+        const opsHost = (
+          process.env.OPS_HOST ||
+          process.env.NEXT_PUBLIC_OPS_HOST ||
+          'ops.kerd2sy.com'
+        )
+          .trim()
+          .toLowerCase();
+        json.portal_origin = `https://${opsHost}`;
+      }
+
+      const response = NextResponse.json(json, {
+        status: upstream.status,
+        headers: { 'Cache-Control': 'private, no-store, no-cache, must-revalidate' }
+      });
+
+      if (typeof json.access_token === 'string' && typeof json.refresh_token === 'string') {
+        setLoginCookies(
+          response,
+          {
+            access_token: json.access_token,
+            refresh_token: json.refresh_token,
+            admin: json.admin ?? null
+          },
+          reqHost,
+          isHttps
+        );
+      }
+
+      return response;
     }
 
     const data = await upstream.arrayBuffer();

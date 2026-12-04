@@ -1,19 +1,22 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { LoginForm } from '@/components/aams/login-form';
 import { consumeOpsHandoff, isAuthenticated } from '@/lib/aams/auth';
 import { resolveDashboardHref } from '@/config/page-titles';
 
 export default function LoginPage() {
-  const router = useRouter();
-
   useEffect(() => {
-    consumeOpsHandoff();
-    if (isAuthenticated()) {
-      window.location.replace(resolveDashboardHref('/dashboard'));
-    }
+    let cancelled = false;
+    void (async () => {
+      await consumeOpsHandoff();
+      if (!cancelled && isAuthenticated()) {
+        window.location.replace(resolveDashboardHref('/dashboard'));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (

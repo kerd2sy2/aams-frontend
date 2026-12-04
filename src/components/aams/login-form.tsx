@@ -67,11 +67,7 @@ export function LoginFormContent({
       toast.success(`أهلاً بك، ${res.admin.name}`);
 
       if (redirectToOps && res.portal_origin) {
-        window.location.href = buildOpsRedirectUrl(
-          res.access_token,
-          res.refresh_token,
-          res.portal_origin
-        );
+        window.location.replace(buildOpsRedirectUrl(res.portal_origin));
         return;
       }
 

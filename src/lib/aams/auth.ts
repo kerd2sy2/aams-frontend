@@ -65,61 +65,56 @@ export function isAuthenticated(): boolean {
   return hasToken;
 }
 
-function encodeHandoffPayload(accessToken: string, refreshToken: string): string {
-  const bytes = new TextEncoder().encode(JSON.stringify({ t: accessToken, r: refreshToken }));
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
+/**
+ * Strips any legacy URL fragment if present so no sensitive data lingers in the address bar.
+ */
+export function stripLegacyAuthFragment(): void {
+  if (typeof window === 'undefined') return;
+  if (window.location.hash && window.location.hash.startsWith('#_s=')) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function decodeHandoffPayload(encoded: string): { t: string; r: string } | null {
-  try {
-    const base64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as { t?: unknown; r?: unknown };
-    if (typeof parsed.t === 'string' && parsed.t && typeof parsed.r === 'string') {
-      return { t: parsed.t, r: parsed.r };
-    }
-  } catch {
-    // Ignore malformed hash handoff
-  }
-  return null;
 }
 
 /**
- * Transfers verified login tokens to the isolated ops subdomain via URL fragment (#_s=...)
- * using the portal_origin returned server-side upon valid authentication.
+ * Returns a clean root URL on the isolated ops subdomain with zero tokens or fragments in the URL.
+ * Actual token transfer happens via short-lived HttpOnly encrypted cookie on .kerd2sy.com.
  */
-export function buildOpsRedirectUrl(
-  accessToken: string,
-  refreshToken: string,
-  portalOrigin?: string
-): string {
+export function buildOpsRedirectUrl(portalOrigin?: string): string {
   setSessionCookie(true);
-  const payload = encodeHandoffPayload(accessToken, refreshToken);
   const base = (portalOrigin || window.location.origin).replace(/\/+$/, '');
-  return `${base}/#_s=${payload}`;
+  return `${base}/`;
 }
 
 /**
- * Consumes a one-time URL fragment handoff when arriving on the ops subdomain and strips
- * the fragment immediately from browser history.
+ * Consumes the one-time HttpOnly encrypted handoff cookie on the ops subdomain over same-origin
+ * HTTPS JSON without exposing any token in the URL or Browser History.
  */
-export function consumeOpsHandoff(): boolean {
+export async function consumeOpsHandoff(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
-  const hash = window.location.hash;
-  if (!hash || !hash.startsWith('#_s=')) return false;
+  stripLegacyAuthFragment();
 
-  const parsed = decodeHandoffPayload(hash.slice(4));
-  window.history.replaceState(null, '', window.location.pathname + window.location.search);
-  if (!parsed) return false;
-
-  setTokens(parsed.t, parsed.r);
-  return true;
+  try {
+    const res = await fetch('/api/auth/handoff', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as {
+      active?: boolean;
+      access_token?: string;
+      refresh_token?: string;
+      admin?: Admin | null;
+    };
+    if (!data?.active || !data.access_token || !data.refresh_token) {
+      return false;
+    }
+    setTokens(data.access_token, data.refresh_token);
+    if (data.admin) {
+      setAdminUser(data.admin);
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }

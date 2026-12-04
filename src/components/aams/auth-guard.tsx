@@ -23,70 +23,81 @@ export function AuthGuard({
   const router = useRouter();
 
   React.useEffect(() => {
-    consumeOpsHandoff();
-    if (!isAuthenticated()) {
-      const rawPath = typeof window !== 'undefined' ? window.location.pathname : '';
-      const normPath = normalizeDashboardPath(rawPath);
-      const invDetailMatch = normPath.match(/^\/investigation\/([^/]+)\/([^/]+)$/);
-      if (invDetailMatch) {
-        const type = invDetailMatch[1];
-        const id = invDetailMatch[2];
-        if (type !== 'approvals') {
-          window.location.replace(`/doc/${type}/${id}${window.location.search}`);
-          return;
-        }
-      }
+    let cancelled = false;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let handleFocus: (() => void) | null = null;
 
-      window.location.replace('/login');
-      return;
-    }
+    const initAuth = async () => {
+      await consumeOpsHandoff();
+      if (cancelled) return;
 
-    // Immediately render if user is already logged in locally
-    setReady(true);
-
-    const syncUser = async () => {
-      try {
-        const meData = await authApi.me();
-        if (meData) {
-          const current = getAdminUser();
-          const prevPerms = JSON.stringify(current?.permissions || []);
-          const newPerms = JSON.stringify(meData.permissions || []);
-          const roleChanged = current?.role !== meData.role;
-          const configuredChanged =
-            current?.permissions_configured !== meData.permissions_configured;
-
-          setAdminUser(meData);
-          if (prevPerms !== newPerms || roleChanged || configuredChanged) {
-            window.dispatchEvent(new CustomEvent('admin_user_updated', { detail: meData }));
+      if (!isAuthenticated()) {
+        const rawPath = typeof window !== 'undefined' ? window.location.pathname : '';
+        const normPath = normalizeDashboardPath(rawPath);
+        const invDetailMatch = normPath.match(/^\/investigation\/([^/]+)\/([^/]+)$/);
+        if (invDetailMatch) {
+          const type = invDetailMatch[1];
+          const id = invDetailMatch[2];
+          if (type !== 'approvals') {
+            window.location.replace(`/doc/${type}/${id}${window.location.search}`);
+            return;
           }
         }
-      } catch (err: any) {
-        if (err?.response?.status === 401) {
-          authApi.logout();
-          window.location.replace('/login');
+
+        window.location.replace('/login');
+        return;
+      }
+
+      // Immediately render if user is authenticated
+      setReady(true);
+
+      const syncUser = async () => {
+        try {
+          const meData = await authApi.me();
+          if (meData) {
+            const current = getAdminUser();
+            const prevPerms = JSON.stringify(current?.permissions || []);
+            const newPerms = JSON.stringify(meData.permissions || []);
+            const roleChanged = current?.role !== meData.role;
+            const configuredChanged =
+              current?.permissions_configured !== meData.permissions_configured;
+
+            setAdminUser(meData);
+            if (prevPerms !== newPerms || roleChanged || configuredChanged) {
+              window.dispatchEvent(new CustomEvent('admin_user_updated', { detail: meData }));
+            }
+          }
+        } catch (err: any) {
+          if (err?.response?.status === 401) {
+            authApi.logout();
+            window.location.replace('/login');
+          }
         }
-      }
-    };
+      };
 
-    // Initial background sync
-    syncUser();
-
-    // Re-sync whenever user focuses the tab
-    const handleFocus = () => {
+      // Initial background sync
       syncUser();
-    };
-    window.addEventListener('focus', handleFocus);
 
-    // Periodic live sync every 30 seconds while tab is active
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
+      // Re-sync whenever user focuses the tab
+      handleFocus = () => {
         syncUser();
-      }
-    }, 30000);
+      };
+      window.addEventListener('focus', handleFocus);
+
+      // Periodic live sync every 30 seconds while tab is active
+      timer = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          syncUser();
+        }
+      }, 30000);
+    };
+
+    void initAuth();
 
     return () => {
-      window.removeEventListener('focus', handleFocus);
-      clearInterval(timer);
+      cancelled = true;
+      if (handleFocus) window.removeEventListener('focus', handleFocus);
+      if (timer) clearInterval(timer);
     };
   }, []);
 
