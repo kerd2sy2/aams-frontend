@@ -1,6 +1,5 @@
 'use client';
 import React from 'react';
-import { ClerkProvider } from '@clerk/nextjs';
 import { ActiveThemeProvider } from '../themes/active-theme';
 import QueryProvider from './query-provider';
 import { LocaleProvider } from './locale-provider';
@@ -18,16 +17,14 @@ export default function Providers({
   children: React.ReactNode;
 }) {
   return (
-    <ClerkProvider publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}>
-      <ActiveThemeProvider initialTheme={activeThemeValue}>
-        <LocaleProvider initialLocale={initialLocale}>
-          <QueryProvider>
-            <BrandFaviconSync />
-            <ErrorCapture />
-            {children}
-          </QueryProvider>
-        </LocaleProvider>
-      </ActiveThemeProvider>
-    </ClerkProvider>
+    <ActiveThemeProvider initialTheme={activeThemeValue}>
+      <LocaleProvider initialLocale={initialLocale}>
+        <QueryProvider>
+          <BrandFaviconSync />
+          <ErrorCapture />
+          {children}
+        </QueryProvider>
+      </LocaleProvider>
+    </ActiveThemeProvider>
   );
 }

@@ -20,12 +20,14 @@ import { cn } from '@/lib/utils';
 
 const fontSans = Geist({
   subsets: ['latin'],
-  variable: '--font-sans'
+  variable: '--font-sans',
+  preload: false
 });
 
 const fontMono = Geist_Mono({
   subsets: ['latin'],
-  variable: '--font-mono'
+  variable: '--font-mono',
+  preload: false
 });
 
 const fontGoogleSansFlex = {
@@ -34,70 +36,83 @@ const fontGoogleSansFlex = {
 
 const fontSourceCodePro = Source_Code_Pro({
   subsets: ['latin'],
-  variable: '--font-source-code-pro'
+  variable: '--font-source-code-pro',
+  preload: false
 });
 
 const fontInstrument = Instrument_Sans({
   subsets: ['latin'],
-  variable: '--font-instrument'
+  variable: '--font-instrument',
+  preload: false
 });
 
 const fontNotoMono = Noto_Sans_Mono({
   subsets: ['latin'],
-  variable: '--font-noto-mono'
+  variable: '--font-noto-mono',
+  preload: false
 });
 
 const fontMullish = Mulish({
   subsets: ['latin'],
-  variable: '--font-mullish'
+  variable: '--font-mullish',
+  preload: false
 });
 
 const fontInter = Inter({
   subsets: ['latin'],
-  variable: '--font-inter'
+  variable: '--font-inter',
+  preload: false
 });
 
 const fontArchitectsDaughter = Architects_Daughter({
   subsets: ['latin'],
   weight: '400',
-  variable: '--font-architects-daughter'
+  variable: '--font-architects-daughter',
+  preload: false
 });
 
 const fontDMSans = DM_Sans({
   subsets: ['latin'],
-  variable: '--font-dm-sans'
+  variable: '--font-dm-sans',
+  preload: false
 });
 
 const fontFiraCode = Fira_Code({
   subsets: ['latin'],
-  variable: '--font-fira-code'
+  variable: '--font-fira-code',
+  preload: false
 });
 
 const fontOutfit = Outfit({
   subsets: ['latin'],
-  variable: '--font-outfit'
+  variable: '--font-outfit',
+  preload: false
 });
 
 const fontSpaceMono = Space_Mono({
   subsets: ['latin'],
   weight: ['400', '700'],
-  variable: '--font-space-mono'
+  variable: '--font-space-mono',
+  preload: false
 });
 
 const fontJetBrainsMono = JetBrains_Mono({
   subsets: ['latin'],
-  variable: '--font-jetbrains-mono'
+  variable: '--font-jetbrains-mono',
+  preload: false
 });
 
 const fontMerriweather = Merriweather({
   subsets: ['latin'],
   weight: ['300', '400', '700'],
-  variable: '--font-merriweather'
+  variable: '--font-merriweather',
+  preload: false
 });
 
 const fontPlayfairDisplay = Playfair_Display({
   subsets: ['latin'],
-  variable: '--font-playfair-display'
+  variable: '--font-playfair-display',
+  preload: false
 });
 
 export const fontVariables = cn(
