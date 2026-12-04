@@ -1066,16 +1066,16 @@ export default function ManualOrdersEntryPage() {
         {/* Unified Master-Detail Split Ledger Card */}
         <div
           className={cn(
-            'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-border bg-card shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none',
+            'flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-border bg-card shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none lg:h-[calc(100vh-152px)] lg:min-h-[460px] lg:flex-none',
             isRosterCollapsed && selectedEmployee
               ? 'lg:grid lg:grid-cols-[minmax(0,1fr)]'
-              : 'lg:grid lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[265px_minmax(0,1fr)]'
+              : 'lg:grid lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[270px_minmax(0,1fr)]'
           )}
         >
           {/* Right Rail: Compact Interactive Delegate Roster */}
           <aside
             className={cn(
-              'min-h-0 flex-col border-b border-border/70 bg-muted/15 lg:border-b-0 lg:border-e',
+              'min-h-0 flex-col border-b border-border/70 bg-muted/15 lg:h-full lg:border-b-0 lg:border-e',
               selectedEmployee ? (isRosterCollapsed ? 'hidden' : 'hidden lg:flex') : 'flex flex-1'
             )}
           >
@@ -1111,7 +1111,7 @@ export default function ManualOrdersEntryPage() {
             </div>
 
             {/* Roster Rows */}
-            <div className='flex-1 divide-y divide-border/50 overflow-y-auto lg:max-h-[calc(100vh-205px)]'>
+            <div className='min-h-0 flex-1 divide-y divide-border/50 overflow-y-auto'>
               {isLoadingCards ? (
                 <ManualEntryRosterSkeleton count={10} />
               ) : visibleRoster.length === 0 ? (
@@ -1221,7 +1221,7 @@ export default function ManualOrdersEntryPage() {
           {/* Left Workspace Pane: Readiness Overview OR Live Excel Entry Ledger */}
           <section
             className={cn(
-              'min-h-0 min-w-0 flex-1 flex-col bg-card',
+              'min-h-0 min-w-0 flex-1 flex-col bg-card lg:h-full',
               !selectedEmployee ? 'hidden lg:flex' : 'flex'
             )}
           >
@@ -1375,17 +1375,17 @@ export default function ManualOrdersEntryPage() {
                 </div>
 
                 {/* Clean Excel-Grade Entry Table Inside the Big Card */}
-                <div className='flex-1 overflow-x-auto'>
+                <div className='min-h-0 flex-1 overflow-auto overscroll-contain'>
                   <Table>
-                    <TableHeader>
+                    <TableHeader className='sticky top-0 z-10 bg-muted/95 backdrop-blur-xs'>
                       <TableRow className='bg-muted/45 hover:bg-muted/45'>
-                        <TableHead className='w-7 px-1 text-center font-mono text-[11px]'>#</TableHead>
-                        <TableHead className='w-[128px] px-1.5 text-[11px] font-bold'>
+                        <TableHead className='w-10 px-2 text-center font-mono text-xs'>#</TableHead>
+                        <TableHead className='w-[144px] px-2 text-xs font-bold'>
                           التاريخ / اليوم
                         </TableHead>
                         <TableHead
                           className={cn(
-                            'w-[76px] px-1 text-center text-[11px] font-extrabold whitespace-nowrap transition-colors',
+                            'min-w-[96px] px-2 text-center text-xs font-extrabold whitespace-nowrap transition-colors',
                             activeCol === 'orders_count' &&
                               'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                           )}
@@ -1394,7 +1394,7 @@ export default function ManualOrdersEntryPage() {
                         </TableHead>
                         <TableHead
                           className={cn(
-                            'w-[78px] px-1 text-center text-[11px] font-extrabold whitespace-nowrap transition-colors',
+                            'min-w-[96px] px-2 text-center text-xs font-extrabold whitespace-nowrap transition-colors',
                             activeCol === 'distance' &&
                               'bg-sky-500/15 text-sky-700 dark:text-sky-300'
                           )}
@@ -1403,17 +1403,17 @@ export default function ManualOrdersEntryPage() {
                         </TableHead>
                         <TableHead
                           className={cn(
-                            'w-[78px] px-1 text-center text-[11px] font-extrabold whitespace-nowrap transition-colors',
+                            'min-w-[96px] px-2 text-center text-xs font-extrabold whitespace-nowrap transition-colors',
                             activeCol === 'fuel_cost' &&
                               'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                           )}
                         >
                           3. بنزين ↓
                         </TableHead>
-                        <TableHead className='w-[168px] max-w-[168px] px-1.5 text-[11px] font-bold'>
+                        <TableHead className='min-w-[180px] px-2 text-xs font-bold'>
                           المعرف والتطبيق
                         </TableHead>
-                        <TableHead className='w-[80px] px-1 text-center text-[11px] font-bold'>
+                        <TableHead className='w-[100px] px-2 text-center text-xs font-bold'>
                           إجراء
                         </TableHead>
                       </TableRow>
@@ -1449,17 +1449,17 @@ export default function ManualOrdersEntryPage() {
                                   : hasExisting && 'bg-emerald-500/[0.04]'
                             )}
                           >
-                            <TableCell className='px-1 py-1.5 text-center font-mono text-[11px] font-bold text-muted-foreground'>
+                            <TableCell className='px-2 py-2 text-center font-mono text-xs font-bold text-muted-foreground'>
                               {idx + 1}
                             </TableCell>
 
-                            <TableCell className='px-1.5 py-1.5'>
-                              <div className='flex w-[120px] flex-col gap-0.5'>
+                            <TableCell className='px-2 py-2'>
+                              <div className='flex w-[132px] flex-col gap-0.5'>
                                 <Input
                                   type='date'
                                   value={row.date}
                                   onChange={(e) => handleDateChange(row.id, e.target.value)}
-                                  className='h-7 w-full rounded-md px-1 font-mono text-[11px] font-bold'
+                                  className='h-7 w-full rounded-md px-1.5 font-mono text-[11px] font-bold'
                                 />
                                 <div className='flex items-center justify-between gap-1 px-0.5'>
                                   <span className='truncate text-[10px] font-bold text-muted-foreground'>
@@ -1481,7 +1481,7 @@ export default function ManualOrdersEntryPage() {
                             {/* 1. Orders Column */}
                             <TableCell
                               className={cn(
-                                'px-1 py-1.5',
+                                'px-2 py-2',
                                 activeCol === 'orders_count' && 'bg-emerald-500/[0.04]'
                               )}
                             >
@@ -1498,14 +1498,14 @@ export default function ManualOrdersEntryPage() {
                                 onChange={(e) =>
                                   handleRowChange(row.id, 'orders_count', e.target.value)
                                 }
-                                className='h-8 rounded-md px-1 text-center font-mono text-sm font-extrabold focus-visible:ring-emerald-500 md:text-xs'
+                                className='h-9 rounded-lg px-2 text-center font-mono text-sm font-extrabold focus-visible:ring-emerald-500'
                               />
                             </TableCell>
 
                             {/* 2. Distance Column */}
                             <TableCell
                               className={cn(
-                                'px-1 py-1.5',
+                                'px-2 py-2',
                                 activeCol === 'distance' && 'bg-sky-500/[0.04]'
                               )}
                             >
@@ -1522,14 +1522,14 @@ export default function ManualOrdersEntryPage() {
                                 onChange={(e) =>
                                   handleRowChange(row.id, 'distance', e.target.value)
                                 }
-                                className='h-8 rounded-md px-1 text-center font-mono text-sm font-bold focus-visible:ring-sky-500 md:text-xs'
+                                className='h-9 rounded-lg px-2 text-center font-mono text-sm font-bold focus-visible:ring-sky-500'
                               />
                             </TableCell>
 
                             {/* 3. Fuel Column */}
                             <TableCell
                               className={cn(
-                                'px-1 py-1.5',
+                                'px-2 py-2',
                                 activeCol === 'fuel_cost' && 'bg-amber-500/[0.04]'
                               )}
                             >
@@ -1546,12 +1546,12 @@ export default function ManualOrdersEntryPage() {
                                 onChange={(e) =>
                                   handleRowChange(row.id, 'fuel_cost', e.target.value)
                                 }
-                                className='h-8 rounded-md px-1 text-center font-mono text-sm font-bold focus-visible:ring-amber-500 md:text-xs'
+                                className='h-9 rounded-lg px-2 text-center font-mono text-sm font-bold focus-visible:ring-amber-500'
                               />
                             </TableCell>
 
                             {/* 4. Identifier & App Column */}
-                            <TableCell className='w-[168px] max-w-[168px] px-1.5 py-1.5'>
+                            <TableCell className='px-2 py-2'>
                               {(() => {
                                 const currentVal = makeIdentifierValue(
                                   row.application_type,
@@ -1583,21 +1583,21 @@ export default function ManualOrdersEntryPage() {
                               })()}
                             </TableCell>
 
-                            <TableCell className='px-1 py-1.5 text-center'>
-                              <div className='inline-flex items-center justify-center gap-0.5'>
+                            <TableCell className='px-2 py-2 text-center'>
+                              <div className='inline-flex items-center justify-center gap-1'>
                                 <Button
                                   type='button'
                                   size='sm'
                                   variant='outline'
                                   onClick={() => openAbsenceModal(selectedEmployee, row.date)}
                                   className={cn(
-                                    'h-7 gap-0.5 rounded-md px-1.5 text-[10px] font-bold',
+                                    'h-8 gap-1 rounded-lg px-2 text-[11px] font-bold',
                                     rowAbsentReason
                                       ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
                                       : 'border-red-500/40 text-red-600 hover:bg-red-500/10 dark:text-red-400'
                                   )}
                                 >
-                                  <UserX className='size-3' />
+                                  <UserX className='size-3.5' />
                                   <span>{rowAbsentReason ? 'غائب' : 'غياب'}</span>
                                 </Button>
                                 <Button
@@ -1606,10 +1606,10 @@ export default function ManualOrdersEntryPage() {
                                   size='icon'
                                   disabled={rows.length <= 1}
                                   onClick={() => handleRemoveRow(row.id)}
-                                  className='size-7 rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive'
+                                  className='size-8 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive'
                                   aria-label='حذف السطر'
                                 >
-                                  <Trash2 className='size-3.5' />
+                                  <Trash2 className='size-4' />
                                 </Button>
                               </div>
                             </TableCell>
