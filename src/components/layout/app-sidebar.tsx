@@ -202,7 +202,12 @@ export default function AppSidebar() {
                         <Link
                           href={item.url}
                           aria-label={itemLabel}
-                          onClick={() => setOpenDropdown(null)}
+                          onClick={(e) => {
+                            setOpenDropdown(null);
+                            if (pathname === item.url) {
+                              e.preventDefault();
+                            }
+                          }}
                         />
                       }
                       tooltip={itemLabel}
@@ -301,6 +306,10 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
                   if (!isOpen && restChildren.length > 0) {
                     e.preventDefault();
                     onOpen();
+                    return;
+                  }
+                  if (pathname === firstChild.url) {
+                    e.preventDefault();
                   }
                 }}
               />
@@ -366,7 +375,15 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
                     return (
                       <SidebarMenuButton
                         key={`${child.url}-${child.title}`}
-                        render={<Link href={child.url} aria-label={childLabel} />}
+                        render={
+                          <Link
+                            href={child.url}
+                            aria-label={childLabel}
+                            onClick={(e) => {
+                              if (pathname === child.url) e.preventDefault();
+                            }}
+                          />
+                        }
                         tooltip={childLabel}
                         isActive={isChildActive}
                         tabIndex={isOpen ? 0 : -1}
@@ -394,7 +411,15 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
                   return (
                     <SidebarMenuSubItem key={child.title}>
                       <SidebarMenuSubButton
-                        render={<Link href={child.url} aria-label={childLabel} />}
+                        render={
+                          <Link
+                            href={child.url}
+                            aria-label={childLabel}
+                            onClick={(e) => {
+                              if (pathname === child.url) e.preventDefault();
+                            }}
+                          />
+                        }
                         isActive={isRouteActive(pathname, child.url, allNavUrls)}
                         tabIndex={isOpen ? 0 : -1}
                         className='rounded-lg transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground data-[active=true]:bg-foreground/[0.08] data-[active=true]:font-bold data-[active=true]:text-foreground'

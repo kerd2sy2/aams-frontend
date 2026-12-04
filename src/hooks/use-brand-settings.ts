@@ -1,11 +1,14 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { settingsApi } from '@/lib/aams/services';
 import { useLocale } from '@/components/layout/locale-provider';
 import { getPageTitle } from '@/config/page-titles';
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 const DEFAULT_LOGO = '/logo.png';
 const DEFAULT_SITE_NAME = 'AAMS';
@@ -33,7 +36,7 @@ export function BrandFaviconSync() {
   const pathname = usePathname();
   const { locale } = useLocale();
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (typeof document === 'undefined') return;
     const pageTitle = getPageTitle(pathname || '/', locale);
     const expectedTitle = pageTitle ? `${siteName} - ${pageTitle}` : siteName;
@@ -46,8 +49,6 @@ export function BrandFaviconSync() {
 
     applyTitle();
 
-    // Next.js App Router may re-apply root metadata on same-route Link clicks or RSC refreshes.
-    // Watch <head> so the unified "{siteName} - {pageTitle}" title is always preserved.
     const observer = new MutationObserver(() => {
       applyTitle();
     });
