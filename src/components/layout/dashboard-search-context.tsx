@@ -28,7 +28,6 @@ const ROUTE_LABELS_AR: Array<[string, string]> = [
   ['/dashboard/documents', 'المستندات'],
   ['/dashboard/bank-accounts', 'الحسابات البنكية'],
   ['/dashboard/tickets', 'تذاكر الدعم'],
-  ['/dashboard/broadcast-notifications', 'الإشعارات'],
   ['/dashboard/users', 'المستخدمين'],
   ['/dashboard/roles', 'الأدوار والصلاحيات'],
   ['/dashboard/audit-logs', 'سجل التدقيق'],

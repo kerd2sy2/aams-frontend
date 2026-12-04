@@ -194,23 +194,10 @@ export const navGroups: NavGroup[] = [
     label: 'النظام',
     items: [
       {
-        title: 'Support & Communication',
-        url: '#',
+        title: 'Support Tickets',
+        url: '/dashboard/tickets',
         icon: 'ticket',
-        items: [
-          {
-            title: 'Support Tickets',
-            url: '/dashboard/tickets',
-            icon: 'ticket',
-            permission: 'tickets.view'
-          },
-          {
-            title: 'Broadcast Notifications',
-            url: '/dashboard/broadcast-notifications',
-            icon: 'send',
-            permission: 'notifications.send'
-          }
-        ]
+        permission: 'tickets.view'
       },
       {
         title: 'Administration',

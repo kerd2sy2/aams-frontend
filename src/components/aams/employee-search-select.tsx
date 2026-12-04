@@ -44,6 +44,7 @@ export const EmployeeSearchSelect: React.FC<EmployeeSearchSelectProps> = ({
   allValue = ''
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -53,6 +54,7 @@ export const EmployeeSearchSelect: React.FC<EmployeeSearchSelectProps> = ({
     function handleClickOutside(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsOpen(false);
+        setIsFocused(false);
         setSearchQuery('');
       }
     }
@@ -81,12 +83,14 @@ export const EmployeeSearchSelect: React.FC<EmployeeSearchSelectProps> = ({
     onChange(emp.id, emp);
     setSearchQuery('');
     setIsOpen(false);
+    setIsFocused(false);
   };
 
   const handleSelectAll = () => {
     onChange(allValue);
     setSearchQuery('');
     setIsOpen(false);
+    setIsFocused(false);
   };
 
   const handleClear = (e?: React.MouseEvent) => {
@@ -109,13 +113,12 @@ export const EmployeeSearchSelect: React.FC<EmployeeSearchSelectProps> = ({
       <div
         onClick={() => {
           if (!disabled) {
-            setIsOpen(true);
             inputRef.current?.focus();
           }
         }}
         className={cn(
           'flex h-10 w-full cursor-text items-center justify-between rounded-xl border bg-background px-3 text-sm transition-all',
-          isOpen
+          isOpen || isFocused
             ? 'border-[#e15200] ring-2 ring-[#e15200]/15'
             : 'border-input hover:border-foreground/25',
           disabled && 'cursor-not-allowed opacity-60'
@@ -127,16 +130,21 @@ export const EmployeeSearchSelect: React.FC<EmployeeSearchSelectProps> = ({
             ref={inputRef}
             type='text'
             disabled={disabled}
-            value={isOpen ? searchQuery : displayLabel}
+            value={isFocused || isOpen ? searchQuery : displayLabel}
+            onFocus={() => {
+              setIsFocused(true);
+            }}
+            onBlur={() => {
+              // Keep focused state if dropdown is open (clicking an item)
+              if (!isOpen) setIsFocused(false);
+            }}
             onChange={(e) => {
-              setSearchQuery(e.target.value);
-              if (!isOpen) setIsOpen(true);
+              const nextVal = e.target.value;
+              setSearchQuery(nextVal);
+              setIsOpen(nextVal.trim().length > 0);
             }}
             onKeyDown={(e) => {
-              if (e.key === 'ArrowDown' || (e.key === 'Enter' && !isOpen)) {
-                e.preventDefault();
-                setIsOpen(true);
-              } else if (e.key === 'Escape' && isOpen) {
+              if (e.key === 'Escape' && isOpen) {
                 e.preventDefault();
                 e.stopPropagation();
                 setIsOpen(false);
@@ -174,6 +182,7 @@ export const EmployeeSearchSelect: React.FC<EmployeeSearchSelectProps> = ({
               if (next) inputRef.current?.focus();
             }}
             className='size-7 rounded-lg text-muted-foreground hover:text-foreground'
+            title='عرض القائمة'
           >
             <ChevronsUpDown className='size-4 opacity-60' />
           </Button>
