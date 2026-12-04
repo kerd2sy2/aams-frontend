@@ -41,6 +41,16 @@ function getRiyadhToday(): string {
   return riyadh.toISOString().split('T')[0];
 }
 
+function getInitialAttendanceDate(): string {
+  const now = new Date();
+  const riyadh = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+  if (riyadh.getUTCHours() < 10) {
+    const yesterday = new Date(riyadh.getTime() - 24 * 60 * 60 * 1000);
+    return yesterday.toISOString().split('T')[0];
+  }
+  return riyadh.toISOString().split('T')[0];
+}
+
 function shiftDateStr(dateStr: string, deltaDays: number): string {
   const parts = dateStr.split('-').map(Number);
   if (parts.length !== 3) return getRiyadhToday();
@@ -192,7 +202,7 @@ function ActivityBadge({ emp }: { emp: AttendanceInfo }) {
 export default function AttendancePage() {
   const queryClient = useQueryClient();
   const todayStr = useMemo(() => getRiyadhToday(), []);
-  const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+  const [selectedDate, setSelectedDate] = useState<string>(() => getInitialAttendanceDate());
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [searchQuery] = usePageSearch('ابحث في حضور المناديب بالاسم أو الهوية أو الفرع...');
   const [togglingId, setTogglingId] = useState<string | null>(null);
