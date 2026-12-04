@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/page-header';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { formatRiyadh } from '@/lib/aams/riyadh-time';
 import { ar } from 'date-fns/locale';
 import {
@@ -165,16 +166,16 @@ export default function WorkingEmployeesPage() {
   // Apply search query
   const filteredEmployees = useMemo(() => {
     if (!searchQuery.trim()) return enrichedEmployees;
-    const q = searchQuery.toLowerCase().trim();
-    return enrichedEmployees.filter((emp) => {
-      return (
-        emp.name?.toLowerCase().includes(q) ||
-        emp.national_id?.includes(q) ||
-        emp.key_number?.toLowerCase().includes(q) ||
-        emp.effectiveMotorcycle?.toLowerCase().includes(q) ||
-        emp.effectiveApp?.toLowerCase().includes(q)
-      );
-    });
+    return enrichedEmployees.filter((emp) =>
+      smartMatch(
+        searchQuery,
+        emp.name,
+        emp.national_id,
+        emp.key_number,
+        emp.effectiveMotorcycle,
+        emp.effectiveApp
+      )
+    );
   }, [enrichedEmployees, searchQuery]);
 
   // Group working employees by start date

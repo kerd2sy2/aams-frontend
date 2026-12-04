@@ -16,6 +16,7 @@ import {
 import { PageHeader } from '@/components/layout/page-header';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -139,14 +140,7 @@ export default function ErrorsPage() {
 
       // Search filter
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          e.message?.toLowerCase().includes(q) ||
-          e.url?.toLowerCase().includes(q) ||
-          e.statusText?.toLowerCase().includes(q) ||
-          String(e.status || '').includes(q) ||
-          e.responseData?.toLowerCase().includes(q)
-        );
+        return smartMatch(searchQuery, e.message, e.url, e.statusText, e.status, e.responseData);
       }
       return true;
     });

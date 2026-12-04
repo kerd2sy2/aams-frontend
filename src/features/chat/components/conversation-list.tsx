@@ -59,7 +59,8 @@ export function ConversationList({ conversations, selectedId, onSelect }: Conver
         />
         <Input
           id='messenger-search'
-          type='search'
+          type='text'
+          inputMode='search'
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder='Search conversations'

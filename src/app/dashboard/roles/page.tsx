@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import {
   Card,
   CardContent,
@@ -206,13 +207,7 @@ export default function RolesPage() {
   // Filter roles
   const filteredRoles = useMemo(() => {
     if (!searchQuery.trim()) return roles;
-    const q = searchQuery.toLowerCase();
-    return roles.filter(
-      (r) =>
-        r.display_name.toLowerCase().includes(q) ||
-        r.name.toLowerCase().includes(q) ||
-        (r.description && r.description.toLowerCase().includes(q))
-    );
+    return roles.filter((r) => smartMatch(searchQuery, r.display_name, r.name, r.description));
   }, [roles, searchQuery]);
 
   const stats = useMemo(() => {

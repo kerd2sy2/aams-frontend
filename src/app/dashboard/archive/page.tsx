@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -196,16 +197,10 @@ export default function ArchivePage() {
 
   // Filtered items based on client-side search query
   const filteredItems = useMemo(() => {
-    return items.filter(item => {
-      if (!searchTerm) return true;
-      const term = searchTerm.toLowerCase();
-      return (
-        item.title?.toLowerCase().includes(term) ||
-        item.subtitle?.toLowerCase().includes(term) ||
-        item.details?.toLowerCase().includes(term) ||
-        item.branch_name?.toLowerCase().includes(term)
-      );
-    });
+    if (!searchTerm.trim()) return items;
+    return items.filter((item) =>
+      smartMatch(searchTerm, item.title, item.subtitle, item.details, item.branch_name)
+    );
   }, [items, searchTerm]);
 
   // Single Item Restore

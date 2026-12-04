@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -114,13 +115,8 @@ export default function AuditLogsPage() {
   const filteredData = useMemo(() => {
     if (!data?.data) return [];
     if (!search.trim()) return data.data;
-    const q = search.toLowerCase();
-    return data.data.filter(
-      (log: AuditLog) =>
-        log.admin_name?.toLowerCase().includes(q) ||
-        log.action?.toLowerCase().includes(q) ||
-        log.details?.toLowerCase().includes(q) ||
-        log.ip_address?.toLowerCase().includes(q)
+    return data.data.filter((log: AuditLog) =>
+      smartMatch(search, log.admin_name, log.action, log.details, log.ip_address)
     );
   }, [data, search]);
 

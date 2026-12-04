@@ -76,7 +76,9 @@ export default function SearchInput() {
       <Icons.search className='pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
       <input
         ref={inputRef}
-        type='search'
+        type='text'
+        inputMode='search'
+        enterKeyHint='search'
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onFocus={() => setFocused(true)}

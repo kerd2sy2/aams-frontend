@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
+import { smartMatch } from '@/lib/aams/smart-search';
 import { Heading } from '@/components/ui/heading';
 import { Separator } from '@/components/ui/separator';
 import { Card, CardContent } from '@/components/ui/card';
@@ -476,15 +477,14 @@ export default function UsersPage() {
 
       // Search query
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesName = Boolean(admin.name?.toLowerCase().includes(q));
-        const matchesEmail = Boolean(admin.email?.toLowerCase().includes(q));
-        const matchesUsername = Boolean(admin.username?.toLowerCase().includes(q));
-        const matchesPhone = Boolean(admin.phone && String(admin.phone).includes(q));
-        const matchesRole = Boolean(getRoleDisplayName(admin)?.toLowerCase().includes(q));
-        if (!matchesName && !matchesEmail && !matchesUsername && !matchesPhone && !matchesRole) {
-          return false;
-        }
+        return smartMatch(
+          searchQuery,
+          admin.name,
+          admin.email,
+          admin.username,
+          admin.phone,
+          getRoleDisplayName(admin)
+        );
       }
 
       return true;
