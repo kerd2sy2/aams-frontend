@@ -247,113 +247,94 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {/* 2-Column Corbel Bento Grid */}
-        <div className='grid grid-cols-1 items-start gap-5 lg:grid-cols-12'>
-          {/* Right Primary Column (7 cols): Brand Identity & Logo */}
-          <div className='space-y-5 lg:col-span-7'>
-            {/* Logo & Live Multi-Surface Preview Card */}
-            <div className='overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
-              <div className='flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4'>
-                <div className='flex items-center gap-2.5'>
-                  <div className='flex size-9 items-center justify-center rounded-xl bg-[#e15200]/10 text-[#e15200] dark:text-[#ff8d4c]'>
-                    <ImageIcon className='size-4' />
-                  </div>
-                  <div>
-                    <h2 className='text-sm font-extrabold text-foreground'>
-                      الشعار والهوية البصرية
-                    </h2>
-                    <p className='text-[11px] text-muted-foreground'>
-                      ينعكس تلقائياً في الداشبورد، صفحة الدخول، البطاقات، التقارير، وتطبيق الموبايل
-                    </p>
-                  </div>
-                </div>
-                {logoUrl && (
-                  <Badge
-                    variant='outline'
-                    className='gap-1 border-emerald-200 bg-emerald-50 text-[11px] font-bold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
-                  >
-                    <CheckCircle2 className='size-3' />
-                    شعار مخصص
-                  </Badge>
-                )}
-              </div>
-
-              <div className='space-y-5 p-5'>
-                <ImageUploader
-                  label='رفع شعار جديد (PNG / WEBP بخلفية شفافة)'
-                  category='logo'
-                  value={logoUrl}
-                  onChange={setLogoUrl}
-                  description='يُفضّل صورة مربعة أو أفقية بخلفية شفافة (PNG / WEBP) بوضوح عالٍ.'
-                />
-
-                {/* Live 3-Context Preview */}
-                <div className='space-y-2'>
-                  <span className='block text-xs font-bold text-muted-foreground'>
-                    معاينة مباشرة في النظام وتطبيق الموبايل
-                  </span>
-                  <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
-                    {/* 1. Dark Header / Print Banner Preview */}
-                    <div className='flex flex-col items-center justify-center gap-2 rounded-xl border border-border/60 bg-[#212121] p-4 text-white'>
-                      <img
-                        src={effectiveLogo}
-                        alt='Dark preview'
-                        className='h-11 max-w-[110px] object-contain'
-                      />
-                      <span className='max-w-full truncate text-[11px] font-bold text-white/85'>
-                        {effectiveName}
-                      </span>
-                      <span className='text-[10px] text-white/50'>التقارير والطباعة</span>
-                    </div>
-
-                    {/* 2. Light Login / Dashboard Preview */}
-                    <div className='flex flex-col items-center justify-center gap-2 rounded-xl border border-border/80 bg-muted/30 p-4'>
-                      <img
-                        src={effectiveLogo}
-                        alt='Light preview'
-                        className='h-11 max-w-[110px] object-contain'
-                      />
-                      <span className='max-w-full truncate text-[11px] font-bold text-foreground'>
-                        {effectiveName}
-                      </span>
-                      <span className='text-[10px] text-muted-foreground'>صفحة الدخول</span>
-                    </div>
-
-                    {/* 3. Mobile App Preview */}
-                    <div className='flex flex-col items-center justify-center gap-2 rounded-xl border border-[#e15200]/25 bg-gradient-to-br from-[#e15200]/10 to-transparent p-4'>
-                      <div className='flex size-11 items-center justify-center rounded-xl bg-white p-1.5 shadow-xs'>
-                        <img
-                          src={effectiveLogo}
-                          alt='Mobile preview'
-                          className='size-full object-contain'
-                        />
-                      </div>
-                      <span className='inline-flex items-center gap-1 text-[11px] font-bold text-foreground'>
-                        <Smartphone className='size-3 text-[#e15200]' />
-                        تطبيق المندوب
-                      </span>
-                      <span className='text-[10px] text-muted-foreground'>شاشة الدخول والـ QR</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* General Site Info Card */}
-            <div className='overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
-              <div className='flex items-center gap-2.5 border-b border-border/70 px-5 py-4'>
-                <div className='flex size-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400'>
-                  <Globe className='size-4' />
+        {/* Balanced 50/50 Top Row: Logo & Preview (Right) + Site Info (Left) */}
+        <div className='grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2'>
+          {/* Card 1: Logo & Live Multi-Surface Preview */}
+          <div className='flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
+            <div className='flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4'>
+              <div className='flex items-center gap-2.5'>
+                <div className='flex size-9 items-center justify-center rounded-xl bg-[#e15200]/10 text-[#e15200] dark:text-[#ff8d4c]'>
+                  <ImageIcon className='size-4' />
                 </div>
                 <div>
-                  <h2 className='text-sm font-extrabold text-foreground'>بيانات النظام والرابط</h2>
+                  <h2 className='text-sm font-extrabold text-foreground'>الشعار والهوية البصرية</h2>
                   <p className='text-[11px] text-muted-foreground'>
-                    الاسم الرسمي للمؤسسة ورابط تحميل التطبيق على المتجر
+                    يتحدث تلقائياً في الداشبورد والبطاقات والتقارير وتطبيق الموبايل
                   </p>
                 </div>
               </div>
+              {logoUrl && (
+                <Badge
+                  variant='outline'
+                  className='gap-1 border-emerald-200 bg-emerald-50 text-[11px] font-bold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
+                >
+                  <CheckCircle2 className='size-3' />
+                  مخصص
+                </Badge>
+              )}
+            </div>
 
-              <div className='space-y-4 p-5'>
+            <div className='flex flex-1 flex-col justify-between gap-4 p-5'>
+              <ImageUploader
+                label='رفع شعار جديد (PNG / WEBP بخلفية شفافة)'
+                category='logo'
+                value={logoUrl}
+                onChange={setLogoUrl}
+                description='يُفضّل صورة بخلفية شفافة بوضوح عالٍ.'
+              />
+
+              <div className='grid grid-cols-3 gap-2.5'>
+                <div className='flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-[#212121] p-3 text-white'>
+                  <img
+                    src={effectiveLogo}
+                    alt='Dark preview'
+                    className='h-9 max-w-[90px] object-contain'
+                  />
+                  <span className='text-[10px] text-white/60'>الطباعة والتقارير</span>
+                </div>
+
+                <div className='flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-muted/30 p-3'>
+                  <img
+                    src={effectiveLogo}
+                    alt='Light preview'
+                    className='h-9 max-w-[90px] object-contain'
+                  />
+                  <span className='text-[10px] text-muted-foreground'>صفحة الدخول</span>
+                </div>
+
+                <div className='flex flex-col items-center justify-center gap-1.5 rounded-xl border border-[#e15200]/25 bg-[#e15200]/5 p-3'>
+                  <div className='flex size-9 items-center justify-center rounded-lg bg-white p-1 shadow-xs'>
+                    <img
+                      src={effectiveLogo}
+                      alt='Mobile preview'
+                      className='size-full object-contain'
+                    />
+                  </div>
+                  <span className='inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground'>
+                    <Smartphone className='size-3 text-[#e15200]' />
+                    الموبايل
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: General Site Info & App Link */}
+          <div className='flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
+            <div className='flex items-center gap-2.5 border-b border-border/70 px-5 py-4'>
+              <div className='flex size-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400'>
+                <Globe className='size-4' />
+              </div>
+              <div>
+                <h2 className='text-sm font-extrabold text-foreground'>بيانات النظام والرابط</h2>
+                <p className='text-[11px] text-muted-foreground'>
+                  الاسم الرسمي للمؤسسة ورابط تحميل تطبيق المندوب
+                </p>
+              </div>
+            </div>
+
+            <div className='flex flex-1 flex-col justify-between gap-5 p-5'>
+              <div className='space-y-4'>
                 <div className='space-y-1.5'>
                   <Label className='text-xs font-bold text-muted-foreground'>
                     اسم الموقع / المؤسسة
@@ -362,9 +343,12 @@ export default function SettingsPage() {
                     value={siteName}
                     onChange={(e) => setSiteName(e.target.value)}
                     placeholder='مثال: نظام إدارة التوصيل AAMS'
-                    className='h-10 rounded-xl text-sm font-semibold'
+                    className='h-11 rounded-xl text-sm font-semibold'
                     disabled={!canManageSettings}
                   />
+                  <p className='text-[11px] text-muted-foreground'>
+                    يظهر في رأس التقارير، صفحة الدخول، وترويسة المستندات الرسمية.
+                  </p>
                 </div>
 
                 <div className='space-y-1.5'>
@@ -377,122 +361,133 @@ export default function SettingsPage() {
                     onChange={(e) => setAppDownloadUrl(e.target.value)}
                     placeholder='https://play.google.com/store/apps/details?id=com.aams.app'
                     dir='ltr'
-                    className='h-10 rounded-xl text-left font-mono text-xs'
+                    className='h-11 rounded-xl text-left font-mono text-xs'
                     disabled={!canManageSettings}
                   />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Left Secondary Column (5 cols): Branches Management */}
-          <div className='overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)] lg:col-span-5'>
-            <div className='flex items-center justify-between gap-2 border-b border-border/70 px-5 py-4'>
-              <div className='flex items-center gap-2.5'>
-                <div className='flex size-9 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'>
-                  <Building2 className='size-4' />
-                </div>
-                <div>
-                  <div className='flex items-center gap-2'>
-                    <h2 className='text-sm font-extrabold text-foreground'>إدارة الأفرع</h2>
-                    <Badge variant='secondary' className='font-mono text-[11px] font-bold'>
-                      {branches.length}
-                    </Badge>
-                  </div>
                   <p className='text-[11px] text-muted-foreground'>
-                    فروع التشغيل المرتبطة بالمناديب والمشرفين
+                    يُستخدم تلقائياً لتوليد باركود QR وزر التحميل في الصفحة الرئيسية للموقع.
                   </p>
                 </div>
               </div>
 
-              <Button
-                type='button'
-                size='sm'
-                onClick={() => setAddBranchOpen(true)}
-                disabled={!canManageSettings}
-                className='h-8 gap-1 rounded-xl bg-[#212121] px-3 text-xs font-bold text-white hover:bg-[#e15200] dark:bg-muted dark:text-foreground dark:hover:bg-[#e15200] dark:hover:text-white'
-              >
-                <Plus className='size-3.5' />
-                إضافة فرع
-              </Button>
+              <div className='rounded-xl border border-border/60 bg-muted/30 px-4 py-3 text-xs text-muted-foreground'>
+                اسم العرض الحالي:{' '}
+                <strong className='font-extrabold text-foreground'>{effectiveName}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Full-Width Bottom Row: Branches Management Grid */}
+        <div className='overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
+          <div className='flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4'>
+            <div className='flex items-center gap-2.5'>
+              <div className='flex size-9 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'>
+                <Building2 className='size-4' />
+              </div>
+              <div>
+                <div className='flex items-center gap-2'>
+                  <h2 className='text-sm font-extrabold text-foreground'>إدارة الأفرع</h2>
+                  <Badge variant='secondary' className='font-mono text-[11px] font-bold'>
+                    {branches.length}
+                  </Badge>
+                </div>
+                <p className='text-[11px] text-muted-foreground'>
+                  إجمالي الكوادر في كل فرع (مناديب، مشرفين، ميكانيكية، عمال نظافة — بدون الهروب)
+                </p>
+              </div>
             </div>
 
-            <div className='p-3'>
-              {branchesLoading ? (
-                <div className='space-y-2 p-2'>
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className='h-14 animate-pulse rounded-xl bg-muted' />
-                  ))}
-                </div>
-              ) : branches.length === 0 ? (
-                <div className='flex flex-col items-center justify-center gap-2 py-12 text-center'>
-                  <Building2 className='size-9 text-muted-foreground/35' />
-                  <p className='text-sm font-bold text-foreground'>لا توجد أفرع مسجلة</p>
-                  <Button
-                    size='sm'
-                    variant='outline'
-                    onClick={() => setAddBranchOpen(true)}
-                    disabled={!canManageSettings}
-                    className='mt-1 h-8 gap-1 rounded-xl text-xs font-bold'
+            <Button
+              type='button'
+              size='sm'
+              onClick={() => setAddBranchOpen(true)}
+              disabled={!canManageSettings}
+              className='h-9 gap-1.5 rounded-xl bg-[#212121] px-3.5 text-xs font-bold text-white hover:bg-[#e15200] dark:bg-muted dark:text-foreground dark:hover:bg-[#e15200] dark:hover:text-white'
+            >
+              <Plus className='size-3.5' />
+              إضافة فرع جديد
+            </Button>
+          </div>
+
+          <div className='p-5'>
+            {branchesLoading ? (
+              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className='h-20 animate-pulse rounded-xl bg-muted' />
+                ))}
+              </div>
+            ) : branches.length === 0 ? (
+              <div className='flex flex-col items-center justify-center gap-2 py-10 text-center'>
+                <Building2 className='size-9 text-muted-foreground/35' />
+                <p className='text-sm font-bold text-foreground'>لا توجد أفرع مسجلة</p>
+                <Button
+                  size='sm'
+                  variant='outline'
+                  onClick={() => setAddBranchOpen(true)}
+                  disabled={!canManageSettings}
+                  className='mt-1 h-8 gap-1 rounded-xl text-xs font-bold'
+                >
+                  <Plus className='size-3.5' />
+                  إضافة أول فرع
+                </Button>
+              </div>
+            ) : (
+              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+                {branches.map((branch, idx) => (
+                  <div
+                    key={branch.id}
+                    className='flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/20 p-4 transition-all hover:border-[#e15200]/40 hover:bg-muted/35'
                   >
-                    <Plus className='size-3.5' />
-                    إضافة أول فرع
-                  </Button>
-                </div>
-              ) : (
-                <div className='divide-y divide-border/50'>
-                  {branches.map((branch, idx) => (
-                    <div
-                      key={branch.id}
-                      className='flex items-center justify-between gap-2 rounded-xl px-3 py-3 transition-colors hover:bg-muted/35'
-                    >
-                      <div className='flex min-w-0 items-center gap-2.5'>
-                        <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted font-mono text-xs font-black text-muted-foreground'>
-                          {idx + 1}
-                        </span>
-                        <div className='min-w-0'>
-                          <p className='truncate text-sm font-extrabold text-foreground'>
-                            {branch.name}
-                          </p>
-                          <span className='inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground'>
-                            <Users className='size-3' />
-                            {branch.employee_count ?? 0} موظف
+                    <div className='flex min-w-0 items-center gap-3'>
+                      <span className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-card font-mono text-sm font-black text-foreground shadow-xs ring-1 ring-border/70'>
+                        {idx + 1}
+                      </span>
+                      <div className='min-w-0'>
+                        <p className='truncate text-sm font-extrabold text-foreground'>
+                          {branch.name}
+                        </p>
+                        <div className='mt-1 inline-flex items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60'>
+                          <Users className='size-3 text-[#e15200]' />
+                          <span className='font-mono text-foreground'>
+                            {branch.employee_count ?? 0}
                           </span>
+                          <span>موظف</span>
                         </div>
                       </div>
-
-                      <div className='flex shrink-0 items-center gap-1'>
-                        <Button
-                          type='button'
-                          variant='ghost'
-                          size='icon'
-                          onClick={() => {
-                            setEditingBranch({ ...branch });
-                            setEditBranchOpen(true);
-                          }}
-                          disabled={!canManageSettings}
-                          className='size-8 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground'
-                          title='تعديل اسم الفرع'
-                        >
-                          <Pencil className='size-3.5' />
-                        </Button>
-                        <Button
-                          type='button'
-                          variant='ghost'
-                          size='icon'
-                          onClick={() => setDeletingBranch(branch)}
-                          disabled={!canManageSettings}
-                          className='size-8 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30'
-                          title='حذف الفرع'
-                        >
-                          <Trash2 className='size-3.5' />
-                        </Button>
-                      </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+
+                    <div className='flex shrink-0 items-center gap-1'>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon'
+                        onClick={() => {
+                          setEditingBranch({ ...branch });
+                          setEditBranchOpen(true);
+                        }}
+                        disabled={!canManageSettings}
+                        className='size-8 rounded-lg text-muted-foreground hover:bg-card hover:text-foreground'
+                        title='تعديل اسم الفرع'
+                      >
+                        <Pencil className='size-3.5' />
+                      </Button>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon'
+                        onClick={() => setDeletingBranch(branch)}
+                        disabled={!canManageSettings}
+                        className='size-8 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+                        title='حذف الفرع'
+                      >
+                        <Trash2 className='size-3.5' />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
