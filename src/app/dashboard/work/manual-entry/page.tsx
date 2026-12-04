@@ -316,8 +316,22 @@ export default function ManualOrdersEntryPage() {
     }
   };
 
-  // Column-first vertical keyboard navigation:
-  // Tab / Enter moves DOWN within the same column, then jumps to Row 0 of the next column (Orders -> Distance -> Fuel -> Notes)
+  const pendingAutoFocusEmpRef = useRef<string | null>(null);
+
+  const isRowPendingEntry = (row: EntryRow): boolean => {
+    if (!row?.date) return false;
+    const hasSavedSession = Boolean(sessionsByDate.get(row.date)?.length);
+    const isAbsent = Boolean(
+      selectedEmployee && absentDaysMap[`${selectedEmployee.id}:${row.date}`]
+    );
+    return !hasSavedSession && !isAbsent;
+  };
+
+  // Smart keyboard navigation:
+  // - Tab / Shift+Tab moves across the empty (unrecorded & non-absent) day's Orders -> Distance -> Fuel,
+  //   skipping already-recorded and absent days so data entry is instant.
+  // - Enter saves immediately and returns to the delegate list.
+  // - ArrowUp / ArrowDown still navigate freely across all rows in the same column.
   const handleCellKeyDown = (
     e: KeyboardEvent<HTMLInputElement>,
     colKey: GridColKey,
@@ -326,32 +340,60 @@ export default function ManualOrdersEntryPage() {
     const colIdx = GRID_COLS.indexOf(colKey);
     const lastRow = rows.length - 1;
 
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!saveMutation.isPending) {
+        saveMutation.mutate();
+      }
+      return;
+    }
+
     if (e.key === 'Tab' && !e.shiftKey) {
       e.preventDefault();
-      if (rowIdx < lastRow) {
-        focusCell(colKey, rowIdx + 1);
-      } else if (colIdx < GRID_COLS.length - 1) {
-        focusCell(GRID_COLS[colIdx + 1], 0);
+      // 1. Move horizontally within the same row: Orders -> Distance -> Fuel
+      if (colIdx < GRID_COLS.length - 1) {
+        focusCell(GRID_COLS[colIdx + 1], rowIdx);
+        return;
+      }
+      // 2. From Fuel, jump to the next empty (unrecorded & non-absent) row's Orders
+      const pendingIndices = rows
+        .map((r, i) => (isRowPendingEntry(r) ? i : -1))
+        .filter((i) => i >= 0);
+      const nextPending = pendingIndices.find((i) => i > rowIdx);
+      if (nextPending !== undefined) {
+        focusCell(GRID_COLS[0], nextPending);
+      } else if (pendingIndices.length > 0 && pendingIndices[0] !== rowIdx) {
+        focusCell(GRID_COLS[0], pendingIndices[0]);
+      } else if (rowIdx < lastRow) {
+        focusCell(GRID_COLS[0], rowIdx + 1);
       }
       return;
     }
 
     if (e.key === 'Tab' && e.shiftKey) {
       e.preventDefault();
-      if (rowIdx > 0) {
-        focusCell(colKey, rowIdx - 1);
-      } else if (colIdx > 0) {
-        focusCell(GRID_COLS[colIdx - 1], lastRow);
+      // 1. Move backwards horizontally within the same row: Fuel -> Distance -> Orders
+      if (colIdx > 0) {
+        focusCell(GRID_COLS[colIdx - 1], rowIdx);
+        return;
+      }
+      // 2. From Orders, jump to the previous empty (unrecorded & non-absent) row's Fuel
+      const pendingIndices = rows
+        .map((r, i) => (isRowPendingEntry(r) ? i : -1))
+        .filter((i) => i >= 0);
+      const prevPending = [...pendingIndices].reverse().find((i) => i < rowIdx);
+      if (prevPending !== undefined) {
+        focusCell(GRID_COLS[GRID_COLS.length - 1], prevPending);
+      } else if (rowIdx > 0) {
+        focusCell(GRID_COLS[GRID_COLS.length - 1], rowIdx - 1);
       }
       return;
     }
 
-    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (rowIdx < lastRow) {
         focusCell(colKey, rowIdx + 1);
-      } else if (e.key === 'Enter' && colIdx < GRID_COLS.length - 1) {
-        focusCell(GRID_COLS[colIdx + 1], 0);
       }
       return;
     }
@@ -678,10 +720,24 @@ export default function ManualOrdersEntryPage() {
     selectedDefaultApp.application_type
   ]);
 
+  // Auto-focus the first empty (unrecorded & non-absent) day's Orders cell once history loads
+  useEffect(() => {
+    if (!selectedEmployee || isLoadingHistory || rows.length === 0) return;
+    if (pendingAutoFocusEmpRef.current !== selectedEmployee.id) return;
+    pendingAutoFocusEmpRef.current = null;
+    const firstPendingIdx = rows.findIndex((r) => {
+      const hasSaved = Boolean(sessionsByDate.get(r.date)?.length);
+      const isAbs = Boolean(absentDaysMap[`${selectedEmployee.id}:${r.date}`]);
+      return !hasSaved && !isAbs;
+    });
+    const targetIdx = firstPendingIdx >= 0 ? firstPendingIdx : rows.length - 1;
+    setTimeout(() => focusCell('orders_count', targetIdx), 50);
+  }, [selectedEmployee?.id, isLoadingHistory, rows, sessionsByDate, absentDaysMap]);
+
   const handleSelectEmployee = (emp: Employee) => {
+    pendingAutoFocusEmpRef.current = emp.id;
     setSelectedEmployee(emp);
     setHeaderSearch('');
-    setTimeout(() => focusCell('orders_count', 0), 80);
   };
 
   const handleDateChange = (rowId: string, newDate: string) => {
