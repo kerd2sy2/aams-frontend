@@ -64,7 +64,6 @@ export const navGroups: NavGroup[] = [
         icon: 'bike',
         items: [
           { title: 'Vehicles', url: '/dashboard/vehicles', icon: 'bike', permission: 'vehicles.view' },
-          { title: 'Fuel Logs', url: '/dashboard/fuel-logs', icon: 'fuel', permission: 'vehicles.view' },
           { title: 'Oil Dispense', url: '/dashboard/oil-dispense', icon: 'droplet', permission: 'inventory.dispense' },
           { title: 'Oil Setup', url: '/dashboard/oil-setup', icon: 'adjustments', permission: 'inventory.manage' },
           {

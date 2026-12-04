@@ -14,7 +14,6 @@ const ROUTE_LABELS_AR: Array<[string, string]> = [
   ['/dashboard/work/manual-entry', 'إدخال طلبات'],
   ['/dashboard/work', 'البدء والإنهاء'],
   ['/dashboard/vehicles', 'المركبات'],
-  ['/dashboard/fuel-logs', 'سجلات الوقود'],
   ['/dashboard/oil-dispense', 'صرف الزيت'],
   ['/dashboard/oil-setup', 'إعدادات الزيت'],
   ['/dashboard/maintenance-requests', 'طلبات الصيانة'],
