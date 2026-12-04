@@ -26,7 +26,7 @@ export const PAGE_TITLES: Record<string, PageTitleEntry> = {
   '/dashboard/work/start': { ar: 'بدء الوردية', en: 'Start Shift' },
   '/dashboard/work/end': { ar: 'إنهاء الوردية', en: 'End Shift' },
   '/dashboard/work/manual-entry': { ar: 'الإدخال اليدوي للطلبات', en: 'Manual Orders Entry' },
-  '/dashboard/odometer-audits': { ar: 'مراجعة عدادات الكيلومتر', en: 'Odometer Audits' },
+  '/dashboard/odometer-audits': { ar: 'الموافقات وتدقيق العدادات', en: 'Approvals & Odometer Audits' },
   '/dashboard/identifiers': { ar: 'معرفات التطبيقات', en: 'App Identifiers' },
 
   // 2. التقارير

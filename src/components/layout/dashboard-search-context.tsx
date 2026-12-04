@@ -12,7 +12,7 @@ const ROUTE_LABELS_AR: Array<[string, string]> = [
   ['/dashboard/reports', 'كشف الشفتات'],
   ['/dashboard/employee-orders', 'طلبات المناديب'],
   ['/dashboard/attendance', 'الحضور والغياب'],
-  ['/dashboard/odometer-audits', 'الموافقات'],
+  ['/dashboard/odometer-audits', 'الموافقات وتدقيق العدادات'],
   ['/dashboard/work/manual-entry', 'إدخال طلبات'],
   ['/dashboard/work', 'البدء والإنهاء'],
   ['/dashboard/vehicles', 'المركبات'],
