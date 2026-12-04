@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/aams/axios';
 import { employeeApi } from '@/lib/aams/services';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import type { Employee } from '@/types/aams';
 import { TableSkeleton } from '@/components/aams/skeletons';
 import { Button } from '@/components/ui/button';
@@ -36,7 +37,9 @@ export default function OilSetupPage() {
     }
   });
 
-  const employees: Employee[] = (employeesData ?? []).sort((a, b) => {
+  const employees: Employee[] = (employeesData ?? [])
+    .filter((e) => !isAbscondedOrResigned(e))
+    .sort((a, b) => {
     const ka = a.key_number || '';
     const kb = b.key_number || '';
     return ka.localeCompare(kb, undefined, { numeric: true });

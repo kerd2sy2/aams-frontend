@@ -21,6 +21,7 @@ import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { useLocale } from '@/components/layout/locale-provider';
 import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
 import { employeeApi, roleApi, branchApi } from '@/lib/aams/services';
+import { getEmployeeWorkStatus, isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import { targetWebApi } from '@/lib/aams/target-api';
 import {
   getAppDisplayInfo,
@@ -94,14 +95,6 @@ interface BranchGroup {
 
 const SUPPORT_ROLES = new Set(['SUPERVISOR', 'MECHANIC', 'CLEANER', 'WORKER']);
 
-function getWorkStatus(emp: Employee): string {
-  return String((emp as { work_status?: string }).work_status || 'ACTIVE').toUpperCase();
-}
-
-function isAbscondedOrResigned(emp: Employee): boolean {
-  return getWorkStatus(emp) === 'ABSCONDED_RESIGNED';
-}
-
 function getAppVisual(appType?: string, appId?: string) {
   const raw = `${appType || ''} ${appId || ''}`.toLowerCase();
   if (raw.includes('keeta') || raw.includes('كيتا')) {
@@ -143,7 +136,7 @@ function sortEmployeesByKey(a: Employee, b: Employee): number {
 }
 
 function WorkStatusBadge({ emp }: { emp: Employee }) {
-  const ws = getWorkStatus(emp);
+  const ws = getEmployeeWorkStatus(emp);
   if (ws === 'ABSCONDED_RESIGNED') {
     return (
       <span className='inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'>
@@ -367,10 +360,10 @@ export default function EmployeesPage() {
 
   const allEmployees = useMemo(() => data?.data || [], [data]);
 
-  // Exclude هروب / استقالة from totals unless user is actively searching
+  // Exclude هروب / استقالة from totals & default listings unless viewing that tab specifically
   const countableEmployees = useMemo(
-    () => (search.trim() ? allEmployees : allEmployees.filter((e) => !isAbscondedOrResigned(e))),
-    [allEmployees, search]
+    () => allEmployees.filter((e) => !isAbscondedOrResigned(e)),
+    [allEmployees]
   );
 
   const summary = useMemo(() => {
@@ -379,7 +372,7 @@ export default function EmployeesPage() {
     let support = 0;
     countableEmployees.forEach((emp) => {
       const r = (emp.job_role || 'DRIVER').toUpperCase();
-      const ws = getWorkStatus(emp);
+      const ws = getEmployeeWorkStatus(emp);
       if (SUPPORT_ROLES.has(r)) {
         support++;
       } else if (r === 'DRIVER' || !r) {
@@ -452,10 +445,11 @@ export default function EmployeesPage() {
         }
       }
 
-      const ws = getWorkStatus(emp);
+      const ws = getEmployeeWorkStatus(emp);
+      if (statusFilter !== 'ABSCONDED_RESIGNED' && isAbscondedOrResigned(emp)) return false;
       if (statusFilter === 'ACTIVE' && ws !== 'ACTIVE' && ws !== '') return false;
       if (statusFilter === 'UNAVAILABLE' && ws !== 'SICK_LEAVE' && ws !== 'DOC_ISSUE') return false;
-      if (statusFilter === 'ABSCONDED_RESIGNED' && ws !== 'ABSCONDED_RESIGNED') return false;
+      if (statusFilter === 'ABSCONDED_RESIGNED' && !isAbscondedOrResigned(emp)) return false;
 
       if (search.trim()) {
         const matchedIdent = identifierMaps.find(emp);

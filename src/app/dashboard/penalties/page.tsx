@@ -45,6 +45,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Icons } from '@/components/icons';
 import { toast } from 'sonner';
 import { violationApi, employeeApi } from '@/lib/aams/services';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import type { TrafficViolation, Employee } from '@/types/aams';
 import { formatRiyadhDate, getTodayRiyadh } from '@/lib/aams/riyadh-time';
 import { EmployeeSearchSelect } from '@/components/aams/employee-search-select';
@@ -140,7 +141,7 @@ export default function PenaltiesPage() {
   useEffect(() => {
     employeeApi
       .getAll({ limit: 500 })
-      .then((res) => setEmployees(res.data || []))
+      .then((res) => setEmployees((res.data || []).filter((e) => !isAbscondedOrResigned(e))))
       .catch(() => {});
   }, []);
 

@@ -9,6 +9,7 @@ import { useLocale } from '@/components/layout/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { smartMatch } from '@/lib/aams/smart-search';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import { consumeEmployeeOrdersIntent } from '@/components/aams/dashboard-link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -64,6 +65,7 @@ interface EmployeeOrdersRow {
   total_distance_km: number;
   total_fuel_cost: number;
   target_percent: number;
+  work_status?: string;
   is_archived?: boolean;
   sessions: WorkSessionDetail[];
 }
@@ -237,10 +239,13 @@ export default function EmployeeTotalOrdersPage() {
   const aggregatedRows = useMemo<EmployeeOrdersRow[]>(() => {
     const employees = employeesRes?.data ?? [];
     const sessions = reportsRes?.data ?? [];
+    const empWorkStatusMap = new Map<string, string>();
     const map = new Map<string, EmployeeOrdersRow>();
     const daysMap = new Map<string, Set<string>>();
 
     for (const emp of employees) {
+      const ws = (emp as { work_status?: string }).work_status;
+      if (emp.id && ws) empWorkStatusMap.set(emp.id, ws);
       map.set(emp.id, {
         employee_id: emp.id,
         employee_name: emp.name || 'مندوب',
@@ -252,6 +257,7 @@ export default function EmployeeTotalOrdersPage() {
         application_type: emp.application_type || '',
         application_id: emp.application_id || '',
         job_role: emp.job_role || 'DRIVER',
+        work_status: ws,
         approved_orders: 0,
         pending_orders: 0,
         total_orders: 0,
@@ -287,6 +293,7 @@ export default function EmployeeTotalOrdersPage() {
           application_type: s.application_type || '',
           application_id: s.application_id || '',
           job_role: 'DRIVER',
+          work_status: empWorkStatusMap.get(empId),
           approved_orders: 0,
           pending_orders: 0,
           total_orders: 0,
@@ -314,6 +321,14 @@ export default function EmployeeTotalOrdersPage() {
 
     const result: EmployeeOrdersRow[] = [];
     map.forEach((row, empId) => {
+      const hasRecordedData =
+        row.sessions.length > 0 ||
+        row.total_orders > 0 ||
+        row.total_distance_km > 0 ||
+        row.total_fuel_cost > 0;
+      if (isAbscondedOrResigned({ work_status: row.work_status }) && !hasRecordedData) {
+        return;
+      }
       row.working_days_count = daysMap.get(empId)?.size || 0;
       row.target_percent =
         periodTarget > 0 ? Math.min(100, Math.round((row.total_orders / periodTarget) * 100)) : 0;

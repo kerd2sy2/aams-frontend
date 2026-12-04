@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { employeeApi, investigationApi } from '@/lib/aams/services';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import { useBrandSettings } from '@/hooks/use-brand-settings';
 import { getAdminUser } from '@/lib/aams/auth';
 import type { Employee, InvestigationResponse } from '@/types/aams';
@@ -312,7 +313,7 @@ export function InvestigationPageContent({
   // Search employees
   const { data: searchResults, isFetching: searching } = useQuery({
     queryKey: ['employee-search', employeeSearch],
-    queryFn: () => employeeApi.search(employeeSearch),
+    queryFn: async () => (await employeeApi.search(employeeSearch)).filter((e) => !isAbscondedOrResigned(e)),
     enabled: employeeSearch.length >= 2 && (!selectedEmployee || isBulkMode),
     staleTime: 10000
   });

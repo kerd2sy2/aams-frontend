@@ -40,6 +40,7 @@ import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { EmployeeSearchSelect } from '@/components/aams/employee-search-select';
 import { leaveApi, employeeApi } from '@/lib/aams/services';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import type { LeaveRequest, Employee } from '@/types/aams';
 import { formatRiyadhDate, getTodayRiyadh } from '@/lib/aams/riyadh-time';
 import { hasPermission } from '@/lib/aams/permissions';
@@ -107,7 +108,7 @@ export default function LeavesPage() {
   useEffect(() => {
     employeeApi
       .getAll({ limit: 500 })
-      .then((res) => setEmployees(res.data || []))
+      .then((res) => setEmployees((res.data || []).filter((e) => !isAbscondedOrResigned(e))))
       .catch(() => {});
   }, []);
 

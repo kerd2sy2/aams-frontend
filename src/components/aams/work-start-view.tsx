@@ -16,6 +16,7 @@ import { targetWebApi } from '@/lib/aams/target-api';
 import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
 import { useOfflineMutation } from '@/hooks/use-offline-mutation';
 import { isNetworkError } from '@/lib/aams/network-utils';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import { BarcodeScannerModal } from '@/components/aams/barcode-scanner-modal';
 import { WorkSkeleton } from '@/components/aams/skeletons';
 import { useLocale } from '@/components/layout/locale-provider';
@@ -350,6 +351,10 @@ export function WorkStartView({
   };
 
   const selectEmployee = async (emp: Employee) => {
+    if (isAbscondedOrResigned(emp)) {
+      toast.error(`الموظف «${emp.name}» مسجل كـ هروب / استقالة ولا يمكن بدء شفت له.`);
+      return;
+    }
     if (emp.job_role && emp.job_role !== 'DRIVER') {
       const roleLabel =
         emp.job_role === 'SUPERVISOR' ? 'مشرف' : emp.job_role === 'MANAGEMENT' ? 'إدارة' : 'عامل';
@@ -408,7 +413,9 @@ export function WorkStartView({
     if (!searchTerm.trim()) return;
     try {
       setSearching(true);
-      const results = await employeeApi.search(searchTerm.trim());
+      const results = (await employeeApi.search(searchTerm.trim())).filter(
+        (emp) => !isAbscondedOrResigned(emp)
+      );
       if (results && results.length > 0) {
         await selectEmployee(results[0]);
         toast.success(`تم اختيار: ${results[0].name}`);
@@ -420,6 +427,7 @@ export function WorkStartView({
         const term = searchTerm.trim().toLowerCase();
         const found = allEmployees.data.filter(
           (emp) =>
+            !isAbscondedOrResigned(emp) &&
             (!emp.job_role || emp.job_role === 'DRIVER') &&
             (emp.name.toLowerCase().includes(term) ||
               emp.national_id.includes(term) ||

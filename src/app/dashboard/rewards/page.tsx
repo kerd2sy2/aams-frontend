@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { rewardsApi, type ScratchReward, type ScratchRewardStatus } from '@/lib/aams/rewards-api';
 import { employeeApi } from '@/lib/aams/services';
 import { smartMatch } from '@/lib/aams/smart-search';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import { formatRiyadh } from '@/lib/aams/riyadh-time';
 import { toEnglishDigits } from '@/lib/aams/plate-utils';
 import { cn } from '@/lib/utils';
@@ -110,7 +111,7 @@ export default function RewardsPage() {
 
   const filteredEmployees = useMemo(() => {
     const list = (employeesRes?.data || []).filter(
-      (e: Employee) => !e.job_role || e.job_role === 'DRIVER'
+      (e: Employee) => (!e.job_role || e.job_role === 'DRIVER') && !isAbscondedOrResigned(e)
     );
     const q = empSearch.trim();
     if (!q) return list.slice(0, 60);

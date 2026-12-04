@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { toast } from 'sonner';
 import { targetWebApi } from '@/lib/aams/target-api';
 import { employeeApi } from '@/lib/aams/services';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import { useLocale } from '@/components/layout/locale-provider';
 import { cn } from '@/lib/utils';
 import { toEnglishDigits } from '@/lib/aams/plate-utils';
@@ -245,7 +246,9 @@ export default function IdentifiersPage() {
   }, [identifiers, appFilter, statusFilter, searchQuery]);
 
   const driversList = useMemo(() => {
-    const drivers = employees.filter((e) => !e.job_role || e.job_role === 'DRIVER');
+    const drivers = employees.filter(
+      (e) => (!e.job_role || e.job_role === 'DRIVER') && !isAbscondedOrResigned(e)
+    );
     const q = delegateSearch.trim();
     if (!q) return drivers;
     return drivers.filter((e) =>

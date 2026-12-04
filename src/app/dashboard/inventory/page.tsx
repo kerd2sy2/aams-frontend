@@ -30,6 +30,7 @@ import { inventoryApi, branchApi, employeeApi, authApi } from '@/lib/aams/servic
 import { getAdminUser } from '@/lib/aams/auth';
 import { formatRiyadh } from '@/lib/aams/riyadh-time';
 import { smartMatch } from '@/lib/aams/smart-search';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import { cn } from '@/lib/utils';
 import type {
   Branch,
@@ -1138,7 +1139,7 @@ export default function InventoryPage() {
         target={stockTarget}
         onClose={() => setStockTarget(null)}
         branches={branches}
-        employees={employees}
+        employees={employees.filter((e) => !isAbscondedOrResigned(e))}
         defaultBranchId={branchId ?? branches[0]?.id}
         isSubmitting={stockMut.isPending}
         onSubmit={(payload) => stockMut.mutate(payload)}

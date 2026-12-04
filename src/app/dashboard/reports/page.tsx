@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
 import { reportApi, employeeApi, workApi } from '@/lib/aams/services';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import { formatRiyadh } from '@/lib/aams/riyadh-time';
 import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -137,7 +138,10 @@ export default function ReportsPage() {
   });
 
   const employees = useMemo(
-    () => (employeesData?.data ?? []).filter((e) => !e.job_role || e.job_role === 'DRIVER'),
+    () =>
+      (employeesData?.data ?? []).filter(
+        (e) => (!e.job_role || e.job_role === 'DRIVER') && !isAbscondedOrResigned(e)
+      ),
     [employeesData]
   );
 

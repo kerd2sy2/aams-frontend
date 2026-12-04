@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { smartMatch } from '@/lib/aams/smart-search';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -166,10 +167,11 @@ export default function VehiclesPage() {
 
   const employees = useMemo(() => employeesData?.data ?? [], [employeesData]);
 
-  // Index ALL employees sharing the same motorcycle/vehicle plate
+  // Index active employees sharing the same motorcycle/vehicle plate
   const employeesByPlate = useMemo(() => {
     const map = new Map<string, Employee[]>();
     for (const emp of employees) {
+      if (isAbscondedOrResigned(emp)) continue;
       const key = emp.motorcycle_number?.trim().toLowerCase();
       if (!key) continue;
       const list = map.get(key);
@@ -1356,7 +1358,9 @@ export default function VehiclesPage() {
                 )}
 
                 <EmployeeSearchSelect
-                  employees={employees.filter((e) => !assignedEmployeeIds.includes(e.id))}
+                  employees={employees.filter(
+                    (e) => !assignedEmployeeIds.includes(e.id) && !isAbscondedOrResigned(e)
+                  )}
                   value=''
                   onChange={(val) => {
                     if (val && !assignedEmployeeIds.includes(val)) {
@@ -1603,7 +1607,9 @@ export default function VehiclesPage() {
                 )}
 
                 <EmployeeSearchSelect
-                  employees={employees.filter((e) => !assignedEmployeeIds.includes(e.id))}
+                  employees={employees.filter(
+                    (e) => !assignedEmployeeIds.includes(e.id) && !isAbscondedOrResigned(e)
+                  )}
                   value=''
                   onChange={(val) => {
                     if (val && !assignedEmployeeIds.includes(val)) {

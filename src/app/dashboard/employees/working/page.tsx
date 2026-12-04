@@ -5,6 +5,7 @@ import { DashboardLink } from '@/components/aams/dashboard-link';
 import { useRouter } from 'next/navigation';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { employeeApi, reportApi } from '@/lib/aams/services';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import type { Employee, WorkSessionDetail } from '@/types/aams';
 import { TableSkeleton } from '@/components/aams/skeletons';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -146,6 +147,7 @@ export default function WorkingEmployeesPage() {
     });
 
     const working = employees.filter((emp: Employee) => {
+      if (isAbscondedOrResigned(emp) && !activeReportsMap.has(emp.id)) return false;
       const s = (emp as any).status;
       return s === 'working' || s === 'in_duty' || activeReportsMap.has(emp.id);
     });

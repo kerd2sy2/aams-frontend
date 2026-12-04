@@ -37,6 +37,7 @@ import { targetWebApi } from '@/lib/aams/target-api';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { useLocale } from '@/components/layout/locale-provider';
 import { smartMatch } from '@/lib/aams/smart-search';
+import { getEmployeeWorkStatus, isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import { toEnglishDigits } from '@/lib/aams/plate-utils';
 import { cn } from '@/lib/utils';
 import type { Employee, PaginatedResponse, WorkSessionDetail } from '@/types/aams';
@@ -558,14 +559,17 @@ export default function ManualOrdersEntryPage() {
     return set;
   }, [workingRes]);
 
-  // Map employee_id -> Set of YYYY-MM-DD dates recorded in expectedDateKeys
-  const recordedDaysByEmp = useMemo(() => {
+  // Map employee_id -> Set of YYYY-MM-DD dates recorded in expectedDateKeys + all recorded IDs in month
+  const { recordedDaysByEmp, recordedEmpIdsInMonth } = useMemo(() => {
     const expectedSet = new Set(expectedDateKeys);
     const map = new Map<string, Set<string>>();
+    const idSet = new Set<string>();
     (monthAllReportsRes?.data || []).forEach((s) => {
       const empId = String(s.employee_id || s.employee?.id || '');
+      if (!empId) return;
+      idSet.add(empId);
       const dateKey = extractSessionDateKey(s);
-      if (!empId || !dateKey || !expectedSet.has(dateKey)) return;
+      if (!dateKey || !expectedSet.has(dateKey)) return;
       let days = map.get(empId);
       if (!days) {
         days = new Set<string>();
@@ -573,7 +577,7 @@ export default function ManualOrdersEntryPage() {
       }
       days.add(dateKey);
     });
-    return map;
+    return { recordedDaysByEmp: map, recordedEmpIdsInMonth: idSet };
   }, [monthAllReportsRes, expectedDateKeys]);
 
   const absenceMutation = useMutation({
@@ -632,16 +636,25 @@ export default function ManualOrdersEntryPage() {
 
   const filteredEmployees = useMemo(() => {
     const q = headerSearch.trim();
+    const eligible = allEmployees.filter((e) => {
+      // Absconded/resigned delegates appear ONLY if they already have recorded sessions in this month
+      if (isAbscondedOrResigned(e)) {
+        return recordedEmpIdsInMonth.has(String(e.id));
+      }
+      return true;
+    });
+
     if (!q) {
-      // Show only ACTIVE drivers by default; sick/doc-issue or supervisors appear only when explicitly searched
-      return allEmployees.filter((e) => {
+      // Show ACTIVE drivers + resigned/absconded who actually have recorded sessions this month
+      return eligible.filter((e) => {
+        if (isAbscondedOrResigned(e)) return true;
         const role = String(e.job_role || '').toUpperCase();
         if (role && role !== 'DRIVER') return false;
-        const ws = String((e as { work_status?: string }).work_status || 'ACTIVE').toUpperCase();
+        const ws = getEmployeeWorkStatus(e);
         return ws === '' || ws === 'ACTIVE';
       });
     }
-    return allEmployees.filter((e) =>
+    return eligible.filter((e) =>
       smartMatch(q, [
         e.name,
         e.national_id,
@@ -651,7 +664,7 @@ export default function ManualOrdersEntryPage() {
         e.employee_number
       ])
     );
-  }, [allEmployees, headerSearch]);
+  }, [allEmployees, headerSearch, recordedEmpIdsInMonth]);
 
   // 2. Fetch existing recorded sessions for selected delegate
   const monthBounds = useMemo(() => {
@@ -936,8 +949,10 @@ export default function ManualOrdersEntryPage() {
 
   const rosterItems = useMemo(() => {
     return filteredEmployees.map((emp) => {
+      const isLeft = isAbscondedOrResigned(emp);
       const isWorking =
-        workingSet.has(String(emp.id)) || Boolean(emp.is_working || emp.is_shift_active);
+        !isLeft &&
+        (workingSet.has(String(emp.id)) || Boolean(emp.is_working || emp.is_shift_active));
       const recordedDays = recordedDaysByEmp.get(String(emp.id));
       let coveredCount = 0;
       expectedDateKeys.forEach((dk) => {
@@ -945,8 +960,8 @@ export default function ManualOrdersEntryPage() {
           coveredCount++;
         }
       });
-      const missingDays = Math.max(0, expectedDateKeys.length - coveredCount);
-      const needsRedFrame = !isWorking && missingDays > 0;
+      const missingDays = isLeft ? 0 : Math.max(0, expectedDateKeys.length - coveredCount);
+      const needsRedFrame = !isLeft && !isWorking && missingDays > 0;
       return { emp, isWorking, coveredCount, missingDays, needsRedFrame };
     });
   }, [filteredEmployees, workingSet, recordedDaysByEmp, expectedDateKeys, absentDaysMap]);

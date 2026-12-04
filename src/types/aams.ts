@@ -74,6 +74,7 @@ export interface Employee {
   id: string;
   name: string;
   job_role: string;
+  work_status?: string;
   employee_number: string;
   phone?: string;
   personal_image: string;

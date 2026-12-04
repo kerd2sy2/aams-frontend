@@ -37,6 +37,7 @@ import { Icons } from '@/components/icons';
 import { toast } from 'sonner';
 import { EmployeeSearchSelect } from '@/components/aams/employee-search-select';
 import { bankAccountApi, employeeApi } from '@/lib/aams/services';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import type { EmployeeBankAccount, Employee } from '@/types/aams';
 
 const SAUDI_BANKS = [
@@ -90,7 +91,7 @@ export default function BankAccountsPage() {
   useEffect(() => {
     employeeApi
       .getAll({ limit: 500 })
-      .then((res) => setEmployees(res.data || []))
+      .then((res) => setEmployees((res.data || []).filter((e) => !isAbscondedOrResigned(e))))
       .catch(() => {});
   }, []);
 
