@@ -3,7 +3,6 @@
 import React from 'react';
 import { usePathname } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Card, CardContent } from '@/components/ui/card';
 import { normalizeDashboardPath } from '@/config/page-titles';
 
 const BAR_HEIGHTS = [
@@ -162,20 +161,12 @@ export function WorkHubPageSkeleton() {
     <div className='flex flex-col gap-4' dir='rtl'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <Skeleton className='h-7 w-32 rounded-lg' />
+        <div className='flex flex-wrap items-center gap-2'>
+          <Skeleton className='h-9 w-[88px] rounded-full' />
+          <Skeleton className='h-9 w-[116px] rounded-full' />
+          <Skeleton className='h-9 w-[108px] rounded-full' />
+        </div>
       </div>
-      <Card className='rounded-[20px]'>
-        <CardContent className='flex flex-col gap-3 p-4'>
-          <div className='flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center'>
-            <Skeleton className='h-11 flex-1 rounded-xl' />
-            <Skeleton className='h-11 w-full rounded-xl sm:w-[126px]' />
-          </div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <Skeleton className='h-9 w-[88px] rounded-full' />
-            <Skeleton className='h-9 w-[116px] rounded-full' />
-            <Skeleton className='h-9 w-[108px] rounded-full' />
-          </div>
-        </CardContent>
-      </Card>
       <WorkHubCardsGridSkeleton count={15} />
     </div>
   );
