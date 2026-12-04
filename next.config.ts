@@ -5,6 +5,7 @@ const baseConfig: NextConfig = {
   output: process.env.BUILD_STANDALONE === 'true' ? 'standalone' : undefined,
   allowedDevOrigins: [
     'aams.kerd2sy.com',
+    'ops.kerd2sy.com',
     'api.kerd2sy.com',
     '*.kerd2sy.com'
   ],
@@ -13,6 +14,11 @@ const baseConfig: NextConfig = {
       {
         protocol: 'https',
         hostname: 'aams.kerd2sy.com',
+        port: ''
+      },
+      {
+        protocol: 'https',
+        hostname: 'ops.kerd2sy.com',
         port: ''
       },
       {
