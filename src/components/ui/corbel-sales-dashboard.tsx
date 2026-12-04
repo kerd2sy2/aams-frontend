@@ -461,7 +461,19 @@ const TICK_LINES = Array.from({ length: TICKS }, (_, i) => {
   };
 });
 
-export function CorbelGauge({ score, subtitle }: { score: number; subtitle: string }) {
+export function CorbelGauge({
+  score,
+  subtitle,
+  headlineValue,
+  headlineLabel,
+  details
+}: {
+  score: number;
+  subtitle?: string;
+  headlineValue?: number;
+  headlineLabel?: string;
+  details?: { label: string; value: number; color?: string }[];
+}) {
   const id = useId().replace(/:/g, '');
   const reduce = useReducedMotion();
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
@@ -484,8 +496,10 @@ export function CorbelGauge({ score, subtitle }: { score: number; subtitle: stri
     setLit((p) => (p === n ? p : n));
   });
 
-  return (
-    <div className='relative mx-auto mt-1 w-full max-w-[270px]'>
+  const gaugeNode = (
+    <div
+      className={`relative mx-auto w-full ${details && details.length > 0 ? 'max-w-[220px]' : 'mt-1 max-w-[270px]'}`}
+    >
       <svg
         viewBox='0 0 240 136'
         className='block h-auto w-full overflow-visible'
@@ -540,11 +554,47 @@ export function CorbelGauge({ score, subtitle }: { score: number; subtitle: stri
         <motion.circle r={4} cx={kx} cy={ky} fill='var(--cb-primary)' />
       </svg>
       <div className='absolute inset-x-0 bottom-0 grid justify-items-center gap-0.5'>
-        <motion.b className='text-[34px] font-extrabold leading-none tracking-[-0.03em]'>
+        <motion.b
+          className={`${details && details.length > 0 ? 'text-[30px]' : 'text-[34px]'} font-extrabold leading-none tracking-[-0.03em]`}
+        >
           {txt}
         </motion.b>
-        <small className='cb-faint text-xs font-semibold'>{subtitle}</small>
+        {subtitle && <small className='cb-faint text-[11px] font-semibold'>{subtitle}</small>}
       </div>
+    </div>
+  );
+
+  if (!details || details.length === 0) {
+    return gaugeNode;
+  }
+
+  return (
+    <div className='grid grid-cols-1 items-center gap-5 sm:grid-cols-[minmax(0,1fr)_220px]'>
+      <div className='min-w-0'>
+        {typeof headlineValue === 'number' && (
+          <p className='text-[28px] font-extrabold leading-[1.1] tracking-[-0.025em]'>
+            <CorbelCount value={headlineValue} duration={1.1} />
+          </p>
+        )}
+        {headlineLabel && <p className='cb-faint mt-1 text-xs font-semibold'>{headlineLabel}</p>}
+        <ul className='m-0 mt-4 grid list-none gap-1 p-0'>
+          {details.map((item, i) => (
+            <li
+              key={item.label}
+              className='flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs transition-colors hover:bg-[var(--cb-well)]'
+            >
+              <i
+                className='h-2.5 w-2.5 flex-none rounded-[3px]'
+                style={{ background: item.color ?? `var(--cb-c${i + 1})` }}
+              />
+              <span className='cb-muted flex-1 text-start font-semibold'>{item.label}</span>
+              <b className='font-extrabold tabular-nums'>{item.value.toLocaleString('en-US')}</b>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {gaugeNode}
     </div>
   );
 }

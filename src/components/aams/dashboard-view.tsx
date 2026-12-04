@@ -320,18 +320,39 @@ export function DashboardView() {
               </div>
 
               <div className='flex flex-1 items-center justify-center py-2'>
-                <CorbelGauge
-                  score={fleetAttendanceScore}
-                  subtitle={
-                    isAr
-                      ? sickEmployees > 0
-                        ? `حضر ${todayEmployees} من أصل ${totalEmployees || todayEmployees} · منهم ${sickEmployees} مرضى`
-                        : `حضر ${todayEmployees} من أصل ${totalEmployees || todayEmployees}`
-                      : sickEmployees > 0
-                        ? `${todayEmployees} of ${totalEmployees || todayEmployees} · ${sickEmployees} sick`
-                        : `${todayEmployees} of ${totalEmployees || todayEmployees}`
-                  }
-                />
+                <div className='w-full'>
+                  <CorbelGauge
+                    score={fleetAttendanceScore}
+                    subtitle={isAr ? 'نسبة الحضور' : 'Attendance'}
+                    headlineValue={todayEmployees}
+                    headlineLabel={
+                      isAr
+                        ? `حضر اليوم من أصل ${totalEmployees || todayEmployees}`
+                        : `Attended of ${totalEmployees || todayEmployees}`
+                    }
+                    details={[
+                      {
+                        label: isAr ? 'حضر اليوم' : 'Attended Today',
+                        value: todayEmployees,
+                        color: 'var(--cb-c1)'
+                      },
+                      {
+                        label: isAr ? 'إجمالي الأسطول' : 'Total Fleet',
+                        value: totalEmployees || todayEmployees,
+                        color: 'var(--cb-c2)'
+                      },
+                      ...(sickEmployees > 0
+                        ? [
+                            {
+                              label: isAr ? 'منهم مرضى' : 'Sick Leave',
+                              value: sickEmployees,
+                              color: 'var(--cb-c3)'
+                            }
+                          ]
+                        : [])
+                    ]}
+                  />
+                </div>
               </div>
             </section>
 

@@ -308,23 +308,42 @@ export function DashboardSkeleton() {
             </div>
 
             <div className='flex flex-1 items-center justify-center py-2'>
-              <div className='relative mx-auto mt-1 w-full max-w-[270px]'>
-                <svg
-                  viewBox='0 0 240 136'
-                  className='block h-auto w-full animate-pulse overflow-visible text-muted'
-                  aria-hidden='true'
-                >
-                  <path
-                    d='M 30 125 A 90 90 0 0 1 210 125'
-                    fill='none'
-                    stroke='currentColor'
-                    strokeWidth={16}
-                    strokeLinecap='round'
-                  />
-                </svg>
-                <div className='absolute inset-x-0 bottom-0 grid justify-items-center gap-1.5'>
-                  <Skeleton className='h-[34px] w-16 rounded-lg' />
-                  <Skeleton className='h-3.5 w-28 rounded' />
+              <div className='grid w-full grid-cols-1 items-center gap-5 sm:grid-cols-[minmax(0,1fr)_220px]'>
+                <div className='min-w-0'>
+                  <Skeleton className='h-[30px] w-16 rounded-lg' />
+                  <Skeleton className='mt-2 h-3.5 w-28 rounded' />
+                  <div className='mt-4 grid gap-1.5'>
+                    {Array.from({ length: 3 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className='flex items-center gap-2.5 rounded-xl px-2.5 py-1.5'
+                      >
+                        <Skeleton className='size-2.5 shrink-0 rounded-[3px]' />
+                        <Skeleton className='h-3.5 flex-1 rounded' />
+                        <Skeleton className='h-3.5 w-7 shrink-0 rounded' />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className='relative mx-auto w-full max-w-[220px]'>
+                  <svg
+                    viewBox='0 0 240 136'
+                    className='block h-auto w-full animate-pulse overflow-visible text-muted'
+                    aria-hidden='true'
+                  >
+                    <path
+                      d='M 30 125 A 90 90 0 0 1 210 125'
+                      fill='none'
+                      stroke='currentColor'
+                      strokeWidth={16}
+                      strokeLinecap='round'
+                    />
+                  </svg>
+                  <div className='absolute inset-x-0 bottom-0 grid justify-items-center gap-1.5'>
+                    <Skeleton className='h-[30px] w-14 rounded-lg' />
+                    <Skeleton className='h-3 w-16 rounded' />
+                  </div>
                 </div>
               </div>
             </div>
