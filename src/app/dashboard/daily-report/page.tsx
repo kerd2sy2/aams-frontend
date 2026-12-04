@@ -20,7 +20,9 @@ import {
 import { TableSkeleton } from '@/components/aams/skeletons';
 import { Icons } from '@/components/icons';
 import { reportApi, settingsApi } from '@/lib/aams/services';
+import { apiClient } from '@/lib/aams/axios';
 import { smartMatch } from '@/lib/aams/smart-search';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import type { DailyReportResponse, DailyEmployeeRow } from '@/types/aams';
 import { QRCodeImage } from '@/components/aams/employee-codes';
@@ -81,18 +83,21 @@ function getAppVisual(rawApp?: string) {
   return { key: up || 'OTHER', label: rawApp?.trim() || 'عام', logo: '', color: '#64748b' };
 }
 
-async function downloadExcelFile(url: string, filename: string): Promise<void> {
-  const token = localStorage.getItem('access_token');
-  const res = await fetch(url, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined
+async function downloadExcelFile(dateStr: string, filename: string): Promise<void> {
+  const res = await apiClient.get('/reports/daily/export', {
+    params: { date: dateStr },
+    responseType: 'blob'
   });
-  if (!res.ok) throw new Error('فشل التحميل');
-  const blob = await res.blob();
+  const blob = new Blob([res.data], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  });
   const objectUrl = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = objectUrl;
   a.download = filename;
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   URL.revokeObjectURL(objectUrl);
 }
 
@@ -135,12 +140,9 @@ export default function DailyReportPage() {
   const downloadExcel = async () => {
     setIsDownloading(true);
     try {
-      await downloadExcelFile(
-        `/api/v1/reports/daily/export?date=${encodeURIComponent(selectedDate)}`,
-        `التقرير_اليومي_${selectedDate}.xlsx`
-      );
+      await downloadExcelFile(selectedDate, `التقرير_اليومي_${selectedDate}.xlsx`);
     } catch {
-      // silent
+      toast.error('تعذر تحميل ملف Excel، حاول مرة أخرى');
     } finally {
       setIsDownloading(false);
     }
