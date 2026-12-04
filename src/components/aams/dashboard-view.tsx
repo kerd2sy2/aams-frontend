@@ -310,49 +310,34 @@ export function DashboardView() {
           >
             {/* Attendance Gauge Card */}
             <section className='flex h-full flex-col justify-between rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
-              <div className='mb-3 flex items-center gap-2.5'>
-                <div className='flex size-9 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
-                  <Gauge className='size-4' strokeWidth={2.2} />
+              <div className='mb-3 flex flex-wrap items-center justify-between gap-2.5'>
+                <div className='flex items-center gap-2.5'>
+                  <div className='flex size-9 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
+                    <Gauge className='size-4' strokeWidth={2.2} />
+                  </div>
+                  <h2 className='text-[15px] font-extrabold text-foreground'>
+                    {isAr ? 'نسبة حضور الأسطول اليوم' : 'Fleet Attendance Today'}
+                  </h2>
                 </div>
-                <h2 className='text-[15px] font-extrabold text-foreground'>
-                  {isAr ? 'نسبة حضور الأسطول اليوم' : 'Fleet Attendance Today'}
-                </h2>
+
+                <div className='flex flex-wrap items-center gap-1.5 text-xs font-bold'>
+                  <span className='inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-emerald-700 tabular-nums dark:text-emerald-300'>
+                    <span className='size-1.5 rounded-full bg-emerald-500' />
+                    {isAr
+                      ? `حضر ${todayEmployees} من أصل ${totalEmployees || todayEmployees}`
+                      : `${todayEmployees} / ${totalEmployees || todayEmployees} present`}
+                  </span>
+                  {sickEmployees > 0 && (
+                    <span className='inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-amber-700 tabular-nums dark:text-amber-300'>
+                      <span className='size-1.5 rounded-full bg-amber-500' />
+                      {isAr ? `منهم ${sickEmployees} مرضى` : `${sickEmployees} sick`}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className='flex flex-1 items-center justify-center py-2'>
-                <div className='w-full'>
-                  <CorbelGauge
-                    score={fleetAttendanceScore}
-                    subtitle={isAr ? 'نسبة الحضور' : 'Attendance'}
-                    headlineValue={todayEmployees}
-                    headlineLabel={
-                      isAr
-                        ? `حضر اليوم من أصل ${totalEmployees || todayEmployees}`
-                        : `Attended of ${totalEmployees || todayEmployees}`
-                    }
-                    details={[
-                      {
-                        label: isAr ? 'حضر اليوم' : 'Attended Today',
-                        value: todayEmployees,
-                        color: 'var(--cb-c1)'
-                      },
-                      {
-                        label: isAr ? 'إجمالي الأسطول' : 'Total Fleet',
-                        value: totalEmployees || todayEmployees,
-                        color: 'var(--cb-c2)'
-                      },
-                      ...(sickEmployees > 0
-                        ? [
-                            {
-                              label: isAr ? 'منهم مرضى' : 'Sick Leave',
-                              value: sickEmployees,
-                              color: 'var(--cb-c3)'
-                            }
-                          ]
-                        : [])
-                    ]}
-                  />
-                </div>
+                <CorbelGauge score={fleetAttendanceScore} />
               </div>
             </section>
 

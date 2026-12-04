@@ -302,48 +302,34 @@ export function DashboardSkeleton() {
         <div className='grid flex-1 grid-cols-1 gap-4 md:grid-cols-2'>
           {/* Card 1: Fleet Attendance Gauge */}
           <section className='flex h-full flex-col justify-between rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
-            <div className='mb-3 flex items-center gap-2.5'>
-              <Skeleton className='size-9 shrink-0 rounded-xl' />
-              <Skeleton className='h-[18px] w-40 rounded-md' />
+            <div className='mb-3 flex flex-wrap items-center justify-between gap-2.5'>
+              <div className='flex items-center gap-2.5'>
+                <Skeleton className='size-9 shrink-0 rounded-xl' />
+                <Skeleton className='h-[18px] w-40 rounded-md' />
+              </div>
+              <div className='flex items-center gap-1.5'>
+                <Skeleton className='h-6 w-28 rounded-full' />
+                <Skeleton className='h-6 w-16 rounded-full' />
+              </div>
             </div>
 
             <div className='flex flex-1 items-center justify-center py-2'>
-              <div className='grid w-full grid-cols-1 items-center gap-5 sm:grid-cols-[minmax(0,1fr)_220px]'>
-                <div className='min-w-0'>
-                  <Skeleton className='h-[30px] w-16 rounded-lg' />
-                  <Skeleton className='mt-2 h-3.5 w-28 rounded' />
-                  <div className='mt-4 grid gap-1.5'>
-                    {Array.from({ length: 3 }).map((_, idx) => (
-                      <div
-                        key={idx}
-                        className='flex items-center gap-2.5 rounded-xl px-2.5 py-1.5'
-                      >
-                        <Skeleton className='size-2.5 shrink-0 rounded-[3px]' />
-                        <Skeleton className='h-3.5 flex-1 rounded' />
-                        <Skeleton className='h-3.5 w-7 shrink-0 rounded' />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className='relative mx-auto w-full max-w-[220px]'>
-                  <svg
-                    viewBox='0 0 240 136'
-                    className='block h-auto w-full animate-pulse overflow-visible text-muted'
-                    aria-hidden='true'
-                  >
-                    <path
-                      d='M 30 125 A 90 90 0 0 1 210 125'
-                      fill='none'
-                      stroke='currentColor'
-                      strokeWidth={16}
-                      strokeLinecap='round'
-                    />
-                  </svg>
-                  <div className='absolute inset-x-0 bottom-0 grid justify-items-center gap-1.5'>
-                    <Skeleton className='h-[30px] w-14 rounded-lg' />
-                    <Skeleton className='h-3 w-16 rounded' />
-                  </div>
+              <div className='relative mx-auto mt-1 w-full max-w-[270px]'>
+                <svg
+                  viewBox='0 0 240 136'
+                  className='block h-auto w-full animate-pulse overflow-visible text-muted'
+                  aria-hidden='true'
+                >
+                  <path
+                    d='M 30 125 A 90 90 0 0 1 210 125'
+                    fill='none'
+                    stroke='currentColor'
+                    strokeWidth={16}
+                    strokeLinecap='round'
+                  />
+                </svg>
+                <div className='absolute inset-x-0 bottom-0 grid justify-items-center'>
+                  <Skeleton className='h-9 w-16 rounded-lg' />
                 </div>
               </div>
             </div>
