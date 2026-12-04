@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -10,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icons } from '@/components/icons';
 import { authApi, settingsApi } from '@/lib/aams/services';
-import { setAdminUser, setTokens } from '@/lib/aams/auth';
+import { buildOpsRedirectUrl, setAdminUser, setTokens } from '@/lib/aams/auth';
 import { resolveDashboardHref } from '@/config/page-titles';
 import { cn } from '@/lib/utils';
 
@@ -22,9 +21,19 @@ function normalizeDigits(str: string): string {
     .trim();
 }
 
-export function LoginFormContent({ className, ...props }: React.ComponentProps<'div'>) {
-  const router = useRouter();
+interface LoginFormProps extends React.ComponentProps<'div'> {
+  /** Renders form inline inside a landing dialog and redirects to ops subdomain upon success */
+  embedded?: boolean;
+  /** Redirects to isolated ops portal after verifying credentials */
+  redirectToOps?: boolean;
+}
 
+export function LoginFormContent({
+  className,
+  embedded = false,
+  redirectToOps = false,
+  ...props
+}: LoginFormProps) {
   const [login, setLogin] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [showPassword, setShowPassword] = React.useState(false);
@@ -56,9 +65,15 @@ export function LoginFormContent({ className, ...props }: React.ComponentProps<'
     setError(null);
     try {
       const res = await authApi.login(cleanLogin, cleanPassword);
+      toast.success(`أهلاً بك، ${res.admin.name}`);
+
+      if (redirectToOps) {
+        window.location.href = buildOpsRedirectUrl(res.access_token, res.refresh_token);
+        return;
+      }
+
       setTokens(res.access_token, res.refresh_token);
       setAdminUser(res.admin);
-      toast.success(`أهلاً بك، ${res.admin.name}`);
       window.location.href = resolveDashboardHref('/dashboard');
     } catch (err: unknown) {
       const msg =
@@ -71,115 +86,118 @@ export function LoginFormContent({ className, ...props }: React.ComponentProps<'
     }
   }
 
+  const innerBody = (
+    <div className={embedded ? 'space-y-5' : 'space-y-6 p-6 md:p-8'}>
+      {/* Header: Logo and Title */}
+      <div className='flex flex-col items-center space-y-2 text-center'>
+        <div className='mb-1 flex size-14 items-center justify-center rounded-2xl bg-[#ffe9db] text-[#e15200] shadow-xs ring-1 ring-[#e15200]/20'>
+          {brandLogo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={brandLogo} alt={brandName} className='size-9 rounded-xl object-contain' />
+          ) : (
+            <span className='text-2xl font-black'>{firstChar}</span>
+          )}
+        </div>
+        <h2 className='text-2xl font-bold tracking-tight'>{brandName}</h2>
+        <p className='text-muted-foreground max-w-xs text-xs'>
+          بوابة الدخول للعمليات والتشغيل
+        </p>
+      </div>
+
+      {error && (
+        <div className='bg-destructive/10 text-destructive border-destructive/20 rounded-xl border px-4 py-3 text-center text-sm font-medium'>
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className='grid gap-4'>
+        <div className='grid gap-2'>
+          <Label htmlFor='login'>رقم الجوال أو اسم المستخدم</Label>
+          <Input
+            id='login'
+            type='text'
+            autoComplete='username'
+            placeholder='05xxxxxxxx أو user@aams.com'
+            value={login}
+            onChange={(e) => setLogin(e.target.value)}
+            className='h-10 rounded-xl text-right'
+            dir='ltr'
+          />
+        </div>
+
+        <div className='grid gap-2'>
+          <div className='flex items-center justify-between'>
+            <Label htmlFor='password'>كلمة المرور</Label>
+            <span className='text-muted-foreground text-[11px]'>
+              (الافتراضي: آخر 4 أرقام من الجوال)
+            </span>
+          </div>
+          <div className='relative'>
+            <Input
+              id='password'
+              type={showPassword ? 'text' : 'password'}
+              autoComplete='current-password'
+              placeholder='آخر 4 أرقام من رقم الجوال'
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className='h-10 rounded-xl pl-10 text-right'
+              dir='ltr'
+            />
+            <button
+              type='button'
+              onClick={() => setShowPassword((s) => !s)}
+              className='text-muted-foreground hover:text-foreground absolute top-0 left-0 flex h-full cursor-pointer items-center px-3 transition-colors'
+              aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+              tabIndex={-1}
+            >
+              {showPassword ? <Icons.eyeOff className='size-4' /> : <Icons.lock className='size-4' />}
+            </button>
+          </div>
+        </div>
+
+        <Button
+          type='submit'
+          className='h-11 w-full cursor-pointer rounded-xl bg-[#e15200] font-bold text-white shadow-xs hover:bg-[#c94900]'
+          disabled={loading}
+        >
+          {loading ? (
+            <>
+              <Icons.spinner className='ml-2 size-4 animate-spin' />
+              جاري التحقق...
+            </>
+          ) : (
+            <>
+              <Icons.shield className='ml-2 size-4' />
+              تسجيل الدخول
+            </>
+          )}
+        </Button>
+      </form>
+
+      <p className='text-muted-foreground text-center text-xs'>
+        جميع الحقوق محفوظة &copy; {new Date().getFullYear()} {brandName}
+      </p>
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <div className={cn('w-full', className)} {...props}>
+        {innerBody}
+      </div>
+    );
+  }
+
   return (
     <div className={cn('flex flex-col gap-6', className)} {...props}>
-      <Card className='overflow-hidden shadow-xl border-border/50'>
-        <CardContent className='grid p-0 md:grid-cols-1'>
-          <div className='p-6 md:p-8 space-y-6'>
-            {/* Header: Logo and Title */}
-            <div className='flex flex-col items-center text-center space-y-2'>
-              <div className='flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary shadow-xs ring-1 ring-primary/20 mb-1'>
-                {brandLogo ? (
-                  <img
-                    src={brandLogo}
-                    alt={brandName}
-                    className='size-9 object-contain rounded-xl'
-                  />
-                ) : (
-                  <span className='text-2xl font-black'>{firstChar}</span>
-                )}
-              </div>
-              <h1 className='text-2xl font-bold tracking-tight'>{brandName}</h1>
-              <p className='text-muted-foreground text-xs max-w-xs'>
-                منصة إدارة العمليات والتشغيل الميداني
-              </p>
-            </div>
-
-            {error && (
-              <div className='bg-destructive/10 text-destructive border-destructive/20 rounded-lg border px-4 py-3 text-center text-sm font-medium'>
-                {error}
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className='grid gap-5'>
-              <div className='grid gap-2'>
-                <Label htmlFor='login'>رقم الجوال أو اسم المستخدم</Label>
-                <Input
-                  id='login'
-                  type='text'
-                  autoComplete='username'
-                  placeholder='05xxxxxxxx أو user@aams.com'
-                  value={login}
-                  onChange={(e) => setLogin(e.target.value)}
-                  className='h-10 text-right'
-                  dir='ltr'
-                />
-              </div>
-
-              <div className='grid gap-2'>
-                <div className='flex items-center justify-between'>
-                  <Label htmlFor='password'>كلمة المرور</Label>
-                  <span className='text-[11px] text-muted-foreground'>
-                    (الافتراضي: آخر 4 أرقام من الجوال)
-                  </span>
-                </div>
-                <div className='relative'>
-                  <Input
-                    id='password'
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete='current-password'
-                    placeholder='آخر 4 أرقام من رقم الجوال'
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className='h-10 pl-10 text-right'
-                    dir='ltr'
-                  />
-                  <button
-                    type='button'
-                    onClick={() => setShowPassword((s) => !s)}
-                    className='text-muted-foreground hover:text-foreground absolute left-0 top-0 flex h-full items-center px-3 transition-colors'
-                    aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                    tabIndex={-1}
-                  >
-                    {showPassword ? (
-                      <Icons.eyeOff className='size-4' />
-                    ) : (
-                      <Icons.lock className='size-4' />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <Button
-                type='submit'
-                className='h-10 w-full font-semibold shadow-xs'
-                disabled={loading}
-              >
-                {loading ? (
-                  <>
-                    <Icons.spinner className='ml-2 size-4 animate-spin' />
-                    جاري تسجيل الدخول...
-                  </>
-                ) : (
-                  <>
-                    <Icons.shield className='ml-2 size-4' />
-                    تسجيل الدخول
-                  </>
-                )}
-              </Button>
-            </form>
-
-            <p className='text-muted-foreground text-center text-xs'>
-              جميع الحقوق محفوظة &copy; {new Date().getFullYear()} {brandName}
-            </p>
-          </div>
-        </CardContent>
+      <Card className='border-border/50 overflow-hidden shadow-xl'>
+        <CardContent className='grid p-0 md:grid-cols-1'>{innerBody}</CardContent>
       </Card>
     </div>
   );
 }
 
-export function LoginForm(props: React.ComponentProps<'div'>) {
+export function LoginForm(props: LoginFormProps) {
   return (
     <React.Suspense fallback={<div className='p-8 text-center'>جاري التحميل...</div>}>
       <LoginFormContent {...props} />

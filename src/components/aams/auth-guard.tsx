@@ -2,7 +2,12 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { isAuthenticated, setAdminUser, getAdminUser } from '@/lib/aams/auth';
+import {
+  consumeOpsHandoff,
+  isAuthenticated,
+  setAdminUser,
+  getAdminUser
+} from '@/lib/aams/auth';
 import { authApi } from '@/lib/aams/services';
 import { DashboardShellSkeleton } from '@/components/aams/dashboard-skeleton';
 import { normalizeDashboardPath } from '@/config/page-titles';
@@ -18,6 +23,7 @@ export function AuthGuard({
   const router = useRouter();
 
   React.useEffect(() => {
+    consumeOpsHandoff();
     if (!isAuthenticated()) {
       const rawPath = typeof window !== 'undefined' ? window.location.pathname : '';
       const normPath = normalizeDashboardPath(rawPath);
