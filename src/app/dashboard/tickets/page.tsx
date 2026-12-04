@@ -65,13 +65,14 @@ import { TicketCreateSheet } from '@/components/aams/tickets/ticket-create-sheet
 
 type ViewMode = 'cards' | 'table';
 
-const STATUS_TABS = [
-  { key: 'ALL', label: 'الكل' },
-  { key: 'OPEN', label: 'مفتوحة' },
-  { key: 'IN_PROGRESS', label: 'قيد المعالجة' },
-  { key: 'RESOLVED', label: 'تم الحل' },
-  { key: 'CLOSED', label: 'مغلقة' }
-] as const;
+const CATEGORY_LABELS: Record<string, string> = {
+  ALL: 'كل التصنيفات',
+  OPERATIONAL: 'تشغيلي / طلبات',
+  FINANCIAL: 'مالي / مستحقات',
+  VEHICLE: 'مركبات ودبابات',
+  APPLICATION: 'تطبيق ونظام',
+  OTHER: 'عام / أخرى'
+};
 
 export default function SupportTicketsPage() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -305,35 +306,12 @@ export default function SupportTicketsPage() {
           })}
         </div>
 
-        {/* Integrated Filter & View-Mode Toolbar */}
-        <div className='flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3'>
-          {/* Status Pills */}
-          <div className='flex flex-wrap items-center gap-1.5'>
-            {STATUS_TABS.map((tab) => {
-              const active = statusFilter === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type='button'
-                  onClick={() => setStatusFilter(tab.key)}
-                  className={cn(
-                    'cursor-pointer rounded-full border px-3 py-1.5 text-xs font-bold transition-all',
-                    active
-                      ? 'border-[#e15200] bg-[#e15200] text-white'
-                      : 'border-border bg-muted/40 text-foreground hover:bg-muted'
-                  )}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Right Controls: Category + View Toggle + Refresh */}
+        {/* Clean Single-Row Controls Bar (No duplicate status pills, no raw ALL) */}
+        <div className='flex flex-wrap items-center justify-between gap-2.5'>
           <div className='flex flex-wrap items-center gap-2'>
             <Select value={categoryFilter} onValueChange={(v) => setCategoryFilter(v || 'ALL')}>
-              <SelectTrigger className='h-9 w-[165px] rounded-xl text-xs font-semibold'>
-                <SelectValue placeholder='كل التصنيفات' />
+              <SelectTrigger className='h-9 min-w-[160px] rounded-xl border-border bg-card text-xs font-bold'>
+                <SelectValue>{CATEGORY_LABELS[categoryFilter] || 'كل التصنيفات'}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value='ALL'>كل التصنيفات</SelectItem>
@@ -345,15 +323,41 @@ export default function SupportTicketsPage() {
               </SelectContent>
             </Select>
 
-            {/* Cards vs Table Switch */}
-            <div className='inline-flex items-center rounded-xl border border-border bg-muted/40 p-0.5'>
+            {statusFilter === 'CLOSED' ? (
+              <button
+                type='button'
+                onClick={() => setStatusFilter('ALL')}
+                className='inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#e15200] bg-[#e15200]/10 px-3 text-xs font-bold text-[#e15200]'
+              >
+                المغلقة فقط ({counts.closed}) ×
+              </button>
+            ) : (
+              counts.closed > 0 && (
+                <button
+                  type='button'
+                  onClick={() => setStatusFilter('CLOSED')}
+                  className='inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+                >
+                  عرض المغلقة ({counts.closed})
+                </button>
+              )
+            )}
+
+            <span className='text-xs font-semibold text-muted-foreground'>
+              عرض <strong className='font-mono text-foreground'>{filteredTickets.length}</strong> من{' '}
+              <strong className='font-mono text-foreground'>{counts.total}</strong>
+            </span>
+          </div>
+
+          <div className='flex items-center gap-2'>
+            <div className='inline-flex items-center rounded-xl border border-border bg-card p-1'>
               <button
                 type='button'
                 onClick={() => setViewMode('cards')}
                 className={cn(
-                  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all',
+                  'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-all',
                   viewMode === 'cards'
-                    ? 'bg-card text-foreground shadow-xs'
+                    ? 'bg-[#212121] text-white dark:bg-[#f5f5f5] dark:text-[#141416]'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -364,9 +368,9 @@ export default function SupportTicketsPage() {
                 type='button'
                 onClick={() => setViewMode('table')}
                 className={cn(
-                  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all',
+                  'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-all',
                   viewMode === 'table'
-                    ? 'bg-card text-foreground shadow-xs'
+                    ? 'bg-[#212121] text-white dark:bg-[#f5f5f5] dark:text-[#141416]'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -380,7 +384,7 @@ export default function SupportTicketsPage() {
               variant='outline'
               size='icon'
               onClick={() => void fetchTickets()}
-              className='size-9 rounded-xl'
+              className='size-9 rounded-xl bg-card'
               title='تحديث'
             >
               <RefreshCw className={cn('size-4', loading && 'animate-spin')} />
@@ -400,8 +404,8 @@ export default function SupportTicketsPage() {
             </p>
           </div>
         ) : viewMode === 'cards' ? (
-          /* CARDS VIEW */
-          <div className='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
+          /* CLEAN AIRY CARDS VIEW */
+          <div className='grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3'>
             {filteredTickets.map((t) => {
               const st = TICKET_STATUSES[t.status] || TICKET_STATUSES.OPEN;
               const pri = TICKET_PRIORITIES[t.priority] || TICKET_PRIORITIES.MEDIUM;
@@ -410,87 +414,112 @@ export default function SupportTicketsPage() {
               const attCount = parseTicketAttachments(t.attachments).length;
               const repliesCount = countTicketReplies(t);
               const empName = t.employee?.name || 'مندوب غير محدد';
+              const accentBorder =
+                t.priority === 'URGENT'
+                  ? 'border-s-rose-500'
+                  : t.status === 'OPEN'
+                    ? 'border-s-sky-500'
+                    : t.status === 'IN_PROGRESS'
+                      ? 'border-s-amber-500'
+                      : t.status === 'RESOLVED'
+                        ? 'border-s-emerald-500'
+                        : 'border-s-slate-400';
 
               return (
                 <div
                   key={t.id}
                   onClick={() => openWorkspace(t)}
-                  className='group flex cursor-pointer flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 transition-all hover:border-[#e15200]/50 hover:shadow-sm'
+                  className={cn(
+                    'group flex cursor-pointer flex-col justify-between gap-3.5 rounded-2xl border border-border/80 border-s-4 bg-card p-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all hover:border-[#e15200]/50 hover:shadow-md',
+                    accentBorder
+                  )}
                 >
                   <div className='space-y-3'>
-                    {/* Card Top: Ticket # + Status + Priority */}
-                    <div className='flex items-center justify-between gap-2'>
-                      <div className='flex items-center gap-1.5'>
-                        <span className='rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] font-black text-foreground'>
-                          {t.ticket_number}
-                        </span>
-                        <Badge variant='outline' className={cn('text-[11px] font-semibold', pri.badgeClass)}>
-                          <span className={cn('me-1 size-1.5 rounded-full', pri.dotClass)} />
-                          {pri.label}
-                        </Badge>
+                    {/* Row 1: Driver Identity + Status */}
+                    <div className='flex items-start justify-between gap-2'>
+                      <div className='flex min-w-0 items-center gap-2.5'>
+                        <Avatar className='size-10 shrink-0 border border-border'>
+                          {t.employee?.personal_image ? (
+                            <AvatarImage src={t.employee.personal_image} alt={empName} />
+                          ) : null}
+                          <AvatarFallback className='bg-[#ffe2ce] text-xs font-extrabold text-[#212121] dark:bg-[#e15200]/25 dark:text-[#ff8d4c]'>
+                            {t.employee?.name ? (
+                              t.employee.name.slice(0, 2)
+                            ) : (
+                              <User className='size-4' />
+                            )}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className='min-w-0'>
+                          <div className='flex items-center gap-1.5'>
+                            <p className='truncate text-sm font-extrabold text-foreground'>
+                              {empName}
+                            </p>
+                            {t.employee?.key_number && (
+                              <span className='shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground'>
+                                #{t.employee.key_number}
+                              </span>
+                            )}
+                          </div>
+                          <div className='mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground'>
+                            <span className='font-mono font-bold text-foreground/75'>
+                              {t.ticket_number}
+                            </span>
+                            <span>·</span>
+                            <span>{formatRiyadhDate(t.created_at)}</span>
+                          </div>
+                        </div>
                       </div>
-                      <Badge variant='outline' className={cn('text-[11px] font-bold', st.badgeClass)}>
+
+                      <Badge
+                        variant='outline'
+                        className={cn('shrink-0 text-[11px] font-bold', st.badgeClass)}
+                      >
                         <span className={cn('me-1.5 size-1.5 rounded-full', st.dotClass)} />
                         {st.shortLabel}
                       </Badge>
                     </div>
 
-                    {/* Driver Row */}
-                    <div className='flex items-center gap-2.5 rounded-xl bg-muted/40 px-3 py-2'>
-                      <Avatar className='size-9 shrink-0 border border-border'>
-                        {t.employee?.personal_image ? (
-                          <AvatarImage src={t.employee.personal_image} alt={empName} />
-                        ) : null}
-                        <AvatarFallback className='bg-[#ffe2ce] text-xs font-extrabold text-[#212121] dark:bg-[#e15200]/25 dark:text-[#ff8d4c]'>
-                          {t.employee?.name ? t.employee.name.slice(0, 2) : <User className='size-4' />}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className='min-w-0 flex-1'>
-                        <div className='flex items-center gap-1.5'>
-                          <p className='truncate text-sm font-extrabold text-foreground'>{empName}</p>
-                          {t.employee?.key_number && (
-                            <Badge variant='secondary' className='shrink-0 font-mono text-[10px]'>
-                              #{t.employee.key_number}
-                            </Badge>
-                          )}
-                        </div>
-                        <p className='text-[11px] text-muted-foreground'>
-                          {t.employee?.branch_name ? `${t.employee.branch_name} · ` : ''}
-                          {formatRiyadhDate(t.created_at)}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Problem Subject & Description */}
+                    {/* Row 2: Subject & Problem Description */}
                     <div className='space-y-1'>
-                      <div className='flex items-center gap-1.5'>
-                        <Badge variant='outline' className={cn('text-[10px] font-semibold', cat.badgeClass)}>
-                          {cat.label}
-                        </Badge>
-                      </div>
-                      <h3 className='line-clamp-1 text-sm font-extrabold text-foreground group-hover:text-[#e15200]'>
+                      <h3 className='line-clamp-1 text-[15px] font-extrabold text-foreground transition-colors group-hover:text-[#e15200]'>
                         {t.subject}
                       </h3>
                       <p className='line-clamp-2 text-xs leading-relaxed text-muted-foreground'>
                         {t.description}
                       </p>
                     </div>
-                  </div>
 
-                  {/* Card Footer: Meta Counts + Actions */}
-                  <div className='flex items-center justify-between gap-2 border-t border-border/70 pt-3'>
-                    <div className='flex items-center gap-3 text-xs text-muted-foreground'>
-                      <span className='inline-flex items-center gap-1 font-semibold'>
-                        <MessageSquare className='size-3.5 text-[#e15200]' />
-                        {repliesCount} رد
-                      </span>
+                    {/* Row 3: Category & Priority Chips */}
+                    <div className='flex flex-wrap items-center gap-1.5'>
+                      <Badge
+                        variant='outline'
+                        className={cn('text-[10px] font-semibold', cat.badgeClass)}
+                      >
+                        {cat.label}
+                      </Badge>
+                      <Badge
+                        variant='outline'
+                        className={cn('text-[10px] font-semibold', pri.badgeClass)}
+                      >
+                        <span className={cn('me-1 size-1.5 rounded-full', pri.dotClass)} />
+                        أولوية {pri.label}
+                      </Badge>
                       {attCount > 0 && (
-                        <span className='inline-flex items-center gap-1 font-semibold'>
-                          <Paperclip className='size-3.5' />
-                          {attCount}
+                        <span className='inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground'>
+                          <Paperclip className='size-3' />
+                          {attCount} مرفق
                         </span>
                       )}
                     </div>
+                  </div>
+
+                  {/* Row 4: Clean Footer */}
+                  <div className='flex items-center justify-between gap-2 border-t border-border/60 pt-3'>
+                    <span className='inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground'>
+                      <MessageSquare className='size-3.5 text-[#e15200]' />
+                      {repliesCount > 0 ? `${repliesCount} ردود` : 'لا توجد ردود بعد'}
+                    </span>
 
                     <div className='flex items-center gap-1.5'>
                       {nextAction && (
@@ -500,7 +529,7 @@ export default function SupportTicketsPage() {
                           variant='outline'
                           disabled={updatingId === t.id}
                           onClick={(e) => void handleQuickStatus(e, t, nextAction.nextStatus)}
-                          className={cn('h-7 px-2.5 text-[11px] font-bold', nextAction.toneClass)}
+                          className={cn('h-7.5 rounded-lg px-2.5 text-[11px] font-bold', nextAction.toneClass)}
                         >
                           {nextAction.label}
                         </Button>
@@ -508,11 +537,9 @@ export default function SupportTicketsPage() {
                       <Button
                         type='button'
                         size='sm'
-                        variant='ghost'
-                        className='h-7 gap-1 px-2 text-xs font-bold text-[#e15200] hover:bg-[#e15200]/10'
+                        className='h-7.5 gap-1 rounded-lg bg-[#212121] px-2.5 text-[11px] font-bold text-white hover:bg-[#e15200] dark:bg-muted dark:text-foreground dark:hover:bg-[#e15200] dark:hover:text-white'
                       >
-                        <MessageSquare className='size-3.5' />
-                        محادثة
+                        فتح المحادثة
                       </Button>
                     </div>
                   </div>
@@ -521,19 +548,18 @@ export default function SupportTicketsPage() {
             })}
           </div>
         ) : (
-          /* TABLE VIEW */
-          <div className='overflow-x-auto rounded-2xl border border-border bg-card'>
+          /* CLEAN AIRY TABLE VIEW */
+          <div className='overflow-x-auto rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
             <Table>
               <TableHeader>
-                <TableRow className='bg-muted/40 hover:bg-muted/40'>
-                  <TableHead className='text-right text-xs font-bold'>رقم التذكرة</TableHead>
-                  <TableHead className='text-right text-xs font-bold'>المندوب</TableHead>
-                  <TableHead className='text-right text-xs font-bold'>المشكلة والتفاصيل</TableHead>
-                  <TableHead className='text-center text-xs font-bold'>التصنيف</TableHead>
-                  <TableHead className='text-center text-xs font-bold'>الأولوية</TableHead>
-                  <TableHead className='text-center text-xs font-bold'>الحالة</TableHead>
-                  <TableHead className='text-center text-xs font-bold'>الخطوة التالية</TableHead>
-                  <TableHead className='text-center text-xs font-bold'>إجراءات</TableHead>
+                <TableRow className='border-b border-border/70 bg-muted/30 hover:bg-muted/30'>
+                  <TableHead className='py-3 text-right text-xs font-extrabold'>المندوب</TableHead>
+                  <TableHead className='py-3 text-right text-xs font-extrabold'>المشكلة</TableHead>
+                  <TableHead className='py-3 text-center text-xs font-extrabold'>التصنيف</TableHead>
+                  <TableHead className='py-3 text-center text-xs font-extrabold'>الأولوية</TableHead>
+                  <TableHead className='py-3 text-center text-xs font-extrabold'>الحالة</TableHead>
+                  <TableHead className='py-3 text-center text-xs font-extrabold'>الخطوة التالية</TableHead>
+                  <TableHead className='py-3 text-center text-xs font-extrabold'>المحادثة</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -549,39 +575,41 @@ export default function SupportTicketsPage() {
                     <TableRow
                       key={t.id}
                       onClick={() => openWorkspace(t)}
-                      className='cursor-pointer transition-colors hover:bg-muted/30'
+                      className='cursor-pointer border-b border-border/50 transition-colors hover:bg-muted/30'
                     >
-                      <TableCell className='whitespace-nowrap'>
-                        <span className='font-mono text-xs font-black text-foreground'>
-                          {t.ticket_number}
-                        </span>
-                        <span className='block text-[11px] text-muted-foreground'>
-                          {formatRiyadhDate(t.created_at)}
-                        </span>
-                      </TableCell>
-
-                      <TableCell>
+                      <TableCell className='py-3.5'>
                         <div className='flex items-center gap-2.5'>
-                          <Avatar className='size-8 shrink-0 border border-border'>
+                          <Avatar className='size-9 shrink-0 border border-border'>
                             {t.employee?.personal_image ? (
                               <AvatarImage src={t.employee.personal_image} alt={empName} />
                             ) : null}
-                            <AvatarFallback className='bg-[#ffe2ce] text-[11px] font-extrabold text-[#212121] dark:bg-[#e15200]/25 dark:text-[#ff8d4c]'>
-                              {t.employee?.name ? t.employee.name.slice(0, 2) : <User className='size-3.5' />}
+                            <AvatarFallback className='bg-[#ffe2ce] text-xs font-extrabold text-[#212121] dark:bg-[#e15200]/25 dark:text-[#ff8d4c]'>
+                              {t.employee?.name ? (
+                                t.employee.name.slice(0, 2)
+                              ) : (
+                                <User className='size-3.5' />
+                              )}
                             </AvatarFallback>
                           </Avatar>
                           <div className='min-w-0'>
-                            <p className='truncate text-sm font-bold text-foreground'>{empName}</p>
-                            {t.employee?.key_number && (
-                              <span className='font-mono text-[11px] text-muted-foreground'>
-                                مفتاح #{t.employee.key_number}
-                              </span>
-                            )}
+                            <div className='flex items-center gap-1.5'>
+                              <p className='truncate text-sm font-extrabold text-foreground'>
+                                {empName}
+                              </p>
+                              {t.employee?.key_number && (
+                                <span className='rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground'>
+                                  #{t.employee.key_number}
+                                </span>
+                              )}
+                            </div>
+                            <span className='block font-mono text-[11px] text-muted-foreground'>
+                              {t.ticket_number} · {formatRiyadhDate(t.created_at)}
+                            </span>
                           </div>
                         </div>
                       </TableCell>
 
-                      <TableCell className='max-w-[260px]'>
+                      <TableCell className='max-w-[280px] py-3.5'>
                         <p className='truncate text-sm font-bold text-foreground' title={t.subject}>
                           {t.subject}
                         </p>
@@ -590,27 +618,36 @@ export default function SupportTicketsPage() {
                         </p>
                       </TableCell>
 
-                      <TableCell className='text-center'>
-                        <Badge variant='outline' className={cn('text-[11px] font-semibold', cat.badgeClass)}>
+                      <TableCell className='py-3.5 text-center'>
+                        <Badge
+                          variant='outline'
+                          className={cn('text-[11px] font-semibold', cat.badgeClass)}
+                        >
                           {cat.label}
                         </Badge>
                       </TableCell>
 
-                      <TableCell className='text-center'>
-                        <Badge variant='outline' className={cn('text-[11px] font-semibold', pri.badgeClass)}>
+                      <TableCell className='py-3.5 text-center'>
+                        <Badge
+                          variant='outline'
+                          className={cn('text-[11px] font-semibold', pri.badgeClass)}
+                        >
                           <span className={cn('me-1 size-1.5 rounded-full', pri.dotClass)} />
                           {pri.label}
                         </Badge>
                       </TableCell>
 
-                      <TableCell className='text-center'>
-                        <Badge variant='outline' className={cn('text-[11px] font-bold', st.badgeClass)}>
+                      <TableCell className='py-3.5 text-center'>
+                        <Badge
+                          variant='outline'
+                          className={cn('text-[11px] font-bold', st.badgeClass)}
+                        >
                           <span className={cn('me-1.5 size-1.5 rounded-full', st.dotClass)} />
                           {st.shortLabel}
                         </Badge>
                       </TableCell>
 
-                      <TableCell className='text-center'>
+                      <TableCell className='py-3.5 text-center'>
                         {nextAction ? (
                           <Button
                             type='button'
@@ -618,7 +655,7 @@ export default function SupportTicketsPage() {
                             variant='outline'
                             disabled={updatingId === t.id}
                             onClick={(e) => void handleQuickStatus(e, t, nextAction.nextStatus)}
-                            className={cn('h-7 px-2.5 text-xs font-bold', nextAction.toneClass)}
+                            className={cn('h-7.5 rounded-lg px-2.5 text-xs font-bold', nextAction.toneClass)}
                           >
                             {nextAction.label}
                           </Button>
@@ -629,7 +666,7 @@ export default function SupportTicketsPage() {
                         )}
                       </TableCell>
 
-                      <TableCell className='text-center'>
+                      <TableCell className='py-3.5 text-center'>
                         <div className='flex items-center justify-center gap-1'>
                           <Button
                             type='button'
@@ -639,10 +676,10 @@ export default function SupportTicketsPage() {
                               e.stopPropagation();
                               openWorkspace(t);
                             }}
-                            className='h-8 gap-1 px-2 text-xs font-bold text-[#e15200] hover:bg-[#e15200]/10'
+                            className='h-8 gap-1 rounded-lg px-2.5 text-xs font-bold text-[#e15200] hover:bg-[#e15200]/10'
                           >
                             <MessageSquare className='size-3.5' />
-                            <span>{repliesCount > 0 ? repliesCount : 'رد'}</span>
+                            <span>{repliesCount > 0 ? `${repliesCount} رد` : 'محادثة'}</span>
                           </Button>
                           <Button
                             type='button'
@@ -652,7 +689,7 @@ export default function SupportTicketsPage() {
                               e.stopPropagation();
                               setDeleteTarget(t);
                             }}
-                            className='size-8 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+                            className='size-8 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30'
                             title='حذف'
                           >
                             <Trash2 className='size-4' />
