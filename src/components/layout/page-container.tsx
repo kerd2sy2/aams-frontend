@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { motion, MotionConfig } from 'motion/react';
 import { Heading } from '../ui/heading';
 import { useLocale } from '@/components/layout/locale-provider';
 import type { InfobarContent } from '@/components/ui/infobar';
@@ -92,26 +91,21 @@ export default function PageContainer({
   const translatedDesc = pageDescription ? t(pageDescription, pageDescription) : '';
 
   return (
-    <MotionConfig reducedMotion='user'>
-      <motion.div
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        className='flex min-w-0 w-full max-w-full flex-1 flex-col px-3 pt-2 pb-6 pb-safe sm:px-4 md:px-6 md:pt-4'
-        dir={dir}
-      >
-        {hasHeader && (
-          <div className='mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-            <Heading title={translatedTitle} description='' infoContent={infoContent} />
-            {pageHeaderAction && (
-              <div className='flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto'>
-                {pageHeaderAction}
-              </div>
-            )}
-          </div>
-        )}
-        {content}
-      </motion.div>
-    </MotionConfig>
+    <div
+      className='animate-in fade-in-0 duration-200 flex min-w-0 w-full max-w-full flex-1 flex-col px-3 pt-2 pb-6 pb-safe sm:px-4 md:px-6 md:pt-4'
+      dir={dir}
+    >
+      {hasHeader && (
+        <div className='mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+          <Heading title={translatedTitle} description='' infoContent={infoContent} />
+          {pageHeaderAction && (
+            <div className='flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto'>
+              {pageHeaderAction}
+            </div>
+          )}
+        </div>
+      )}
+      {content}
+    </div>
   );
 }
