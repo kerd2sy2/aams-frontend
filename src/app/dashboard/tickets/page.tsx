@@ -192,101 +192,117 @@ export default function SupportTicketsPage() {
   };
 
   return (
-    <PageContainer
-      pageTitle='تذاكر الدعم والشكاوى'
-      pageDescription='متابعة شكاوى المناديب، المحادثة الفورية، ومسار الحل والإغلاق'
-      pageHeaderAction={
-        <Button
-          onClick={() => setCreateOpen(true)}
-          className='gap-2 bg-[#e15200] font-bold text-white shadow-xs hover:bg-[#c84800]'
-        >
-          <Plus className='size-4' />
-          فتح تذكرة جديدة
-        </Button>
-      }
-    >
+    <PageContainer>
       <div className='flex flex-1 flex-col gap-4' dir='rtl'>
-        {/* 4 Clean White Corbel Bento KPI Cards */}
-        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
-          <button
-            type='button'
-            onClick={() => setStatusFilter(statusFilter === 'OPEN' ? 'ALL' : 'OPEN')}
-            className={cn(
-              'flex cursor-pointer items-center justify-between rounded-2xl border bg-card p-4 text-start transition-all hover:border-sky-300',
-              statusFilter === 'OPEN' ? 'border-sky-500 ring-1 ring-sky-500/30' : 'border-border'
-            )}
-          >
-            <div>
-              <p className='text-xs font-semibold text-muted-foreground'>مفتوحة (جديدة)</p>
-              <p className='mt-1 font-mono text-2xl font-black text-foreground'>{counts.open}</p>
-            </div>
-            <div className='flex size-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400'>
-              <AlertCircle className='size-5' />
-            </div>
-          </button>
+        {/* Clean Minimal Single-Row Header */}
+        <div className='flex flex-wrap items-center justify-between gap-3'>
+          <div>
+            <h1 className='text-lg font-black tracking-tight text-foreground'>
+              تذاكر الدعم والشكاوى
+            </h1>
+            <p className='text-xs font-medium text-muted-foreground'>
+              متابعة شكاوى المناديب، المحادثة الفورية، ومسار الحل والإغلاق
+            </p>
+          </div>
 
-          <button
-            type='button'
-            onClick={() =>
-              setStatusFilter(statusFilter === 'IN_PROGRESS' ? 'ALL' : 'IN_PROGRESS')
+          <Button
+            onClick={() => setCreateOpen(true)}
+            className='h-9 gap-1.5 rounded-xl bg-[#e15200] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#c84800]'
+          >
+            <Plus className='size-4' />
+            فتح تذكرة جديدة
+          </Button>
+        </div>
+
+        {/* Sleek Unified Corbel Bento Metric Strip */}
+        <div className='grid grid-cols-2 overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)] lg:grid-cols-4 lg:divide-x lg:divide-x-reverse lg:divide-border/60'>
+          {[
+            {
+              key: 'OPEN',
+              label: 'مفتوحة',
+              sub: 'بانتظار الاستلام',
+              value: counts.open,
+              dot: 'bg-sky-500',
+              valueCls: 'text-sky-600 dark:text-sky-400',
+              icon: AlertCircle
+            },
+            {
+              key: 'IN_PROGRESS',
+              label: 'قيد المعالجة',
+              sub: 'جاري المتابعة',
+              value: counts.inProgress,
+              dot: 'bg-amber-500',
+              valueCls: 'text-amber-600 dark:text-amber-400',
+              icon: Clock
+            },
+            {
+              key: 'RESOLVED',
+              label: 'تم الحل',
+              sub: 'بانتظار الإغلاق',
+              value: counts.resolved,
+              dot: 'bg-emerald-500',
+              valueCls: 'text-emerald-600 dark:text-emerald-400',
+              icon: CheckCircle2
+            },
+            {
+              key: 'ALL',
+              label: 'إجمالي التذاكر',
+              sub: `${counts.closed} مغلقة نهائياً`,
+              value: counts.total,
+              dot: 'bg-[#e15200]',
+              valueCls: 'text-foreground',
+              icon: Ticket
             }
-            className={cn(
-              'flex cursor-pointer items-center justify-between rounded-2xl border bg-card p-4 text-start transition-all hover:border-amber-300',
-              statusFilter === 'IN_PROGRESS'
-                ? 'border-amber-500 ring-1 ring-amber-500/30'
-                : 'border-border'
-            )}
-          >
-            <div>
-              <p className='text-xs font-semibold text-muted-foreground'>قيد المعالجة</p>
-              <p className='mt-1 font-mono text-2xl font-black text-foreground'>
-                {counts.inProgress}
-              </p>
-            </div>
-            <div className='flex size-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400'>
-              <Clock className='size-5' />
-            </div>
-          </button>
-
-          <button
-            type='button'
-            onClick={() => setStatusFilter(statusFilter === 'RESOLVED' ? 'ALL' : 'RESOLVED')}
-            className={cn(
-              'flex cursor-pointer items-center justify-between rounded-2xl border bg-card p-4 text-start transition-all hover:border-emerald-300',
-              statusFilter === 'RESOLVED'
-                ? 'border-emerald-500 ring-1 ring-emerald-500/30'
-                : 'border-border'
-            )}
-          >
-            <div>
-              <p className='text-xs font-semibold text-muted-foreground'>تم الحل</p>
-              <p className='mt-1 font-mono text-2xl font-black text-foreground'>
-                {counts.resolved}
-              </p>
-            </div>
-            <div className='flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'>
-              <CheckCircle2 className='size-5' />
-            </div>
-          </button>
-
-          <button
-            type='button'
-            onClick={() => setStatusFilter('ALL')}
-            className={cn(
-              'flex cursor-pointer items-center justify-between rounded-2xl border bg-card p-4 text-start transition-all hover:border-[#e15200]/40',
-              statusFilter === 'ALL' ? 'border-[#e15200]/50' : 'border-border'
-            )}
-          >
-            <div>
-              <p className='text-xs font-semibold text-muted-foreground'>
-                الإجمالي ({counts.closed} مغلقة)
-              </p>
-              <p className='mt-1 font-mono text-2xl font-black text-foreground'>{counts.total}</p>
-            </div>
-            <div className='flex size-10 items-center justify-center rounded-xl bg-[#e15200]/10 text-[#e15200] dark:text-[#ff8d4c]'>
-              <Ticket className='size-5' />
-            </div>
-          </button>
+          ].map((item) => {
+            const active =
+              item.key === 'ALL' ? statusFilter === 'ALL' : statusFilter === item.key;
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.key}
+                type='button'
+                onClick={() =>
+                  setStatusFilter(
+                    item.key === 'ALL'
+                      ? 'ALL'
+                      : statusFilter === item.key
+                        ? 'ALL'
+                        : item.key
+                  )
+                }
+                className={cn(
+                  'group relative flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-start transition-colors hover:bg-muted/35',
+                  active && 'bg-muted/30'
+                )}
+              >
+                {active && (
+                  <span className='absolute inset-x-0 bottom-0 h-0.5 bg-[#e15200]' />
+                )}
+                <div className='min-w-0'>
+                  <div className='flex items-center gap-1.5'>
+                    <span className={cn('size-2 shrink-0 rounded-full', item.dot)} />
+                    <span className='truncate text-xs font-bold text-muted-foreground'>
+                      {item.label}
+                    </span>
+                  </div>
+                  <div className='mt-1 flex items-baseline gap-2'>
+                    <span
+                      className={cn(
+                        'font-mono text-2xl font-black tabular-nums leading-none',
+                        item.valueCls
+                      )}
+                    >
+                      {item.value}
+                    </span>
+                    <span className='truncate text-[11px] font-medium text-muted-foreground/80'>
+                      {item.sub}
+                    </span>
+                  </div>
+                </div>
+                <Icon className='size-4 shrink-0 text-muted-foreground/45 transition-colors group-hover:text-foreground/70' />
+              </button>
+            );
+          })}
         </div>
 
         {/* Integrated Filter & View-Mode Toolbar */}
