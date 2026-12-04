@@ -114,45 +114,45 @@ const DESTINATION_NODES: PipelineNode[] = [
 const OPERATION_PRESETS: OperationPreset[] = [
   {
     id: 'quick-commerce',
-    label: 'تشغيل منصات التوصيل السريع',
-    headline: 'تشغيل متكامل لـ',
-    highlight: 'منصات التوصيل والطلبات الفورية',
+    label: 'التوصيل السريع',
+    headline: 'تشغيل',
+    highlight: 'التوصيل السريع والطلبات الفورية',
     capabilities: [
       { id: 'c1', label: 'المندوب والدباب علينا' },
-      { id: 'c2', label: 'صناديق حفظ حراري' },
-      { id: 'c3', label: 'إشراف ميداني يومي' },
-      { id: 'c4', label: 'تغطية ساعات الذروة' },
-      { id: 'c5', label: 'التزام بمعايير الجودة' }
+      { id: 'c2', label: 'صناديق حرارية' },
+      { id: 'c3', label: 'إشراف يومي' },
+      { id: 'c4', label: 'تغطية الذروة' },
+      { id: 'c5', label: 'التزام بالوقت' }
     ],
     activeSourceIds: ['ninja', 'keeta', 'hungerstation', 'toyou'],
     activeDestinationIds: ['fleet', 'supervision', 'maintenance', 'compliance']
   },
   {
     id: 'peak-scale',
-    label: 'التوسع المرن في أوقات الذروة',
-    headline: 'رفع الطاقة التشغيلية لـ',
-    highlight: 'المواسم وساعات الذروة دون انقطاع',
+    label: 'تغطية الذروة',
+    headline: 'توسع مرن لـ',
+    highlight: 'أوقات الذروة والمواسم',
     capabilities: [
-      { id: 'p1', label: 'توسيع فوري للأسطول' },
-      { id: 'p2', label: 'توزيع ذكي للمناديب' },
-      { id: 'p3', label: 'بدائل فورية للصيانة' },
-      { id: 'p4', label: 'غرفة عمليات مباشرة' },
-      { id: 'p5', label: 'تقارير أداء واضحة' }
+      { id: 'p1', label: 'توسيع فوري' },
+      { id: 'p2', label: 'توزيع ميداني' },
+      { id: 'p3', label: 'بديل فوري' },
+      { id: 'p4', label: 'دعم مباشر' },
+      { id: 'p5', label: 'متابعة حية' }
     ],
     activeSourceIds: ['keeta', 'hungerstation'],
     activeDestinationIds: ['fleet', 'supervision', 'maintenance']
   },
   {
     id: 'governance',
-    label: 'الالتزام النظامي والحوكمة',
-    headline: 'إدارة شاملة تضمن',
-    highlight: 'الامتثال النظامي وأمانة التنفيذ',
+    label: 'الالتزام والأمانة',
+    headline: 'تشغيل يضمن',
+    highlight: 'الأمانة والالتزام النظامي',
     capabilities: [
-      { id: 'g1', label: 'تراخيص وتصاريح مكتملة' },
-      { id: 'g2', label: 'تأمين شامل للمركبات' },
-      { id: 'g3', label: 'تأهيل وانضباط المناديب' },
-      { id: 'g4', label: 'فحص دوري للسلامة' },
-      { id: 'g5', label: 'حفظ وأمانة الطلبات' }
+      { id: 'g1', label: 'تراخيص مكتملة' },
+      { id: 'g2', label: 'تأمين شامل' },
+      { id: 'g3', label: 'مناديب مؤهلون' },
+      { id: 'g4', label: 'حفظ الطلبات' },
+      { id: 'g5', label: 'انضباط تام' }
     ],
     activeSourceIds: ['ninja', 'toyou'],
     activeDestinationIds: ['compliance', 'supervision', 'maintenance']
@@ -344,54 +344,52 @@ export function AamsPipelineHero({
       </svg>
 
       {/* Hero Copy & Primary B2B CTA */}
-      <div dir='rtl' className='relative z-10 mx-auto max-w-4xl px-4 text-center sm:px-6'>
+      <div dir='rtl' className='relative z-10 mx-auto max-w-3xl px-4 text-center sm:px-6'>
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className='mb-5 inline-flex items-center gap-2 rounded-full border border-[#e15200]/20 bg-[#ffe9db]/85 px-4 py-1.5 text-xs font-bold text-[#e15200]'
+          className='mb-4 inline-flex items-center gap-2 rounded-full border border-[#e15200]/20 bg-[#ffe9db]/85 px-4 py-1.5 text-xs font-bold text-[#e15200]'
         >
           <span className='size-2 animate-pulse rounded-full bg-[#e15200]' />
-          <span>شريك التشغيل اللوجستي لقطاع الأعمال في المملكة</span>
+          <span>تشغيل أساطيل التوصيل</span>
         </motion.div>
 
         <motion.h1
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
-          className='mx-auto max-w-3xl text-3xl font-black leading-[1.2] tracking-tight text-[#212121] sm:text-5xl lg:text-[54px] lg:leading-[1.16]'
+          className='mx-auto max-w-2xl text-4xl font-black leading-[1.15] tracking-tight text-[#212121] sm:text-5xl lg:text-[58px]'
         >
-          منظومة تشغيل متكاملة لأساطيل{' '}
-          <span className='text-[#e15200]'>التوصيل السريع</span>
+          المندوب والدباب <span className='text-[#e15200]'>علينا</span>
         </motion.h1>
 
         <motion.p
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
-          className='mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-[#646b75] sm:text-base'
+          className='mx-auto mt-4 max-w-lg text-sm font-medium leading-relaxed text-[#646b75] sm:text-base'
         >
-          المندوب والدباب علينا — نوفر لتطبيقات التوصيل ومنصات التجارة فرقاً ميدانية جاهزة
-          وتشغيلاً منضبطاً بالسرعة والأمانة والالتزام التام.
+          فرق توصيل جاهزة لشركات التطبيقات — سرعة في التنفيذ وأمانة في التسليم.
         </motion.p>
 
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          className='mt-7 flex flex-wrap items-center justify-center gap-3'
+          className='mt-6 flex flex-wrap items-center justify-center gap-3'
         >
           <a
             href='#contact'
             className='inline-flex items-center justify-center rounded-full bg-[#e15200] px-7 py-3 text-sm font-extrabold text-white shadow-sm transition-all hover:bg-[#c94900] active:scale-[0.98]'
           >
-            اطلب عرض شراكة وتشغيل
+            تعاقد معنا
           </a>
           <a
             href='#workflow'
             className='inline-flex items-center justify-center rounded-full border border-[#212121]/15 bg-white px-6 py-3 text-sm font-bold text-[#212121] transition-colors hover:border-[#212121]/35 hover:bg-[#f8f9fa]'
           >
-            تعرّف على منهجية التشغيل
+            آلية العمل
           </a>
         </motion.div>
       </div>
@@ -759,10 +757,8 @@ export function AamsPipelineHero({
       </div>
 
       {/* Contracted Partners Logo Strip */}
-      <div id='partners' dir='rtl' className='mx-auto mt-14 max-w-5xl px-4 sm:mt-16 sm:px-6'>
-        <p className='mb-6 text-center text-xs font-bold text-[#646b75]'>
-          الشركات والمنصات المتعاقد معها في المملكة
-        </p>
+      <div id='partners' dir='rtl' className='mx-auto mt-12 max-w-5xl px-4 sm:mt-14 sm:px-6'>
+        <p className='mb-5 text-center text-xs font-bold text-[#646b75]'>شركاء النجاح</p>
         <div className='grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4'>
           {SOURCE_NODES.map((partner, idx) => (
             <motion.div

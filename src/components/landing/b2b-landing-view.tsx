@@ -13,17 +13,15 @@ import {
 } from '@/components/ui/dialog';
 import {
   ArrowUpLeft,
+  Bike,
   CheckCircle2,
-  ClipboardCheck,
-  Headphones,
-  Layers,
   Lock,
   Menu,
   Send,
   ShieldCheck,
-  TrendingUp,
-  Wrench,
-  X
+  UserCheck,
+  X,
+  Zap
 } from 'lucide-react';
 
 interface B2BLandingViewProps {
@@ -34,73 +32,53 @@ interface B2BLandingViewProps {
 const WORKFLOW_STEPS = [
   {
     step: '01',
-    title: 'تحديد نطاق التشغيل والتغطية',
-    description:
-      'نعمل مع فريق التشغيل لديكم لدراسة المناطق المستهدفة، طبيعة الطلبات، ومستويات الخدمة المطلوبة قبل الانطلاق.'
+    title: 'تحديد النطاق',
+    description: 'تحديد المدن المستهدفة وساعات التشغيل.'
   },
   {
     step: '02',
-    title: 'تجهيز الأسطول وتأهيل المناديب',
-    description:
-      'تخصيص دراجات ومركبات مجهزة بصناديق حفظ حراري معيارية، وتأهيل المناديب على معايير الجودة والسلامة المعتمدة.'
+    title: 'تجهيز الأسطول',
+    description: 'مناديب مؤهلون ودراجات مجهزة بصناديق حرارية.'
   },
   {
     step: '03',
-    title: 'التشغيل الميداني والإشراف المباشر',
-    description:
-      'إدارة يومية للورديات عبر مشرفين ميدانيين يضمنون الالتزام بالمواعيد، سرعة الاستجابة، واستقرار الأداء في أوقات الذروة.'
+    title: 'إشراف ميداني',
+    description: 'متابعة يومية تضمن السرعة والانضباط بالوقت.'
   },
   {
     step: '04',
-    title: 'الصيانة الوقائية وتقارير الشركاء',
-    description:
-      'صيانة دورية وبدائل فورية تمنع أي توقف، مع تقارير أداء واضحة ومنظمة تدعم قرارات التوسع والنمو.'
+    title: 'استمرارية دون توقف',
+    description: 'صيانة وقائية وبدائل فورية طوال فترة العقد.'
   }
 ];
 
 const ADVANTAGES = [
   {
-    icon: Layers,
-    title: 'جاهزية تشغيلية متكاملة للأسطول',
-    description:
-      'مركبات ودراجات مجهزة بالكامل بصناديق حفظ حرارية معيارية وجاهزة للانطلاق الفوري فور توقيع العقد.'
+    icon: UserCheck,
+    title: 'المندوب علينا',
+    description: 'كوادر مدربة ومنضبطة تحت إشراف ميداني مستمر.'
   },
   {
-    icon: Headphones,
-    title: 'إشراف ميداني ومتابعة لحظية',
-    description:
-      'غرفة عمليات ومشرفون ميدانيون يتابعون جودة الورديات والالتزام بالمواعيد لضمان أعلى مستوى خدمة لعملائكم.'
+    icon: Bike,
+    title: 'الدباب علينا',
+    description: 'مركبات حديثة مجهزة وصيانة شاملة مع بديل فوري.'
+  },
+  {
+    icon: Zap,
+    title: 'سرعة التنفيذ',
+    description: 'جاهزية فورية للعمل وتغطية كاملة لأوقات الذروة.'
   },
   {
     icon: ShieldCheck,
-    title: 'التزام نظامي كامل وحوكمة واضحة',
-    description:
-      'كافة المناديب والمركبات مستوفون للتراخيص النظامية والتأمين وإجراءات السلامة المعتمدة في المملكة.'
-  },
-  {
-    icon: TrendingUp,
-    title: 'مرونة التوسع حسب ذروة الطلب',
-    description:
-      'نواكب نمو منصتكم ومواسم الذروة بإمكانية رفع الطاقة التشغيلية وتغطية نطاقات جغرافية إضافية بسلاسة.'
-  },
-  {
-    icon: Wrench,
-    title: 'صيانة دورية واستمرارية دون توقف',
-    description:
-      'برامج صيانة وقائية وفحص دوري للأسطول مع بدائل فورية تمنع أي تعطل يؤثر على سرعة تنفيذ الطلبات.'
-  },
-  {
-    icon: ClipboardCheck,
-    title: 'تقارير أداء شفافة لشركاء الأعمال',
-    description:
-      'متابعة منظمة وتقارير تشغيلية واضحة تساعد فرق التشغيل لديكم على قياس الجودة واتخاذ القرار بسرعة.'
+    title: 'أمانة والتزام',
+    description: 'حفظ للطلبات واستيفاء كافة التراخيص والتأمين.'
   }
 ];
 
 const NAV_LINKS = [
   { label: 'الشركاء', href: '#partners' },
-  { label: 'منهجية التشغيل', href: '#workflow' },
-  { label: 'مزايا الشراكة', href: '#advantages' },
+  { label: 'آلية العمل', href: '#workflow' },
+  { label: 'المزايا', href: '#advantages' },
   { label: 'تواصل معنا', href: '#contact' }
 ];
 
@@ -108,7 +86,6 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [companyName, setCompanyName] = useState('');
-  const [contactName, setContactName] = useState('');
   const [contactInfo, setContactInfo] = useState('');
   const [notes, setNotes] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -131,7 +108,7 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!companyName.trim() || !contactName.trim() || !contactInfo.trim()) return;
+    if (!companyName.trim() || !contactInfo.trim()) return;
     setSubmitted(true);
   };
 
@@ -172,7 +149,6 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
           </nav>
 
           <div className='hidden items-center gap-2.5 md:flex'>
-            {/* Stealth Login Trigger — zero portal URLs exposed in DOM */}
             <button
               type='button'
               onClick={() => setLoginOpen(true)}
@@ -186,7 +162,7 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
               href='#contact'
               className='inline-flex items-center justify-center rounded-full bg-[#212121] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#e15200]'
             >
-              تواصل للشراكة
+              تعاقد معنا
             </a>
           </div>
 
@@ -231,7 +207,7 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
                   onClick={() => setMobileMenuOpen(false)}
                   className='inline-flex items-center justify-center rounded-full bg-[#e15200] px-4 py-2.5 text-xs font-extrabold text-white'
                 >
-                  تواصل للشراكة
+                  تعاقد معنا
                 </a>
               </div>
             </nav>
@@ -240,80 +216,70 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
       </header>
 
       <main>
-        {/* 1. Interactive SVG Pipeline Hero + Contracted Partners */}
+        {/* 1. Interactive SVG Pipeline Hero + Partner Strip */}
         <AamsPipelineHero siteName={siteName} logoUrl={logoUrl} />
 
-        {/* 2. Scroll-Driven Seamless 3D Fleet Showcase & Operational Journey */}
+        {/* 2. Scroll-Driven 3D Fleet & 4 Short Operational Steps */}
         <section
           ref={workflowRef}
           id='workflow'
-          className='border-t border-[#212121]/8 bg-white py-20 sm:py-28'
+          className='border-t border-[#212121]/8 bg-white py-16 sm:py-22'
         >
           <div className='mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-10'>
-            <div className='grid grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-16'>
-              {/* Sticky Scroll-Animated Seamless 3D Fleet Visual */}
+            <div className='grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14'>
               <div className='lg:sticky lg:top-24 lg:col-span-5'>
                 <motion.div
                   initial={{ opacity: 0, y: 18 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.3 }}
                   transition={{ duration: 0.5 }}
-                  className='space-y-3'
+                  className='space-y-2.5'
                 >
-                  <span className='inline-flex items-center gap-2 rounded-full bg-[#ffe9db] px-3.5 py-1.5 text-xs font-bold text-[#e15200]'>
-                    منهجية التشغيل الميداني
+                  <span className='inline-flex items-center rounded-full bg-[#ffe9db] px-3.5 py-1 text-xs font-bold text-[#e15200]'>
+                    آلية العمل
                   </span>
-                  <h2 className='text-2xl font-black leading-tight text-[#212121] sm:text-4xl'>
-                    كيف ندير أسطول التوصيل لشركائنا؟
+                  <h2 className='text-2xl font-black text-[#212121] sm:text-3xl'>
+                    انطلاقة سريعة وتشغيل مستمر
                   </h2>
-                  <p className='text-sm leading-relaxed text-[#646b75]'>
-                    دورة تشغيل متكاملة تبدأ من تجهيز المركبات وتنتهي بتقارير أداء يومية دقيقة،
-                    بأعلى درجات الانضباط والاستمرارية.
-                  </p>
                 </motion.div>
 
-                <div className='relative mt-8 overflow-hidden rounded-[28px] border border-[#212121]/8 bg-white p-6 shadow-xs sm:p-8'>
+                <div className='relative mt-6 overflow-hidden rounded-[28px] border border-[#212121]/8 bg-white p-6 shadow-xs sm:p-8'>
                   <div
                     aria-hidden='true'
                     className='pointer-events-none absolute top-1/2 left-1/2 size-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffe9db]/70 blur-3xl'
                   />
                   <motion.div
                     style={{ y: fleetY, scale: fleetScale, rotate: fleetRotate }}
-                    className='relative mx-auto flex max-w-[300px] items-center justify-center'
+                    className='relative mx-auto flex max-w-[290px] items-center justify-center'
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src='/hero-fleet.jpg'
-                      alt='أسطول توصيل مجهز بالكامل'
+                      alt='دراجة توصيل مجهزة'
                       className='w-full object-contain mix-blend-multiply [mask-image:radial-gradient(closest-side,black_76%,transparent_100%)]'
                     />
                   </motion.div>
                 </div>
               </div>
 
-              {/* Scroll-Revealed 4 Operational Steps */}
-              <div className='relative space-y-5 lg:col-span-7'>
+              <div className='space-y-4 lg:col-span-7'>
                 {WORKFLOW_STEPS.map((item, idx) => (
                   <motion.div
                     key={item.step}
-                    initial={{ opacity: 0, y: 26 }}
+                    initial={{ opacity: 0, y: 24 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.35 }}
-                    transition={{ duration: 0.5, delay: idx * 0.07, ease: [0.16, 1, 0.3, 1] }}
-                    className='group relative rounded-[24px] border border-[#212121]/8 bg-[#f8f9fa] p-6 transition-all duration-300 hover:border-[#e15200]/35 hover:bg-white hover:shadow-[0_18px_40px_-24px_rgba(33,33,33,0.16)] sm:p-7'
+                    transition={{ duration: 0.45, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                    className='group flex items-center gap-4 rounded-[22px] border border-[#212121]/8 bg-[#f8f9fa] p-5 transition-all duration-300 hover:border-[#e15200]/35 hover:bg-white hover:shadow-[0_16px_36px_-22px_rgba(33,33,33,0.16)] sm:p-6'
                   >
-                    <div className='flex items-start gap-4'>
-                      <div className='flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#212121] text-sm font-black text-white transition-colors group-hover:bg-[#e15200]'>
-                        {item.step}
-                      </div>
-                      <div>
-                        <h3 className='text-lg font-extrabold text-[#212121] sm:text-xl'>
-                          {item.title}
-                        </h3>
-                        <p className='mt-2 text-sm leading-relaxed text-[#646b75]'>
-                          {item.description}
-                        </p>
-                      </div>
+                    <div className='flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#212121] text-sm font-black text-white transition-colors group-hover:bg-[#e15200]'>
+                      {item.step}
+                    </div>
+                    <div>
+                      <h3 className='text-base font-extrabold text-[#212121] sm:text-lg'>
+                        {item.title}
+                      </h3>
+                      <p className='mt-1 text-sm text-[#646b75]'>{item.description}</p>
                     </div>
                   </motion.div>
                 ))}
@@ -322,52 +288,46 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
           </div>
         </section>
 
-        {/* 3. B2B Advantages Bento Grid (Staggered Scroll Reveal) */}
+        {/* 3. Crisp 4-Column Advantages Grid */}
         <section
           id='advantages'
-          className='border-t border-[#212121]/8 bg-[#f8f9fa] py-20 sm:py-28'
+          className='border-t border-[#212121]/8 bg-[#f8f9fa] py-16 sm:py-22'
         >
           <div className='mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-10'>
             <motion.div
-              initial={{ opacity: 0, y: 18 }}
+              initial={{ opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.3 }}
-              transition={{ duration: 0.5 }}
-              className='mb-12 max-w-2xl space-y-3'
+              transition={{ duration: 0.45 }}
+              className='mb-10 text-center'
             >
-              <span className='inline-flex items-center rounded-full bg-[#ffe9db] px-3.5 py-1.5 text-xs font-bold text-[#e15200]'>
-                مزايا الشراكة معنا
+              <span className='inline-flex items-center rounded-full bg-[#ffe9db] px-3.5 py-1 text-xs font-bold text-[#e15200]'>
+                لماذا {siteName}؟
               </span>
-              <h2 className='text-2xl font-black tracking-tight text-[#212121] sm:text-4xl'>
-                لماذا تختارنا منصات التوصيل كشريك تشغيلي؟
+              <h2 className='mt-3 text-2xl font-black text-[#212121] sm:text-3xl'>
+                كفاءة ميدانية والتزام كامل
               </h2>
-              <p className='text-sm leading-relaxed text-[#646b75] sm:text-base'>
-                نجمع بين الانضباط الميداني، الجاهزية الفنية للأسطول، والالتزام النظامي الكامل لنقدم
-                تجربة تشغيل موثوقة ومستدامة لقطاع الأعمال.
-              </p>
             </motion.div>
 
-            <div className='grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3'>
+            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
               {ADVANTAGES.map((item, idx) => {
                 const Icon = item.icon;
                 return (
                   <motion.div
                     key={item.title}
-                    initial={{ opacity: 0, y: 24 }}
+                    initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.25 }}
-                    transition={{ duration: 0.45, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
-                    className='group flex flex-col justify-between rounded-[24px] border border-[#212121]/8 bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#e15200]/40 hover:shadow-[0_20px_44px_-24px_rgba(33,33,33,0.18)]'
+                    transition={{ duration: 0.4, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                    className='group rounded-[22px] border border-[#212121]/8 bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#e15200]/40 hover:shadow-[0_18px_40px_-24px_rgba(33,33,33,0.18)]'
                   >
-                    <div>
-                      <div className='mb-5 flex size-12 items-center justify-center rounded-2xl bg-[#ffe9db] text-[#e15200] transition-colors group-hover:bg-[#e15200] group-hover:text-white'>
-                        <Icon className='size-5' strokeWidth={2.2} />
-                      </div>
-                      <h3 className='text-lg font-extrabold text-[#212121]'>{item.title}</h3>
-                      <p className='mt-2.5 text-sm leading-relaxed text-[#646b75]'>
-                        {item.description}
-                      </p>
+                    <div className='mb-4 flex size-11 items-center justify-center rounded-2xl bg-[#ffe9db] text-[#e15200] transition-colors group-hover:bg-[#e15200] group-hover:text-white'>
+                      <Icon className='size-5' strokeWidth={2.2} />
                     </div>
+                    <h3 className='text-base font-extrabold text-[#212121]'>{item.title}</h3>
+                    <p className='mt-1.5 text-sm leading-relaxed text-[#646b75]'>
+                      {item.description}
+                    </p>
                   </motion.div>
                 );
               })}
@@ -378,15 +338,15 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
         {/* 4. Rotating Gradient Beam B2B Contact Card */}
         <section
           id='contact'
-          className='border-t border-[#212121]/8 bg-white py-20 sm:py-28'
+          className='border-t border-[#212121]/8 bg-white py-16 sm:py-22'
         >
-          <div className='mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-10'>
+          <div className='mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-10'>
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.55 }}
-              className='relative overflow-hidden rounded-[30px] p-[1.5px]'
+              className='relative overflow-hidden rounded-[28px] p-[1.5px]'
             >
               <motion.div
                 aria-hidden='true'
@@ -395,138 +355,94 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
                 className='pointer-events-none absolute -inset-[120%] bg-[conic-gradient(from_0deg,transparent_0deg,transparent_250deg,#e15200_310deg,#ff8d4c_340deg,transparent_360deg)] opacity-75'
               />
 
-              <div className='relative grid grid-cols-1 gap-6 rounded-[29px] bg-[#f8f9fa] p-4 sm:p-6 lg:grid-cols-12 lg:p-8'>
-                <div className='flex flex-col justify-between rounded-[24px] bg-[#212121] p-7 text-white sm:p-9 lg:col-span-5'>
-                  <div className='space-y-4'>
-                    <span className='inline-flex items-center rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-[#ff8d4c]'>
-                      قطاع الأعمال والشراكات (B2B)
+              <div className='relative grid grid-cols-1 gap-5 rounded-[27px] bg-[#f8f9fa] p-4 sm:p-6 lg:grid-cols-12 lg:p-7'>
+                <div className='flex flex-col justify-between rounded-[22px] bg-[#212121] p-7 text-white sm:p-8 lg:col-span-5'>
+                  <div className='space-y-3'>
+                    <span className='inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-[#ff8d4c]'>
+                      تعاقدات الشركات
                     </span>
                     <h2 className='text-2xl font-black leading-tight sm:text-3xl'>
-                      ابدأ شراكتك التشغيلية مع {siteName}
+                      ابدأ التشغيل مع {siteName}
                     </h2>
-                    <p className='text-sm leading-relaxed text-white/70'>
-                      تبحث عن شريك موثوق لتشغيل أسطول التوصيل لمنصتك أو سلسلة متاجرك؟ أرسل لنا
-                      تفاصيل احتياجك وسيتواصل معك فريق تطوير الأعمال لتنسيق خطة التشغيل والتعاقد.
-                    </p>
                   </div>
 
-                  <div className='mt-8 space-y-3 border-t border-white/10 pt-6 text-sm text-white/85'>
+                  <div className='mt-8 space-y-3 border-t border-white/10 pt-5 text-sm text-white/85'>
                     <div className='flex items-center gap-2.5'>
                       <CheckCircle2 className='size-4 shrink-0 text-[#e15200]' />
-                      <span>عقود تشغيل مرنة لأساطيل التوصيل السريع والميل الأخير</span>
+                      <span>توفير المناديب والمركبات</span>
                     </div>
                     <div className='flex items-center gap-2.5'>
                       <CheckCircle2 className='size-4 shrink-0 text-[#e15200]' />
-                      <span>تخصيص فرق عمل وإشراف ميداني حسب نطاق التغطية</span>
+                      <span>إشراف ميداني يومي</span>
                     </div>
                     <div className='flex items-center gap-2.5'>
                       <CheckCircle2 className='size-4 shrink-0 text-[#e15200]' />
-                      <span>جاهزية فورية للبدء وفق اتفاقيات مستوى خدمة واضحة</span>
+                      <span>التزام نظامي كامل</span>
                     </div>
                   </div>
                 </div>
 
-                <div className='rounded-[24px] border border-[#212121]/8 bg-white p-7 sm:p-9 lg:col-span-7'>
+                <div className='rounded-[22px] border border-[#212121]/8 bg-white p-6 sm:p-8 lg:col-span-7'>
                   {submitted ? (
-                    <div className='flex h-full min-h-[300px] flex-col items-center justify-center text-center'>
-                      <div className='mb-4 flex size-14 items-center justify-center rounded-2xl bg-[#ffe9db] text-[#e15200]'>
-                        <CheckCircle2 className='size-7' />
+                    <div className='flex h-full min-h-[240px] flex-col items-center justify-center text-center'>
+                      <div className='mb-3 flex size-12 items-center justify-center rounded-2xl bg-[#ffe9db] text-[#e15200]'>
+                        <CheckCircle2 className='size-6' />
                       </div>
-                      <h3 className='text-xl font-black text-[#212121]'>
-                        تم استلام طلب الشراكة بنجاح
-                      </h3>
-                      <p className='mt-2 max-w-md text-sm leading-relaxed text-[#646b75]'>
-                        شكراً لتواصلكم من{' '}
-                        <span className='font-bold text-[#212121]'>{companyName}</span>. سيقوم فريق
-                        تطوير الأعمال بمراجعة طلبكم والتواصل معكم في أقرب وقت ممكن.
+                      <h3 className='text-lg font-black text-[#212121]'>تم استلام طلبك بنجاح</h3>
+                      <p className='mt-1.5 text-sm text-[#646b75]'>
+                        سيتواصل معكم فريق الأعمال لـ{' '}
+                        <span className='font-bold text-[#212121]'>{companyName}</span> قريباً.
                       </p>
                       <button
                         type='button'
                         onClick={() => {
                           setSubmitted(false);
                           setCompanyName('');
-                          setContactName('');
                           setContactInfo('');
                           setNotes('');
                         }}
-                        className='mt-6 inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#212121]/20 px-5 py-2.5 text-xs font-bold text-[#212121] transition-colors hover:bg-[#212121] hover:text-white'
+                        className='mt-5 cursor-pointer rounded-full border border-[#212121]/20 px-5 py-2 text-xs font-bold text-[#212121] transition-colors hover:bg-[#212121] hover:text-white'
                       >
-                        <span>إرسال طلب جديد</span>
+                        إرسال طلب آخر
                       </button>
                     </div>
                   ) : (
                     <form onSubmit={handleSubmit} className='space-y-4'>
-                      <div className='mb-2'>
-                        <h3 className='text-xl font-extrabold text-[#212121]'>
-                          طلب تعاقد وتشغيل أسطول
-                        </h3>
-                        <p className='mt-1 text-xs text-[#646b75]'>
-                          أدخل بيانات الشركة وسنتواصل معك لتقديم العرض التشغيلي المناسب
-                        </p>
-                      </div>
+                      <h3 className='text-lg font-extrabold text-[#212121]'>طلب تعاقد</h3>
 
-                      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-                        <div className='space-y-1.5'>
-                          <label className='block text-xs font-bold text-[#212121]'>
-                            اسم الشركة / المنصة *
-                          </label>
-                          <input
-                            type='text'
-                            required
-                            value={companyName}
-                            onChange={(e) => setCompanyName(e.target.value)}
-                            placeholder='مثال: شركة التوصيل السريع'
-                            className='w-full rounded-xl border border-[#212121]/12 bg-[#f8f9fa] px-4 py-3 text-sm text-[#212121] outline-none transition-colors focus:border-[#e15200] focus:bg-white'
-                          />
-                        </div>
-                        <div className='space-y-1.5'>
-                          <label className='block text-xs font-bold text-[#212121]'>
-                            اسم المسؤول *
-                          </label>
-                          <input
-                            type='text'
-                            required
-                            value={contactName}
-                            onChange={(e) => setContactName(e.target.value)}
-                            placeholder='الاسم الكامل'
-                            className='w-full rounded-xl border border-[#212121]/12 bg-[#f8f9fa] px-4 py-3 text-sm text-[#212121] outline-none transition-colors focus:border-[#e15200] focus:bg-white'
-                          />
-                        </div>
-                      </div>
-
-                      <div className='space-y-1.5'>
-                        <label className='block text-xs font-bold text-[#212121]'>
-                          رقم الجوال أو البريد الإلكتروني الرسمي *
-                        </label>
+                      <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+                        <input
+                          type='text'
+                          required
+                          value={companyName}
+                          onChange={(e) => setCompanyName(e.target.value)}
+                          placeholder='اسم الشركة / المنصة *'
+                          className='w-full rounded-xl border border-[#212121]/12 bg-[#f8f9fa] px-4 py-3 text-sm text-[#212121] outline-none transition-colors focus:border-[#e15200] focus:bg-white'
+                        />
                         <input
                           type='text'
                           required
                           value={contactInfo}
                           onChange={(e) => setContactInfo(e.target.value)}
-                          placeholder='name@company.com أو 05XXXXXXXX'
+                          placeholder='الجوال أو البريد الرسمي *'
                           className='w-full rounded-xl border border-[#212121]/12 bg-[#f8f9fa] px-4 py-3 text-sm text-[#212121] outline-none transition-colors focus:border-[#e15200] focus:bg-white'
                         />
                       </div>
 
-                      <div className='space-y-1.5'>
-                        <label className='block text-xs font-bold text-[#212121]'>
-                          نطاق التشغيل المطلوب (المدن / طبيعة النشاط)
-                        </label>
-                        <textarea
-                          rows={3}
-                          value={notes}
-                          onChange={(e) => setNotes(e.target.value)}
-                          placeholder='اذكر المدن المستهدفة ونوع خدمات التوصيل المطلوبة...'
-                          className='w-full resize-none rounded-xl border border-[#212121]/12 bg-[#f8f9fa] px-4 py-3 text-sm text-[#212121] outline-none transition-colors focus:border-[#e15200] focus:bg-white'
-                        />
-                      </div>
+                      <input
+                        type='text'
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder='المدن المستهدفة (اختياري)'
+                        className='w-full rounded-xl border border-[#212121]/12 bg-[#f8f9fa] px-4 py-3 text-sm text-[#212121] outline-none transition-colors focus:border-[#e15200] focus:bg-white'
+                      />
 
                       <button
                         type='submit'
-                        className='inline-flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#e15200] px-7 py-3.5 text-sm font-extrabold text-white transition-all hover:bg-[#c94900] active:scale-[0.99] sm:w-auto'
+                        className='inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#e15200] px-7 py-3 text-sm font-extrabold text-white transition-all hover:bg-[#c94900] active:scale-[0.99] sm:w-auto'
                       >
                         <Send className='size-4' />
-                        <span>إرسال طلب الشراكة</span>
+                        <span>إرسال الطلب</span>
                       </button>
                     </form>
                   )}
@@ -538,19 +454,14 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
       </main>
 
       {/* Clean Minimal Corporate Footer */}
-      <footer className='border-t border-[#212121]/8 bg-[#f8f9fa] py-8 text-xs text-[#646b75]'>
+      <footer className='border-t border-[#212121]/8 bg-[#f8f9fa] py-7 text-xs text-[#646b75]'>
         <div className='mx-auto flex w-full max-w-[1400px] flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-10'>
-          <div className='flex items-center gap-3'>
-            <div className='flex size-9 items-center justify-center overflow-hidden rounded-xl border border-[#212121]/8 bg-white p-1'>
+          <div className='flex items-center gap-2.5'>
+            <div className='flex size-8 items-center justify-center overflow-hidden rounded-lg border border-[#212121]/8 bg-white p-1'>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={logoUrl} alt={siteName} className='max-h-full max-w-full object-contain' />
             </div>
-            <div>
-              <p className='font-extrabold text-[#212121]'>{siteName}</p>
-              <p className='text-[11px] text-[#646b75]'>
-                حلول تشغيل وإدارة أساطيل التوصيل — المملكة العربية السعودية
-              </p>
-            </div>
+            <span className='font-extrabold text-[#212121]'>{siteName}</span>
           </div>
 
           <div className='flex flex-wrap items-center gap-5 font-semibold'>
@@ -574,7 +485,7 @@ export function B2BLandingView({ siteName, logoUrl }: B2BLandingViewProps) {
         </div>
       </footer>
 
-      {/* Stealth Login Dialog — validates credentials cleanly & only redirects to ops subdomain if valid */}
+      {/* Stealth Login Dialog */}
       <Dialog open={loginOpen} onOpenChange={setLoginOpen}>
         <DialogContent
           dir='rtl'
