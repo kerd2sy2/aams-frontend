@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   BadgeCheck,
@@ -21,6 +21,7 @@ import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { useLocale } from '@/components/layout/locale-provider';
 import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
 import { employeeApi, roleApi, branchApi } from '@/lib/aams/services';
+import { targetWebApi } from '@/lib/aams/target-api';
 import { smartMatch } from '@/lib/aams/smart-search';
 import { cn } from '@/lib/utils';
 
@@ -244,6 +245,41 @@ export default function EmployeesPage() {
   const [modalRoleId, setModalRoleId] = useState<string>('');
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
+  const { data: identifiersList = [] } = useQuery({
+    queryKey: ['identifiers-performance'],
+    queryFn: () => targetWebApi.listIdentifiers(),
+    staleTime: 60_000
+  });
+
+  const identifierMaps = useMemo(() => {
+    const byAppAndCode = new Map<string, (typeof identifiersList)[number]>();
+    const byCode = new Map<string, (typeof identifiersList)[number]>();
+    const normCat = (s?: string) => {
+      const u = String(s || '').toUpperCase();
+      if (u.includes('KEETA') || u.includes('كيتا')) return 'KEETA';
+      if (u.includes('HUNGER') || u.includes('هنجر') || u.includes('هنقر')) return 'HUNGER';
+      if (u.includes('TOYOU') || u.includes('TOYO')) return 'TOYOU';
+      if (u.includes('NINJA') || u.includes('نينجا')) return 'NINJA';
+      return '';
+    };
+    for (const it of Array.isArray(identifiersList) ? identifiersList : []) {
+      const code = String(it.code || it.ninja_id || '').trim();
+      if (!code) continue;
+      const cat = normCat(it.app_name);
+      if (cat) byAppAndCode.set(`${cat}::${code}`, it);
+      if (!byCode.has(code)) byCode.set(code, it);
+    }
+    return {
+      find: (emp: Employee) => {
+        const code = String(emp.application_id || '').trim();
+        if (!code) return null;
+        const cat = normCat(emp.application_type);
+        if (cat && byAppAndCode.has(`${cat}::${code}`)) return byAppAndCode.get(`${cat}::${code}`)!;
+        return byCode.get(code) ?? null;
+      }
+    };
+  }, [identifiersList]);
+
   const { data, isLoading } = useOfflineQuery<PaginatedResponse<Employee>>({
     queryKey: ['employees', 1],
     queryFn: () => employeeApi.getAll({ page: 1, limit: 500, sort_by: 'key_number', order: 'asc' }),
@@ -417,6 +453,7 @@ export default function EmployeesPage() {
       if (statusFilter === 'ABSCONDED_RESIGNED' && ws !== 'ABSCONDED_RESIGNED') return false;
 
       if (search.trim()) {
+        const matchedIdent = identifierMaps.find(emp);
         return smartMatch(
           search,
           emp.name,
@@ -424,6 +461,8 @@ export default function EmployeesPage() {
           emp.employee_number,
           emp.national_id,
           emp.application_id,
+          matchedIdent?.name_ar,
+          matchedIdent?.name,
           emp.key_number,
           emp.motorcycle_number
         );
@@ -433,7 +472,7 @@ export default function EmployeesPage() {
     });
 
     return list.sort(sortEmployeesByKey);
-  }, [allEmployees, selectedBranch, selectedDept, statusFilter, search]);
+  }, [allEmployees, selectedBranch, selectedDept, statusFilter, search, identifierMaps]);
 
   const branchGroups = useMemo<BranchGroup[]>(() => {
     const map = new Map<string, BranchGroup>();
@@ -815,26 +854,54 @@ export default function EmployeesPage() {
                                         )}
                                       </div>
                                     ) : emp.application_id || appVis.label ? (
-                                      <div className='flex items-center gap-2'>
-                                        {appVis.logo ? (
-                                          // eslint-disable-next-line @next/next/no-img-element
-                                          <img
-                                            src={appVis.logo}
-                                            alt={appVis.label}
-                                            className='size-5 shrink-0 rounded-md bg-white object-contain p-0.5 shadow-2xs'
-                                          />
-                                        ) : null}
-                                        <div className='min-w-0'>
-                                          <span className='block text-xs font-bold text-foreground'>
-                                            {appVis.label || 'تطبيق'}
-                                          </span>
-                                          {emp.application_id && (
-                                            <span className='block font-mono text-[11px] text-muted-foreground'>
-                                              {emp.application_id}
+                                      (() => {
+                                        const matchedIdent = identifierMaps.find(emp);
+                                        const identName =
+                                          matchedIdent?.name_ar ||
+                                          matchedIdent?.name ||
+                                          emp.application_id ||
+                                          appVis.label;
+                                        return (
+                                          <div
+                                            className='flex items-center gap-2.5'
+                                            title={
+                                              emp.application_id
+                                                ? `${appVis.label || ''} · ${emp.application_id}`
+                                                : undefined
+                                            }
+                                          >
+                                            {matchedIdent?.avatar ? (
+                                              <div className='relative size-8 shrink-0'>
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img
+                                                  src={matchedIdent.avatar}
+                                                  alt={identName || ''}
+                                                  referrerPolicy='no-referrer'
+                                                  className='size-full rounded-full border border-border/70 object-cover'
+                                                />
+                                                {appVis.logo && (
+                                                  // eslint-disable-next-line @next/next/no-img-element
+                                                  <img
+                                                    src={appVis.logo}
+                                                    alt={appVis.label}
+                                                    className='absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full border border-background bg-white object-cover shadow-xs'
+                                                  />
+                                                )}
+                                              </div>
+                                            ) : appVis.logo ? (
+                                              // eslint-disable-next-line @next/next/no-img-element
+                                              <img
+                                                src={appVis.logo}
+                                                alt={appVis.label}
+                                                className='size-8 shrink-0 rounded-full border border-border/60 bg-white object-cover'
+                                              />
+                                            ) : null}
+                                            <span className='truncate text-xs font-extrabold text-foreground'>
+                                              {identName}
                                             </span>
-                                          )}
-                                        </div>
-                                      </div>
+                                          </div>
+                                        );
+                                      })()
                                     ) : (
                                       <span className='text-xs text-muted-foreground'>—</span>
                                     )}
@@ -962,12 +1029,30 @@ export default function EmployeesPage() {
 
                               <div className='flex flex-wrap items-center gap-1.5 text-xs'>
                                 <WorkStatusBadge emp={emp} />
-                                {appVis.label && (
-                                  <span className='inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold'>
-                                    {appVis.label}
-                                    {emp.application_id ? ` · ${emp.application_id}` : ''}
-                                  </span>
-                                )}
+                                {(appVis.label || emp.application_id) &&
+                                  (() => {
+                                    const matchedIdent = identifierMaps.find(emp);
+                                    const identName =
+                                      matchedIdent?.name_ar ||
+                                      matchedIdent?.name ||
+                                      emp.application_id ||
+                                      appVis.label;
+                                    const thumbSrc = matchedIdent?.avatar || appVis.logo;
+                                    return (
+                                      <span className='inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-foreground'>
+                                        {thumbSrc && (
+                                          // eslint-disable-next-line @next/next/no-img-element
+                                          <img
+                                            src={thumbSrc}
+                                            alt=''
+                                            referrerPolicy='no-referrer'
+                                            className='size-4 rounded-full bg-white object-cover'
+                                          />
+                                        )}
+                                        <span className='max-w-[140px] truncate'>{identName}</span>
+                                      </span>
+                                    );
+                                  })()}
                                 {emp.motorcycle_number && (
                                   <span className='inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] font-semibold'>
                                     <Bike className='size-3' />
