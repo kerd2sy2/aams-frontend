@@ -75,8 +75,8 @@ function IdentifierAvatar({
   const [imgFailed, setImgFailed] = useState(false);
   const appLogo = getAppBrandLogo(appType);
   const hasAvatar = Boolean(avatar?.trim()) && !imgFailed;
-  const boxCls = size === 'sm' ? 'size-8' : 'size-10';
-  const badgeCls = size === 'sm' ? 'size-4' : 'size-4.5';
+  const boxCls = size === 'sm' ? 'size-7' : 'size-10';
+  const badgeCls = size === 'sm' ? 'size-3.5' : 'size-4.5';
 
   return (
     <div className={cn('relative shrink-0', boxCls)}>
@@ -129,13 +129,13 @@ export function ManualIdentifierTrigger({
       type='button'
       onClick={onClick}
       className={cn(
-        'group flex h-11 w-full min-w-[225px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 text-right transition-all hover:border-[#e15200]/60',
+        'group flex h-9 w-full min-w-[135px] cursor-pointer items-center justify-between gap-1.5 rounded-lg border px-2 text-right transition-all hover:border-[#e15200]/60',
         isDifferentFromDefault
           ? 'border-[#e15200]/60 bg-[#e15200]/[0.06]'
           : 'border-input bg-background hover:bg-muted/30'
       )}
     >
-      <div className='flex min-w-0 items-center gap-2.5'>
+      <div className='flex min-w-0 items-center gap-1.5'>
         {hasSelection ? (
           <IdentifierAvatar
             avatar={matchedOption?.avatar}
@@ -144,7 +144,7 @@ export function ManualIdentifierTrigger({
             size='sm'
           />
         ) : (
-          <div className='flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground'>
+          <div className='flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground'>
             <Search className='size-3.5' />
           </div>
         )}
@@ -152,14 +152,14 @@ export function ManualIdentifierTrigger({
         <div className='min-w-0'>
           <p
             className={cn(
-              'truncate text-xs font-extrabold',
+              'truncate text-[11px] font-extrabold leading-tight',
               hasSelection ? 'text-foreground' : 'text-muted-foreground'
             )}
           >
             {displayName}
           </p>
           {hasSelection && (
-            <p className='truncate font-mono text-[10px] font-bold text-muted-foreground'>
+            <p className='truncate font-mono text-[9px] font-bold leading-tight text-muted-foreground'>
               {appLabel}
               {displayCode ? ` · ${displayCode}` : ''}
             </p>
@@ -167,7 +167,7 @@ export function ManualIdentifierTrigger({
         </div>
       </div>
 
-      <ChevronDown className='size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:text-foreground' />
+      <ChevronDown className='size-3 shrink-0 text-muted-foreground transition-transform group-hover:text-foreground' />
     </button>
   );
 }
