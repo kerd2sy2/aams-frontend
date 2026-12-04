@@ -3,7 +3,6 @@
 import React, { forwardRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { resolveDashboardHref } from '@/config/page-titles';
-import { resetDashboardScrollPosition } from '@/components/layout/dashboard-scroll-reset';
 import { cn } from '@/lib/utils';
 
 const EMPLOYEE_ORDERS_INTENT_KEY = 'aams_employee_orders_intent';
@@ -86,11 +85,9 @@ export const DashboardLink = forwardRef<HTMLSpanElement, DashboardLinkProps>(
           return;
         }
         if (replace) {
-          resetDashboardScrollPosition();
-          router.replace(resolvedHref);
+          router.replace(resolvedHref, { scroll: false });
         } else {
-          resetDashboardScrollPosition();
-          router.push(resolvedHref);
+          router.push(resolvedHref, { scroll: false });
         }
       },
       [isExternal, replace, resolvedHref, router, target]

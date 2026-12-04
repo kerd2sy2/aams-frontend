@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 
 /**
- * Ensures every dashboard route transition starts cleanly from the top (0, 0).
- * Needed because the shared sticky header inside SidebarInset can prevent
- * Next.js App Router from resetting window.scrollY on nested route changes.
+ * Ensures every dashboard route transition renders from (0, 0) once the new
+ * pathname commits, without visibly scrolling the previous page before navigation.
  */
 export function resetDashboardScrollPosition() {
   if (typeof window === 'undefined') return;
@@ -26,7 +25,7 @@ export function DashboardScrollReset() {
   const pathname = usePathname();
   const prevPathnameRef = useRef<string | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (prevPathnameRef.current === null) {
       prevPathnameRef.current = pathname;
       return;
@@ -35,17 +34,6 @@ export function DashboardScrollReset() {
     prevPathnameRef.current = pathname;
 
     resetDashboardScrollPosition();
-    const rafId = requestAnimationFrame(() => {
-      resetDashboardScrollPosition();
-    });
-    const timerId = window.setTimeout(() => {
-      resetDashboardScrollPosition();
-    }, 80);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.clearTimeout(timerId);
-    };
   }, [pathname]);
 
   return null;
