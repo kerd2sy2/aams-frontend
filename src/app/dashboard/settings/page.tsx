@@ -185,7 +185,7 @@ export default function SettingsPage() {
 
   return (
     <PageContainer isLoading={!mounted}>
-      <div className='flex flex-col gap-5 pb-10' dir='rtl'>
+      <div className='flex flex-1 flex-col gap-5' dir='rtl'>
         {/* Clean Minimal Single-Row Header */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
@@ -379,7 +379,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Full-Width Bottom Row: Branches Management Grid */}
-        <div className='overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
+        <div className='flex flex-1 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
           <div className='flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4'>
             <div className='flex items-center gap-2.5'>
               <div className='flex size-9 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'>

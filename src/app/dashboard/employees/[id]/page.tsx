@@ -363,7 +363,7 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
 
   return (
     <PageContainer>
-      <div className='flex w-full flex-col gap-4 pb-10' dir='rtl'>
+      <div className='flex w-full flex-col gap-4' dir='rtl'>
         {/* Executive Brand Orange Gradient Profile Header Card */}
         <motion.section
           initial={{ opacity: 0, y: 10 }}

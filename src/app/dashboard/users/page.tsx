@@ -675,7 +675,7 @@ export default function UsersPage() {
         </Card>
 
         {/* Data Table */}
-        <div className='rounded-xl border bg-card shadow-xs overflow-hidden'>
+        <div className='flex-1 rounded-xl border bg-card shadow-xs overflow-hidden'>
           <Table>
             <TableHeader className='bg-muted/50'>
               <TableRow>

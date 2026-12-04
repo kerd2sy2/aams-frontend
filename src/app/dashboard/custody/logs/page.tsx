@@ -280,7 +280,7 @@ export default function CustodyLogsPage() {
 
   return (
     <PageContainer>
-      <div className='flex w-full flex-col gap-5 pb-10' dir='rtl'>
+      <div className='flex w-full flex-1 flex-col gap-5' dir='rtl'>
         {/* Clean Minimal Header Bar (Matches Main Dashboard Aesthetic) */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex flex-wrap items-center gap-3'>
@@ -482,7 +482,7 @@ export default function CustodyLogsPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.32, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-          className={cn(CARD_SURFACE, 'overflow-hidden')}
+          className={cn(CARD_SURFACE, 'flex flex-1 flex-col justify-between overflow-hidden')}
         >
           {/* Single Clean Integrated Card Toolbar */}
           <div className='flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-3.5'>

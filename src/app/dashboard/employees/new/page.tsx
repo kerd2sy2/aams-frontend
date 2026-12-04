@@ -246,7 +246,7 @@ export default function NewEmployeePage() {
 
   return (
     <PageContainer>
-      <div className='space-y-6 w-full max-w-6xl mx-auto pb-10' dir='rtl'>
+      <div className='space-y-6 w-full max-w-6xl mx-auto' dir='rtl'>
         <PageHeader
           title='إضافة موظف جديد'
           description='تسجيل بيانات الموظف، الهوية، وتوليد البطاقة الذكية'

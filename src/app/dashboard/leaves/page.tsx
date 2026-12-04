@@ -291,7 +291,7 @@ export default function LeavesPage() {
         </div>
 
         {/* Table */}
-        <Card className='py-0'>
+        <Card className='flex-1 py-0'>
           <CardContent className='p-0'>
             <div className='overflow-x-auto'>
               <Table>

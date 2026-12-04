@@ -202,7 +202,7 @@ export function DashboardShellSkeleton({
       <SidebarSkeleton collapsed={collapsed} />
       <div className='relative flex min-w-0 flex-1 flex-col bg-background'>
         <HeaderSkeleton />
-        <div className='flex min-w-0 w-full max-w-full flex-1 flex-col px-3 pt-2 pb-6 sm:px-4 md:px-6 md:pt-4'>
+        <div className='flex min-w-0 w-full max-w-full flex-1 flex-col px-3 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-4 md:px-6 md:pt-4'>
           {isManualEntry ? (
             <ManualEntryPageSkeleton />
           ) : isWorkHub ? (
@@ -296,8 +296,8 @@ export function DashboardSkeleton() {
       aria-label='جاري تحميل لوحة التحكم'
       className='flex flex-1 flex-col gap-6 pb-0'
     >
-      {/* Page 1: Exact 100% match to md:min-h-[calc(100svh-5.5rem)] md:pb-4 */}
-      <div className='flex flex-col gap-4 md:min-h-[calc(100svh-5.5rem)] md:pb-4'>
+      {/* Page 1: Exact match to md:min-h-[calc(100svh-6.125rem)] */}
+      <div className='flex flex-col gap-4 md:min-h-[calc(100svh-6.125rem)]'>
         {/* Top Pair: Attendance Gauge + Fleet Status Donut */}
         <div className='grid flex-1 grid-cols-1 gap-4 md:grid-cols-2'>
           {/* Card 1: Fleet Attendance Gauge */}
@@ -400,8 +400,8 @@ export function DashboardSkeleton() {
         </section>
       </div>
 
-      {/* Page 2: Daily Performance Chart — Exact md:h-[calc(100svh-108px)] */}
-      <section className='flex scroll-mt-[84px] flex-col justify-between rounded-[22px] border border-border bg-card p-4 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none sm:p-5 md:h-[calc(100svh-108px)]'>
+      {/* Page 2: Daily Performance Chart — Exact md:h-[calc(100svh-6.125rem)] */}
+      <section className='flex scroll-mt-[84px] flex-col justify-between rounded-[22px] border border-border bg-card p-4 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none sm:p-5 md:h-[calc(100svh-6.125rem)]'>
         <div className='mb-3 flex flex-wrap items-center justify-between gap-3'>
           <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
             <div className='flex items-center gap-2.5'>

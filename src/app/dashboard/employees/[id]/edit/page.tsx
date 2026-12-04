@@ -639,7 +639,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
     <PageContainer>
       <form
         onSubmit={handleSubmit(onSubmit)}
-        className='flex w-full flex-col gap-4 pb-8'
+        className='flex w-full flex-col gap-4'
         dir='rtl'
       >
         {/* Top Bar Card — exact /dashboard rounded-[22px] language */}

@@ -21,7 +21,7 @@ function PageSkeleton() {
           <div className='h-10 w-24 animate-pulse rounded-xl bg-muted md:h-9' />
         </div>
       </div>
-      <div className='rounded-[22px] border border-border bg-card p-5'>
+      <div className='flex-1 rounded-[22px] border border-border bg-card p-5'>
         <div className='mb-4 flex items-center justify-between gap-3 border-b border-border/60 pb-3'>
           <div className='h-4 w-28 animate-pulse rounded bg-muted' />
           <div className='h-4 w-20 animate-pulse rounded bg-muted' />
@@ -97,7 +97,7 @@ export default function PageContainer({
 
   return (
     <div
-      className='animate-in fade-in-0 duration-200 flex min-w-0 w-full max-w-full flex-1 flex-col px-3 pt-2 pb-6 pb-safe sm:px-4 md:px-6 md:pt-4'
+      className='animate-in fade-in-0 duration-200 flex min-w-0 w-full max-w-full flex-1 flex-col px-3 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-4 md:px-6 md:pt-4'
       dir={dir}
     >
       {hasHeader && (

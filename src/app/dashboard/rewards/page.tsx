@@ -189,7 +189,7 @@ export default function RewardsPage() {
 
   return (
     <PageContainer>
-      <div className='flex flex-col gap-4' dir={dir}>
+      <div className='flex flex-1 flex-col gap-4' dir={dir}>
         {/* Single-Row Header & Toolbar */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-2.5'>
@@ -246,13 +246,13 @@ export default function RewardsPage() {
 
         {/* Rewards List: Desktop Table + Mobile Card View */}
         {isLoading ? (
-          <Card className='rounded-2xl'>
+          <Card className='flex-1 rounded-2xl'>
             <CardContent className='py-12 text-center text-sm text-muted-foreground'>
               جاري تحميل المكافآت...
             </CardContent>
           </Card>
         ) : filteredRewards.length === 0 ? (
-          <Card className='rounded-2xl border-dashed'>
+          <Card className='flex-1 rounded-2xl border-dashed'>
             <CardContent className='flex flex-col items-center justify-center gap-2 py-12 text-center'>
               <Gift className='size-8 text-muted-foreground/60' />
               <p className='text-sm font-bold text-muted-foreground'>
@@ -263,7 +263,7 @@ export default function RewardsPage() {
         ) : (
           <>
             {/* Desktop Table */}
-            <div className='hidden overflow-x-auto rounded-2xl border border-border/80 bg-card md:block'>
+            <div className='hidden flex-1 overflow-x-auto rounded-2xl border border-border/80 bg-card md:block'>
               <table className='w-full text-sm'>
                 <thead>
                   <tr className='border-b border-border bg-muted/40 text-xs font-bold text-muted-foreground'>

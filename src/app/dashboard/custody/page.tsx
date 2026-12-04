@@ -386,7 +386,7 @@ export default function CustodyPage() {
 
   return (
     <PageContainer>
-      <div className='flex w-full flex-col gap-4 pb-10' dir='rtl'>
+      <div className='flex w-full flex-1 flex-col gap-4' dir='rtl'>
         {/* Top Executive Brand-Orange Balance Hero Card */}
         <motion.section
           initial={{ opacity: 0, y: 10 }}
@@ -646,13 +646,13 @@ export default function CustodyPage() {
             <Skeleton className='h-72 rounded-[22px] lg:col-span-4' />
           </div>
         ) : activeDay ? (
-          <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12'>
+          <div className='grid flex-1 grid-cols-1 items-stretch gap-4 lg:grid-cols-12'>
             {/* Main Column (8 cols): Expenses List with Receipt Thumbnails */}
             <motion.section
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-              className={cn(CARD_SURFACE, 'p-5 lg:col-span-8')}
+              className={cn(CARD_SURFACE, 'flex flex-col p-5 lg:col-span-8')}
             >
               {/* Header + Filter Pills */}
               <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
@@ -909,7 +909,7 @@ export default function CustodyPage() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-              className={cn(CARD_SURFACE, 'p-5 lg:sticky lg:top-4 lg:col-span-4')}
+              className={cn(CARD_SURFACE, 'flex flex-col p-5 lg:col-span-4')}
             >
               <div className='mb-4 flex items-center gap-2.5'>
                 <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>

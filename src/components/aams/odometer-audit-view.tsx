@@ -272,7 +272,7 @@ export default function OdometerAuditView() {
   };
 
   return (
-    <div className='space-y-4 pb-8' dir='rtl'>
+    <div className='flex flex-1 flex-col gap-4' dir='rtl'>
       {/* Clean Minimal Single-Row Header */}
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div>
@@ -430,7 +430,7 @@ export default function OdometerAuditView() {
       {isLoading ? (
         <TableSkeleton rows={6} />
       ) : filteredSessions.length === 0 ? (
-        <div className='flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/80 bg-card px-6 py-14 text-center shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
+        <div className='flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-border/80 bg-card px-6 py-14 text-center shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
           <div className='size-52'>
             <DotLottieReact src='/animations/empty_invoices.lottie' loop autoplay />
           </div>
@@ -463,7 +463,7 @@ export default function OdometerAuditView() {
           )}
         </div>
       ) : (
-        <div className='overflow-x-auto rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
+        <div className='flex-1 overflow-x-auto rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
           <Table>
             <TableHeader>
               <TableRow className='border-b border-border/70 bg-muted/30 hover:bg-muted/30'>

@@ -287,8 +287,8 @@ export function DashboardView() {
     <PageContainer>
       <style>{CORBEL_STYLE}</style>
       <div className='flex flex-1 flex-col gap-6 pb-0' dir={dir}>
-        {/* Page 1: Fills 100% of viewport below the 72px header so Page 2 never peeks at the bottom */}
-        <div className='flex flex-col gap-4 md:min-h-[calc(100svh-5.5rem)] md:pb-4'>
+        {/* Page 1: Fills viewport below sticky header and ends flush with sidebar bottom */}
+        <div className='flex flex-col gap-4 md:min-h-[calc(100svh-6.125rem)]'>
           {/* Top Pair: Fleet Attendance Gauge + Fleet Status Donut */}
           <div
             className='cb grid flex-1 grid-cols-1 gap-4 md:grid-cols-2'
@@ -366,9 +366,9 @@ export function DashboardView() {
           <TopEmployeesCard />
         </div>
 
-        {/* Page 2: Exact viewport fit below 72px sticky header (zero overlap on any laptop/desktop/tablet height) */}
+        {/* Page 2: Exact viewport fit ending flush with floating sidebar bottom */}
         <section
-          className='cb flex scroll-mt-[84px] flex-col justify-between rounded-[22px] border border-border bg-card p-4 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none sm:p-5 md:h-[calc(100svh-108px)]'
+          className='cb flex scroll-mt-[84px] flex-col justify-between rounded-[22px] border border-border bg-card p-4 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none sm:p-5 md:h-[calc(100svh-6.125rem)]'
           style={
             {
               '--cb-text': 'var(--foreground)',

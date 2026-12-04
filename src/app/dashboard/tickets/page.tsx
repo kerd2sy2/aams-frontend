@@ -334,7 +334,7 @@ export default function SupportTicketsPage() {
         {loading ? (
           <TableSkeleton rows={6} />
         ) : filteredTickets.length === 0 ? (
-          <div className='flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-16 text-center'>
+          <div className='flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-16 text-center'>
             <Ticket className='size-10 text-muted-foreground/40' />
             <p className='text-sm font-extrabold text-foreground'>لا توجد تذاكر دعم مطابقة</p>
             <p className='text-xs text-muted-foreground'>
@@ -487,7 +487,7 @@ export default function SupportTicketsPage() {
           </div>
         ) : (
           /* CLEAN AIRY TABLE VIEW */
-          <div className='overflow-x-auto rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
+          <div className='flex-1 overflow-x-auto rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
             <Table>
               <TableHeader>
                 <TableRow className='border-b border-border/70 bg-muted/30 hover:bg-muted/30'>

@@ -334,7 +334,7 @@ export default function ReportsPage() {
 
   return (
     <PageContainer>
-      <div className='flex flex-col gap-4' dir={dir}>
+      <div className='flex flex-1 flex-col gap-4' dir={dir}>
         {/* Single-Row Clean Header & Export */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-2.5'>
@@ -442,7 +442,7 @@ export default function ReportsPage() {
         {isLoading ? (
           <TableSkeleton rows={8} />
         ) : rows.length === 0 ? (
-          <div className='flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-14 text-center'>
+          <div className='flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-14 text-center'>
             <Icons.chartBar className='size-9 text-muted-foreground/45' />
             <p className='text-sm font-extrabold text-foreground'>لا توجد شفتات مطابقة</p>
             <p className='text-xs text-muted-foreground'>
@@ -452,7 +452,7 @@ export default function ReportsPage() {
         ) : (
           <>
             {/* Desktop Clean Table */}
-            <div className='hidden overflow-x-auto rounded-2xl border border-border/80 bg-card md:block'>
+            <div className='hidden flex-1 overflow-x-auto rounded-2xl border border-border/80 bg-card md:block'>
               <Table>
                 <TableHeader>
                   <TableRow className='bg-muted/40 hover:bg-muted/40'>

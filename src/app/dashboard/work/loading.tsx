@@ -3,7 +3,7 @@ import { WorkHubPageSkeleton } from '@/components/aams/dashboard-skeleton';
 export default function WorkLoading() {
   return (
     <div
-      className='flex min-w-0 w-full max-w-full flex-1 flex-col px-3 pt-2 pb-6 pb-safe sm:px-4 md:px-6 md:pt-4'
+      className='flex min-w-0 w-full max-w-full flex-1 flex-col px-3 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-4 md:px-6 md:pt-4'
       dir='rtl'
     >
       <WorkHubPageSkeleton />

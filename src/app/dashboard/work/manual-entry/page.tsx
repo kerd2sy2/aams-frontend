@@ -962,7 +962,7 @@ export default function ManualOrdersEntryPage() {
 
   return (
     <PageContainer>
-      <div className='flex flex-col gap-4' dir={dir}>
+      <div className='flex flex-1 flex-col gap-4' dir={dir}>
         {/* Single-Row Clean Toolbar */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-2.5'>
@@ -1174,7 +1174,7 @@ export default function ManualOrdersEntryPage() {
 
         {/* Active Entry Workspace */}
         {selectedEmployee && (
-          <div className='flex flex-col gap-3'>
+          <div className='flex flex-1 flex-col gap-3'>
             {/* Compact Single-Line Summary & Actions Strip */}
             <div className='flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card px-4 py-3'>
               <div className='flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-bold'>
@@ -1258,7 +1258,7 @@ export default function ManualOrdersEntryPage() {
             </div>
 
             {/* Clean Excel-Grade Entry Table */}
-            <div className='overflow-x-auto overscroll-x-contain rounded-2xl border border-border/80 bg-card'>
+            <div className='flex-1 overflow-x-auto overscroll-x-contain rounded-2xl border border-border/80 bg-card'>
               <Table>
                 <TableHeader>
                   <TableRow className='bg-muted/40 hover:bg-muted/40'>
