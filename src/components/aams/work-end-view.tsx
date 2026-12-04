@@ -11,6 +11,16 @@ import { Button } from '@/components/ui/button';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Icons } from '@/components/icons';
 import { SaudiPlate } from '@/components/aams/saudi-plate';
@@ -255,6 +265,43 @@ export function WorkEndView({
     }
   };
 
+  const [lateNightDialog, setLateNightDialog] = useState<{
+    open: boolean;
+    yesterdayDate: string;
+    payload: {
+      employee_id: string;
+      end_km: number;
+      orders_count: number;
+      fuel_cost: number;
+      application_id?: string;
+      application_type?: string;
+      notes?: string;
+      is_reviewed?: boolean;
+      review_notes?: string;
+    } | null;
+  }>({ open: false, yesterdayDate: '', payload: null });
+
+  const executeEndWorkPayload = async (
+    payload: {
+      employee_id: string;
+      end_km: number;
+      orders_count: number;
+      fuel_cost: number;
+      application_id?: string;
+      application_type?: string;
+      notes?: string;
+      is_reviewed?: boolean;
+      review_notes?: string;
+      record_for_date?: string;
+    }
+  ) => {
+    await endMutation.execute(() => workApi.endWork(payload), {
+      endpoint: '/work/end',
+      method: 'POST',
+      payload
+    });
+  };
+
   const handleEndWork = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedEmployee || !activeSession) {
@@ -282,11 +329,21 @@ export function WorkEndView({
       review_notes: 'تم تسجيل وإنهاء ومصادقة الدوام مباشرة عبر لوحة تحكم المشرف'
     };
 
-    await endMutation.execute(() => workApi.endWork(payload), {
-      endpoint: '/work/end',
-      method: 'POST',
-      payload
-    });
+    // Check if ending a short (< 30 min) shift after midnight (00:00 - 05:59 Asia/Riyadh)
+    if (activeSession.start_time) {
+      const nowMs = Date.now();
+      const riyadhNow = new Date(nowMs + 3 * 60 * 60 * 1000);
+      const riyadhHour = riyadhNow.getUTCHours();
+      const durationMins = Math.max(0, Math.round((nowMs - new Date(activeSession.start_time).getTime()) / 60000));
+      if (riyadhHour < 6 && durationMins < 30) {
+        const yest = new Date(riyadhNow.getTime() - 24 * 60 * 60 * 1000);
+        const yDate = `${yest.getUTCFullYear()}-${String(yest.getUTCMonth() + 1).padStart(2, '0')}-${String(yest.getUTCDate()).padStart(2, '0')}`;
+        setLateNightDialog({ open: true, yesterdayDate: yDate, payload });
+        return;
+      }
+    }
+
+    await executeEndWorkPayload(payload);
   };
 
   const startKmNum = activeSession?.start_km || 0;
@@ -673,6 +730,48 @@ export function WorkEndView({
           void fetchActiveSession(emp);
         }}
       />
+
+      <AlertDialog
+        open={lateNightDialog.open}
+        onOpenChange={(open) => {
+          if (!open) setLateNightDialog((prev) => ({ ...prev, open: false }));
+        }}
+      >
+        <AlertDialogContent dir='rtl'>
+          <AlertDialogHeader>
+            <AlertDialogTitle>هل نسيت فتح الوردية أمس؟</AlertDialogTitle>
+            <AlertDialogDescription>
+              تم فتح وإغلاق هذه الوردية خلال أقل من 30 دقيقة بعد منتصف الليل. هل تريد تسجيل هذه
+              الطلبات في يوم أمس ({lateNightDialog.yesterdayDate})؟
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className='gap-2 sm:justify-start'>
+            <AlertDialogAction
+              onClick={() => {
+                const p = lateNightDialog.payload;
+                const yDate = lateNightDialog.yesterdayDate;
+                setLateNightDialog({ open: false, yesterdayDate: '', payload: null });
+                if (p) {
+                  void executeEndWorkPayload({ ...p, record_for_date: yDate });
+                }
+              }}
+            >
+              نعم، سجلها في يوم {lateNightDialog.yesterdayDate}
+            </AlertDialogAction>
+            <AlertDialogCancel
+              onClick={() => {
+                const p = lateNightDialog.payload;
+                setLateNightDialog({ open: false, yesterdayDate: '', payload: null });
+                if (p) {
+                  void executeEndWorkPayload(p);
+                }
+              }}
+            >
+              لا، سجلها في اليوم الحالي
+            </AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

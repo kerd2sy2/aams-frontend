@@ -226,6 +226,7 @@ export const workApi = {
     notes?: string;
     is_reviewed?: boolean;
     review_notes?: string;
+    record_for_date?: string;
   }) => {
     const res = await apiClient.post<WorkSession>('/work/end', data);
     return res.data;
