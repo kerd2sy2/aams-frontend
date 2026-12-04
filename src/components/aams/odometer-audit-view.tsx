@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { LayoutGrid, Table2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutGrid, Table2 } from 'lucide-react';
 import { reportApi, workApi } from '@/lib/aams/services';
 import type { WorkSessionDetail } from '@/types/aams';
 import { Input } from '@/components/ui/input';
@@ -96,12 +96,14 @@ export default function OdometerAuditView() {
     return useDirectBackend ? `${backendBaseUrl}${normalizedPath}` : normalizedPath;
   }
 
-  // Filters State - Default to 'pending' to load uncertified requests first and immediately
+  // Filters State - Default to 'today' and 'pending'
   const [search] = usePageSearch('ابحث في الموافقات بالاسم، الهوية، أو الدباب...');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'reviewed'>('pending');
   const [editedOnly, setEditedOnly] = useState(false);
-  const [dateFilter, setDateFilter] = useState<'today' | '7days' | 'month' | 'all'>('all');
+  const [dateFilter, setDateFilter] = useState<'today' | 'yesterday' | '7days' | 'month'>('today');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 12;
 
   // Dialog State for Single Image Preview
   const [previewImage, setPreviewImage] = useState<{
@@ -140,6 +142,11 @@ export default function OdometerAuditView() {
       if (dateFilter === 'today') {
         startDate = todayRiyadh;
         endDate = todayRiyadh;
+      } else if (dateFilter === 'yesterday') {
+        const yestDt = new Date(Date.UTC(y, m - 1, d - 1));
+        const yestStr = formatYMD(yestDt);
+        startDate = yestStr;
+        endDate = yestStr;
       } else if (dateFilter === '7days') {
         const startDt = new Date(Date.UTC(y, m - 1, d - 6));
         startDate = formatYMD(startDt);
@@ -266,6 +273,18 @@ export default function OdometerAuditView() {
     });
   }, [sessions, search, statusFilter, editedOnly]);
 
+  const totalFiltered = filteredSessions.length;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedSessions = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredSessions.slice(start, start + pageSize);
+  }, [filteredSessions, safePage, pageSize]);
+
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [dateFilter, statusFilter, editedOnly, search]);
+
   const handleOpenReview = (session: WorkSessionDetail) => {
     setReviewModalSession(session);
     setReviewNotes(session.review_notes || '');
@@ -323,10 +342,10 @@ export default function OdometerAuditView() {
           <div className='inline-flex items-center gap-0.5 rounded-full bg-muted p-1'>
             {(
               [
-                { key: 'all', label: 'الكل' },
                 { key: 'today', label: 'اليوم' },
-                { key: '7days', label: '7 أيام' },
-                { key: 'month', label: 'الشهر' }
+                { key: 'yesterday', label: 'أمس' },
+                { key: '7days', label: 'أسبوع' },
+                { key: 'month', label: 'شهر' }
               ] as const
             ).map((d) => {
               const active = dateFilter === d.key;
@@ -535,7 +554,7 @@ export default function OdometerAuditView() {
                   عرض الشفتات المصادق عليها والسابقة
                 </Button>
               )}
-              {(statusFilter !== 'all' || editedOnly || dateFilter !== 'all') &&
+              {(statusFilter !== 'all' || editedOnly || dateFilter !== 'month') &&
                 !(statusFilter === 'pending' && !editedOnly && !search.trim()) && (
                   <Button
                     type='button'
@@ -544,18 +563,18 @@ export default function OdometerAuditView() {
                     onClick={() => {
                       setStatusFilter('all');
                       setEditedOnly(false);
-                      setDateFilter('all');
+                      setDateFilter('month');
                     }}
                     className='h-9 rounded-full px-4 text-xs font-bold'
                   >
-                    عرض كل الشفتات
+                    عرض شفتات الشهر
                   </Button>
                 )}
             </div>
           </div>
         ) : viewMode === 'cards' ? (
           <div className='grid grid-cols-1 gap-4 p-5 md:grid-cols-2 xl:grid-cols-3'>
-            {filteredSessions.map((session) => {
+            {paginatedSessions.map((session) => {
               const empName = session.employee_name || session.employee?.name || 'مندوب غير محدد';
               const branchLabel = session.branch_name || session.employee?.branch?.name;
               const isCompleted = session.status === 'COMPLETED' || Boolean(session.end_time);
@@ -848,7 +867,7 @@ export default function OdometerAuditView() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredSessions.map((session) => {
+                {paginatedSessions.map((session) => {
                   const empName = session.employee_name || session.employee?.name || 'مندوب غير محدد';
                   return (
                     <TableRow
@@ -1076,6 +1095,44 @@ export default function OdometerAuditView() {
                 })}
               </TableBody>
             </Table>
+          </div>
+        )}
+
+        {/* Pagination Footer Bar */}
+        {!isLoading && totalFiltered > 0 && (
+          <div className='mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-muted/20 px-5 py-3 text-xs font-bold text-muted-foreground'>
+            <span className='tabular-nums'>
+              عرض {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, totalFiltered)} من أصل{' '}
+              <strong className='text-foreground'>{totalFiltered}</strong>
+            </span>
+
+            {totalPages > 1 && (
+              <div className='flex items-center gap-1.5'>
+                <button
+                  type='button'
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className='inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-45'
+                >
+                  <ChevronRight className='size-3.5' />
+                  <span>السابق</span>
+                </button>
+
+                <span className='px-2.5 font-mono text-xs font-extrabold text-foreground'>
+                  {safePage} / {totalPages}
+                </span>
+
+                <button
+                  type='button'
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className='inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-45'
+                >
+                  <span>التالي</span>
+                  <ChevronLeft className='size-3.5' />
+                </button>
+              </div>
+            )}
           </div>
         )}
       </motion.section>
