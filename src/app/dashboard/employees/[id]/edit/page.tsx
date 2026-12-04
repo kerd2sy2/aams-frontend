@@ -467,7 +467,18 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
           ? rawWS
           : 'ACTIVE'
       );
-      setApplicationType(employee.application_type || 'ninja');
+      const rawAppType = String(employee.application_type || '').trim();
+      const upperAppType = rawAppType.toUpperCase();
+      const normalizedAppType = upperAppType.includes('KEETA')
+        ? 'keeta'
+        : upperAppType.includes('HUNGER')
+          ? 'hungerstation'
+          : upperAppType.includes('TOYOU') || upperAppType.includes('TOYO')
+            ? 'toyou'
+            : upperAppType.includes('NINJA')
+              ? 'ninja'
+              : rawAppType.toLowerCase() || 'ninja';
+      setApplicationType(normalizedAppType);
       setIqamaExpirationDate(
         employee.iqama_expiration_date ? employee.iqama_expiration_date.slice(0, 10) : ''
       );
@@ -1058,6 +1069,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                     </div>
                     <ApplicationIdentifierSelect
                       value={applicationIdVal}
+                      applicationType={applicationType}
                       currentEmployeeId={id}
                       onChange={(val, item) => {
                         setApplicationIdVal(val);
