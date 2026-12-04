@@ -31,13 +31,6 @@ import {
   TableRow
 } from '@/components/ui/table';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -65,22 +58,12 @@ import { TicketCreateSheet } from '@/components/aams/tickets/ticket-create-sheet
 
 type ViewMode = 'cards' | 'table';
 
-const CATEGORY_LABELS: Record<string, string> = {
-  ALL: 'كل التصنيفات',
-  OPERATIONAL: 'تشغيلي / طلبات',
-  FINANCIAL: 'مالي / مستحقات',
-  VEHICLE: 'مركبات ودبابات',
-  APPLICATION: 'تطبيق ونظام',
-  OTHER: 'عام / أخرى'
-};
-
 export default function SupportTicketsPage() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [search] = usePageSearch('ابحث برقم التذكرة، اسم المندوب، رقم المفتاح، أو المشكلة...');
 
@@ -129,7 +112,6 @@ export default function SupportTicketsPage() {
     const q = search.trim();
     return tickets.filter((t) => {
       if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
-      if (categoryFilter !== 'ALL' && t.category !== categoryFilter) return false;
       if (q) {
         return smartMatch(
           q,
@@ -143,7 +125,7 @@ export default function SupportTicketsPage() {
       }
       return true;
     });
-  }, [tickets, statusFilter, categoryFilter, search]);
+  }, [tickets, statusFilter, search]);
 
   const openWorkspace = (t: SupportTicket) => {
     setActiveTicket(t);
@@ -195,7 +177,7 @@ export default function SupportTicketsPage() {
   return (
     <PageContainer>
       <div className='flex flex-1 flex-col gap-4' dir='rtl'>
-        {/* Clean Minimal Single-Row Header */}
+        {/* Clean Minimal Single-Row Header: Title + [Cards/Table] + Refresh + Create */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
             <h1 className='text-lg font-black tracking-tight text-foreground'>
@@ -206,13 +188,55 @@ export default function SupportTicketsPage() {
             </p>
           </div>
 
-          <Button
-            onClick={() => setCreateOpen(true)}
-            className='h-9 gap-1.5 rounded-xl bg-[#e15200] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#c84800]'
-          >
-            <Plus className='size-4' />
-            فتح تذكرة جديدة
-          </Button>
+          <div className='flex flex-wrap items-center gap-2'>
+            <div className='inline-flex items-center rounded-xl border border-border bg-card p-1'>
+              <button
+                type='button'
+                onClick={() => setViewMode('cards')}
+                className={cn(
+                  'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-all',
+                  viewMode === 'cards'
+                    ? 'bg-[#212121] text-white dark:bg-[#f5f5f5] dark:text-[#141416]'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <LayoutGrid className='size-3.5' />
+                <span>كروت</span>
+              </button>
+              <button
+                type='button'
+                onClick={() => setViewMode('table')}
+                className={cn(
+                  'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-all',
+                  viewMode === 'table'
+                    ? 'bg-[#212121] text-white dark:bg-[#f5f5f5] dark:text-[#141416]'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <Table2 className='size-3.5' />
+                <span>جدول</span>
+              </button>
+            </div>
+
+            <Button
+              type='button'
+              variant='outline'
+              size='icon'
+              onClick={() => void fetchTickets()}
+              className='size-9 rounded-xl bg-card'
+              title='تحديث'
+            >
+              <RefreshCw className={cn('size-4', loading && 'animate-spin')} />
+            </Button>
+
+            <Button
+              onClick={() => setCreateOpen(true)}
+              className='h-9 gap-1.5 rounded-xl bg-[#e15200] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#c84800]'
+            >
+              <Plus className='size-4' />
+              فتح تذكرة جديدة
+            </Button>
+          </div>
         </div>
 
         {/* Sleek Unified Corbel Bento Metric Strip */}
@@ -304,92 +328,6 @@ export default function SupportTicketsPage() {
               </button>
             );
           })}
-        </div>
-
-        {/* Clean Single-Row Controls Bar (No duplicate status pills, no raw ALL) */}
-        <div className='flex flex-wrap items-center justify-between gap-2.5'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <Select value={categoryFilter} onValueChange={(v) => setCategoryFilter(v || 'ALL')}>
-              <SelectTrigger className='h-9 min-w-[160px] rounded-xl border-border bg-card text-xs font-bold'>
-                <SelectValue>{CATEGORY_LABELS[categoryFilter] || 'كل التصنيفات'}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='ALL'>كل التصنيفات</SelectItem>
-                <SelectItem value='OPERATIONAL'>تشغيلي / طلبات</SelectItem>
-                <SelectItem value='FINANCIAL'>مالي / مستحقات</SelectItem>
-                <SelectItem value='VEHICLE'>مركبات ودبابات</SelectItem>
-                <SelectItem value='APPLICATION'>تطبيق ونظام</SelectItem>
-                <SelectItem value='OTHER'>عام / أخرى</SelectItem>
-              </SelectContent>
-            </Select>
-
-            {statusFilter === 'CLOSED' ? (
-              <button
-                type='button'
-                onClick={() => setStatusFilter('ALL')}
-                className='inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#e15200] bg-[#e15200]/10 px-3 text-xs font-bold text-[#e15200]'
-              >
-                المغلقة فقط ({counts.closed}) ×
-              </button>
-            ) : (
-              counts.closed > 0 && (
-                <button
-                  type='button'
-                  onClick={() => setStatusFilter('CLOSED')}
-                  className='inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
-                >
-                  عرض المغلقة ({counts.closed})
-                </button>
-              )
-            )}
-
-            <span className='text-xs font-semibold text-muted-foreground'>
-              عرض <strong className='font-mono text-foreground'>{filteredTickets.length}</strong> من{' '}
-              <strong className='font-mono text-foreground'>{counts.total}</strong>
-            </span>
-          </div>
-
-          <div className='flex items-center gap-2'>
-            <div className='inline-flex items-center rounded-xl border border-border bg-card p-1'>
-              <button
-                type='button'
-                onClick={() => setViewMode('cards')}
-                className={cn(
-                  'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-all',
-                  viewMode === 'cards'
-                    ? 'bg-[#212121] text-white dark:bg-[#f5f5f5] dark:text-[#141416]'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                <LayoutGrid className='size-3.5' />
-                <span>كروت</span>
-              </button>
-              <button
-                type='button'
-                onClick={() => setViewMode('table')}
-                className={cn(
-                  'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-all',
-                  viewMode === 'table'
-                    ? 'bg-[#212121] text-white dark:bg-[#f5f5f5] dark:text-[#141416]'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                <Table2 className='size-3.5' />
-                <span>جدول</span>
-              </button>
-            </div>
-
-            <Button
-              type='button'
-              variant='outline'
-              size='icon'
-              onClick={() => void fetchTickets()}
-              className='size-9 rounded-xl bg-card'
-              title='تحديث'
-            >
-              <RefreshCw className={cn('size-4', loading && 'animate-spin')} />
-            </Button>
-          </div>
         </div>
 
         {/* Main Content: Skeleton / Empty / Cards / Table */}
