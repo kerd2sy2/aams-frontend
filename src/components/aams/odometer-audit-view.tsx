@@ -168,6 +168,9 @@ export default function OdometerAuditView() {
     );
   }, [reportsData]);
 
+  // Track per-session quick-approve spinner
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+
   // Review & Edit mutation
   const reviewMutation = useMutation({
     mutationFn: async ({
@@ -186,6 +189,7 @@ export default function OdometerAuditView() {
       startKM?: number;
       endKM?: number;
       fuelCost?: number;
+      mode?: 'edit' | 'approve';
     }) => {
       return workApi.reviewWorkSession(sessionId, {
         is_reviewed: isReviewed,
@@ -196,16 +200,26 @@ export default function OdometerAuditView() {
         fuel_cost: fuelCost
       });
     },
-    onSuccess: () => {
-      toast.success('تمت مصادقة وحفظ تعديلات الشفت بنجاح');
+    onSuccess: (_data, variables) => {
+      if (variables.mode === 'approve') {
+        toast.success('تمت مصادقة الشفت بنجاح');
+      } else if (!variables.isReviewed) {
+        toast.success('تم حفظ التعديلات بنجاح — يمكنك الضغط على مصادقة الآن');
+      } else {
+        toast.success('تم حفظ التعديلات بنجاح');
+      }
       queryClient.invalidateQueries({ queryKey: ['odometer-audits'] });
       queryClient.invalidateQueries({ queryKey: ['reports'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
-      setReviewModalSession(null);
-      setReviewNotes('');
+      setApprovingId(null);
+      if (variables.mode !== 'approve') {
+        setReviewModalSession(null);
+        setReviewNotes('');
+      }
     },
     onError: (err: any) => {
-      toast.error(err?.message || 'تعذر تصديق الشفت');
+      setApprovingId(null);
+      toast.error(err?.message || 'تعذر تنفيذ العملية');
     }
   });
 
@@ -263,16 +277,28 @@ export default function OdometerAuditView() {
     setEditFuelCost(session.fuel_cost || 0);
   };
 
-  const handleConfirmReview = (isReviewed: boolean) => {
+  const handleSaveEditsOnly = () => {
     if (!reviewModalSession) return;
     reviewMutation.mutate({
       sessionId: reviewModalSession.id,
-      isReviewed,
+      isReviewed: Boolean(reviewModalSession.is_reviewed),
       notes: reviewNotes,
       ordersCount: Number(editOrdersCount),
       startKM: Number(editStartKM),
       endKM: Number(editEndKM),
-      fuelCost: Number(editFuelCost)
+      fuelCost: Number(editFuelCost),
+      mode: 'edit'
+    });
+  };
+
+  const handleQuickApprove = (session: WorkSessionDetail) => {
+    if (session.is_reviewed || approvingId === session.id) return;
+    setApprovingId(session.id);
+    reviewMutation.mutate({
+      sessionId: session.id,
+      isReviewed: true,
+      notes: session.review_notes || '',
+      mode: 'approve'
     });
   };
 
@@ -852,17 +878,32 @@ export default function OdometerAuditView() {
                       )}
                       <Button
                         type='button'
-                        variant={session.is_reviewed ? 'outline' : 'default'}
+                        variant='outline'
                         size='xs'
                         onClick={() => handleOpenReview(session)}
-                        className={cn(
-                          'h-8 gap-1 rounded-full px-3 text-[11px] font-bold',
-                          !session.is_reviewed && 'bg-[#e15200] text-white hover:bg-[#c84800]'
-                        )}
+                        className='h-8 gap-1 rounded-full px-3 text-[11px] font-bold'
                       >
                         <IconEdit className='size-3.5' />
-                        {session.is_reviewed ? 'تعديل' : 'مصادقة'}
+                        تعديل
                       </Button>
+                      {!session.is_reviewed ? (
+                        <Button
+                          type='button'
+                          variant='default'
+                          size='xs'
+                          disabled={approvingId === session.id}
+                          onClick={() => handleQuickApprove(session)}
+                          className='h-8 gap-1 rounded-full bg-[#e15200] px-3 text-[11px] font-bold text-white hover:bg-[#c84800]'
+                        >
+                          <IconCheck className='size-3.5' />
+                          {approvingId === session.id ? 'جاري...' : 'مصادقة'}
+                        </Button>
+                      ) : (
+                        <span className='inline-flex h-8 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 text-[11px] font-bold text-emerald-700 dark:text-emerald-300'>
+                          <IconCheck className='size-3.5' />
+                          مصدّق
+                        </span>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -1077,18 +1118,34 @@ export default function OdometerAuditView() {
                           )}
 
                           <Button
-                            variant={session.is_reviewed ? 'outline' : 'default'}
+                            type='button'
+                            variant='outline'
                             size='xs'
                             onClick={() => handleOpenReview(session)}
-                            className={cn(
-                              'h-8 gap-1 rounded-full px-3 text-xs font-bold',
-                              !session.is_reviewed &&
-                                'bg-[#e15200] text-white hover:bg-[#c84800]'
-                            )}
+                            className='h-8 gap-1 rounded-full px-3 text-xs font-bold'
                           >
                             <IconEdit className='size-3.5' />
-                            {session.is_reviewed ? 'تعديل' : 'مصادقة'}
+                            تعديل
                           </Button>
+
+                          {!session.is_reviewed ? (
+                            <Button
+                              type='button'
+                              variant='default'
+                              size='xs'
+                              disabled={approvingId === session.id}
+                              onClick={() => handleQuickApprove(session)}
+                              className='h-8 gap-1 rounded-full bg-[#e15200] px-3 text-xs font-bold text-white hover:bg-[#c84800]'
+                            >
+                              <IconCheck className='size-3.5' />
+                              {approvingId === session.id ? 'جاري...' : 'مصادقة'}
+                            </Button>
+                          ) : (
+                            <span className='inline-flex h-8 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-700 dark:text-emerald-300'>
+                              <IconCheck className='size-3.5' />
+                              مصدّق
+                            </span>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -1257,7 +1314,8 @@ export default function OdometerAuditView() {
               إغلاق
             </Button>
             <Button
-              variant='default'
+              type='button'
+              variant='outline'
               onClick={() => {
                 const s = comparisonSession;
                 setComparisonSession(null);
@@ -1265,9 +1323,25 @@ export default function OdometerAuditView() {
               }}
               className='gap-1.5'
             >
-              <IconCheck className='h-4 w-4' />
-              مصادقة وتعديل الشفت
+              <IconEdit className='h-4 w-4' />
+              تعديل القراءات
             </Button>
+            {comparisonSession && !comparisonSession.is_reviewed && (
+              <Button
+                type='button'
+                variant='default'
+                disabled={approvingId === comparisonSession.id}
+                onClick={() => {
+                  const s = comparisonSession;
+                  setComparisonSession(null);
+                  if (s) handleQuickApprove(s);
+                }}
+                className='gap-1.5 bg-[#e15200] text-white hover:bg-[#c84800]'
+              >
+                <IconCheck className='h-4 w-4' />
+                مصادقة مباشرة
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1284,8 +1358,8 @@ export default function OdometerAuditView() {
         >
           <SheetHeader className='p-6 pb-4 border-b bg-muted/30 text-right'>
             <SheetTitle className='text-lg font-bold flex items-center gap-2'>
-              <IconCheck className='h-5 w-5 text-emerald-500' />
-              مراجعة وتعديل ومصادقة شفت المندوب
+              <IconEdit className='h-5 w-5 text-[#e15200]' />
+              تعديل قراءات وبيانات الشفت
             </SheetTitle>
             <SheetDescription className='text-xs flex flex-wrap items-center gap-2 mt-1'>
               <span className='font-semibold text-foreground'>
@@ -1499,23 +1573,20 @@ export default function OdometerAuditView() {
             <Button
               type='button'
               variant='outline'
-              onClick={() => handleConfirmReview(false)}
+              onClick={() => setReviewModalSession(null)}
               disabled={reviewMutation.isPending}
-              className='text-rose-500 hover:text-rose-600'
             >
-              تعيين كـ غير مصادق
+              إلغاء
             </Button>
             <Button
               type='button'
               variant='default'
-              onClick={() => handleConfirmReview(true)}
+              onClick={handleSaveEditsOnly}
               disabled={reviewMutation.isPending}
-              className='gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white'
+              className='gap-1.5 bg-[#212121] text-white hover:bg-[#e15200] dark:bg-[#f5f5f5] dark:text-[#141416] dark:hover:bg-[#e15200] dark:hover:text-white'
             >
-              <IconCheck className='h-4 w-4' />
-              {reviewMutation.isPending
-                ? 'جاري الحفظ والمصادقة...'
-                : 'مصادقة واعتماد وتثبيت التعديلات'}
+              <IconEdit className='h-4 w-4' />
+              {reviewMutation.isPending ? 'جاري حفظ التعديل...' : 'حفظ التعديلات'}
             </Button>
           </SheetFooter>
         </SheetContent>
