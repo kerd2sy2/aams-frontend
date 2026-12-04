@@ -30,7 +30,7 @@ import {
   Bike
 } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { buildCaptainLookup, isNumericOrIdOnly } from '@/lib/aams/captain-lookup';
@@ -462,12 +462,12 @@ export default function KeetaDailyReportPage() {
               <span>رفع ملفات كيتا (Excel)</span>
             </label>
 
-            <Link
+            <DashboardLink
               href='/dashboard/identifiers'
               className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-8 gap-1.5')}
             >
               <span>سجل المعرفات</span>
-            </Link>
+            </DashboardLink>
 
             {data.length > 0 && (
               <Button

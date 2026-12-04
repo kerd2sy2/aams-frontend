@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -511,12 +511,12 @@ export default function UsersPage() {
             description='إدارة حسابات المستخدمين في النظام، تعيين الأدوار والصلاحيات وتوزيع الفروع'
           />
           <div className='flex flex-wrap items-center gap-2'>
-            <Link href='/dashboard/roles'>
+            <DashboardLink href='/dashboard/roles'>
               <Button variant='outline' className='gap-2 shadow-xs'>
                 <Key className='size-4 text-primary' />
                 <span>إدارة الأدوار</span>
               </Button>
-            </Link>
+            </DashboardLink>
             <Button
               onClick={() => {
                 setSelectedEmployeeId('');
@@ -1112,12 +1112,12 @@ export default function UsersPage() {
                   <Label className='text-xs font-semibold'>
                     الدور الوظيفي <span className='text-destructive'>*</span>
                   </Label>
-                  <Link
+                  <DashboardLink
                     href='/dashboard/roles'
                     className='text-primary text-[11px] hover:underline flex items-center gap-0.5'
                   >
                     + أدوار مخصصة
-                  </Link>
+                  </DashboardLink>
                 </div>
                 <Select
                   value={formData.roleId}

@@ -21,7 +21,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 
 type AppFilterKey = 'ALL' | 'KEETA' | 'NINJA' | 'HUNGER' | 'TOYOU';
 
@@ -242,14 +242,14 @@ export function ApplicationIdentifierSelect({
           <Bike className='size-3.5 text-primary' />
           {label}
         </Label>
-        <Link
+        <DashboardLink
           href='/dashboard/identifiers'
           target='_blank'
           className='inline-flex items-center gap-1 text-[11px] text-primary hover:underline'
         >
           <ExternalLink className='size-3' />
           سجل المعرفات ({identifiers.length})
-        </Link>
+        </DashboardLink>
       </div>
 
       {/* Selected Item Preview or Search Trigger */}

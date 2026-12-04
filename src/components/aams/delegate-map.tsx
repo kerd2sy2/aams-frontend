@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { resolveDashboardHref } from '@/config/page-titles';
 import 'leaflet/dist/leaflet.css';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -75,6 +76,7 @@ export default function DelegateMap({
   selectedBranchId = '',
   onSelectBranchId
 }: DelegateMapProps) {
+  const router = useRouter();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const markersGroupRef = useRef<any>(null);
@@ -197,6 +199,22 @@ export default function DelegateMap({
       }
     };
   }, []);
+
+  // Handle clean client-side navigation from Leaflet popup buttons without exposing raw <a> href preview bars
+  useEffect(() => {
+    const container = mapContainerRef.current;
+    if (!container) return;
+    const handlePopupClick = (e: MouseEvent) => {
+      const target = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-delegate-nav]');
+      const path = target?.getAttribute('data-delegate-nav');
+      if (path) {
+        e.preventDefault();
+        router.push(resolveDashboardHref(path));
+      }
+    };
+    container.addEventListener('click', handlePopupClick);
+    return () => container.removeEventListener('click', handlePopupClick);
+  }, [router]);
 
   // Update Markers when filteredEmployees changes
   useEffect(() => {
@@ -411,11 +429,9 @@ export default function DelegateMap({
                 </a>`
                   : ''
               }
-              <a href="/dashboard/employees/${emp.id}" style="text-decoration: none;">
-                <button style="height: 32px; padding: 0 8px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;">
-                  الملف
-                </button>
-              </a>
+              <button type="button" data-delegate-nav="/dashboard/employees/${emp.id}" style="height: 32px; padding: 0 8px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;">
+                الملف
+              </button>
             </div>
           </div>
         `;

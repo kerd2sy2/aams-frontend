@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { smartMatch } from '@/lib/aams/smart-search';
@@ -392,12 +392,12 @@ export default function DocumentsPage() {
                             </Badge>
                           </TableCell>
                           <TableCell className='font-semibold text-slate-900 dark:text-slate-100'>
-                            <Link
+                            <DashboardLink
                               href={`/dashboard/documents/${doc.id}`}
                               className='hover:underline hover:text-emerald-600 transition-colors'
                             >
                               {doc.title}
-                            </Link>
+                            </DashboardLink>
                           </TableCell>
                           <TableCell>
                             {doc.employee ? (
@@ -422,13 +422,13 @@ export default function DocumentsPage() {
                           </TableCell>
                           <TableCell>{statusBadge}</TableCell>
                           <TableCell>
-                            <Link
+                            <DashboardLink
                               href={`/dashboard/documents/${doc.id}`}
                               className='inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:underline bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-md transition-colors'
                             >
                               <Icons.eye className='h-3.5 w-3.5' />
                               استعراض
-                            </Link>
+                            </DashboardLink>
                           </TableCell>
                           <TableCell className='text-center'>
                             <div className='flex items-center justify-center gap-1'>

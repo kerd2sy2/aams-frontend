@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { useRouter } from 'next/navigation';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { reportApi } from '@/lib/aams/services';
@@ -247,13 +247,13 @@ export default function FinishedEmployeesPage() {
                       {emp.total_fuel || 0}
                     </TableCell>
                     <TableCell className='text-center'>
-                      <Link
+                      <DashboardLink
                         href={`/dashboard/employees/${emp.employee_id}`}
                         className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'gap-1.5')}
                       >
                         <Eye className='size-4' />
                         {t('Details')}
-                      </Link>
+                      </DashboardLink>
                     </TableCell>
                   </TableRow>
                 ))}

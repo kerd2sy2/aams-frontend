@@ -21,7 +21,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/layout/page-header';
 import PageContainer from '@/components/layout/page-container';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import {
   UserPlus,
   Loader2,
@@ -487,14 +487,14 @@ export default function NewEmployeePage() {
                         >
                           {isManualVehicle ? '← اختيار من دبابات الأسطول' : '+ إدخال رقم لوحة يدوي'}
                         </button>
-                        <Link
+                        <DashboardLink
                           href='/dashboard/vehicles'
                           target='_blank'
                           className='text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1'
                         >
                           <PlusCircle className='size-3.5' />
                           إدارة الأسطول
-                        </Link>
+                        </DashboardLink>
                       </div>
                     </div>
 

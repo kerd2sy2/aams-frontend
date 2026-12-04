@@ -31,7 +31,7 @@ import {
   ArrowUpRight,
   Radio
 } from 'lucide-react';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 
 interface ServerPerformanceData {
   status: string;
@@ -723,7 +723,7 @@ export default function ServerPerformancePage() {
 
         {/* Quick Admin Navigation & Tools */}
         <div className='grid grid-cols-1 sm:grid-cols-3 gap-4'>
-          <Link href='/dashboard/errors'>
+          <DashboardLink href='/dashboard/errors'>
             <Card className='hover:border-orange-500/50 hover:shadow-md transition-all cursor-pointer h-full'>
               <CardContent className='p-4 flex items-center justify-between'>
                 <div className='flex items-center gap-3'>
@@ -740,9 +740,9 @@ export default function ServerPerformancePage() {
                 <ArrowUpRight className='h-4 w-4 text-muted-foreground' />
               </CardContent>
             </Card>
-          </Link>
+          </DashboardLink>
 
-          <Link href='/dashboard/audit-logs'>
+          <DashboardLink href='/dashboard/audit-logs'>
             <Card className='hover:border-orange-500/50 hover:shadow-md transition-all cursor-pointer h-full'>
               <CardContent className='p-4 flex items-center justify-between'>
                 <div className='flex items-center gap-3'>
@@ -759,9 +759,9 @@ export default function ServerPerformancePage() {
                 <ArrowUpRight className='h-4 w-4 text-muted-foreground' />
               </CardContent>
             </Card>
-          </Link>
+          </DashboardLink>
 
-          <Link href='/dashboard/settings'>
+          <DashboardLink href='/dashboard/settings'>
             <Card className='hover:border-orange-500/50 hover:shadow-md transition-all cursor-pointer h-full'>
               <CardContent className='p-4 flex items-center justify-between'>
                 <div className='flex items-center gap-3'>
@@ -778,7 +778,7 @@ export default function ServerPerformancePage() {
                 <ArrowUpRight className='h-4 w-4 text-muted-foreground' />
               </CardContent>
             </Card>
-          </Link>
+          </DashboardLink>
         </div>
       </div>
     </PageContainer>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { toast } from 'sonner';
 import {
   Check,
@@ -248,13 +248,13 @@ export function TicketWorkspaceSheet({
               </div>
 
               {ticket.employee_id && (
-                <Link
+                <DashboardLink
                   href={`/dashboard/employees/${ticket.employee_id}`}
                   className='inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted'
                 >
                   ملف المندوب
                   <ExternalLink className='size-3' />
-                </Link>
+                </DashboardLink>
               )}
             </div>
 

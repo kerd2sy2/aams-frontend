@@ -1,7 +1,7 @@
 'use client';
 
 import React, { use, useState, useRef, useEffect } from 'react';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
@@ -376,7 +376,7 @@ export default function DocumentDetailsPage({ params }: { params: Promise<{ id: 
       <div className='space-y-6' dir='rtl'>
         {/* Top Action Bar */}
         <div className='flex flex-wrap items-center justify-between gap-4 pb-1'>
-          <Link
+          <DashboardLink
             href='/dashboard/documents'
             className={cn(
               buttonVariants({ variant: 'ghost', size: 'sm' }),
@@ -385,7 +385,7 @@ export default function DocumentDetailsPage({ params }: { params: Promise<{ id: 
           >
             <Icons.arrowRight className='size-4' />
             العودة للمستندات
-          </Link>
+          </DashboardLink>
 
           <div className='flex items-center gap-2'>
             <Button
@@ -803,13 +803,13 @@ export default function DocumentDetailsPage({ params }: { params: Promise<{ id: 
                       <Icons.user className='size-4 text-primary' />
                       المندوب / الموظف المعني
                     </CardTitle>
-                    <Link
+                    <DashboardLink
                       href={`/dashboard/employees/${doc.employee.id}`}
                       className='text-xs text-primary hover:underline font-bold flex items-center gap-1'
                     >
                       الملف الشخصي
                       <ExternalLink className='size-3' />
-                    </Link>
+                    </DashboardLink>
                   </div>
                 </CardHeader>
                 <CardContent className='pt-4 space-y-4'>
@@ -862,7 +862,7 @@ export default function DocumentDetailsPage({ params }: { params: Promise<{ id: 
                     )}
                   </div>
 
-                  <Link
+                  <DashboardLink
                     href={`/dashboard/employees/${doc.employee.id}`}
                     className={cn(
                       buttonVariants({ variant: 'outline', size: 'sm' }),
@@ -871,7 +871,7 @@ export default function DocumentDetailsPage({ params }: { params: Promise<{ id: 
                   >
                     <Icons.user className='size-4' />
                     عرض كافة بيانات الموظف
-                  </Link>
+                  </DashboardLink>
                 </CardContent>
               </Card>
             ) : (

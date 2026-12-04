@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { useRouter } from 'next/navigation';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { employeeApi, reportApi } from '@/lib/aams/services';
@@ -295,7 +295,7 @@ export default function WorkingEmployeesPage() {
             <CardDescription className='mt-1.5 max-w-xs mx-auto'>
               {t('لا يوجد مناديب في شفت عمل حالياً. يمكنك بدء شفت جديد من صفحة بدء العمل.')}
             </CardDescription>
-            <Link
+            <DashboardLink
               href='/dashboard/work/start'
               className={cn(
                 buttonVariants({ variant: 'default', size: 'lg' }),
@@ -303,7 +303,7 @@ export default function WorkingEmployeesPage() {
               )}
             >
               {t('بدء شفت جديد')}
-            </Link>
+            </DashboardLink>
           </Card>
         ) : (
           /* Day Groups List */
@@ -346,7 +346,7 @@ export default function WorkingEmployeesPage() {
                         <div className='min-w-0 flex-1 space-y-1.5'>
                           <div className='flex items-center justify-between gap-2'>
                             <p className='font-bold text-foreground text-sm truncate'>{emp.name}</p>
-                            <Link
+                            <DashboardLink
                               href={`/dashboard/employees/${emp.id}`}
                               className={cn(
                                 buttonVariants({ variant: 'ghost', size: 'icon' }),
@@ -356,7 +356,7 @@ export default function WorkingEmployeesPage() {
                               title='عرض التفاصيل'
                             >
                               <Eye className='size-4' />
-                            </Link>
+                            </DashboardLink>
                           </div>
 
                           <div className='flex flex-wrap items-center gap-1.5'>
@@ -481,7 +481,7 @@ export default function WorkingEmployeesPage() {
                               : '-'}
                           </TableCell>
                           <TableCell className='text-center'>
-                            <Link
+                            <DashboardLink
                               href={`/dashboard/employees/${emp.id}`}
                               className={cn(
                                 buttonVariants({ variant: 'ghost', size: 'sm' }),
@@ -490,7 +490,7 @@ export default function WorkingEmployeesPage() {
                             >
                               <Eye className='size-4' />
                               <span>تفاصيل</span>
-                            </Link>
+                            </DashboardLink>
                           </TableCell>
                         </TableRow>
                       ))}

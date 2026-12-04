@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { useRouter } from 'next/navigation';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { reportApi } from '@/lib/aams/services';
@@ -92,7 +92,7 @@ export default function TodayEmployeesPage() {
             <CardDescription className='mt-1.5 max-w-xs mx-auto'>
               {t('لم يتم تسجيل أي شفت عمل حتى الآن اليوم.')}
             </CardDescription>
-            <Link
+            <DashboardLink
               href='/dashboard/work/start'
               className={cn(
                 buttonVariants({ variant: 'default', size: 'lg' }),
@@ -100,7 +100,7 @@ export default function TodayEmployeesPage() {
               )}
             >
               {t('بدء شفت جديد')}
-            </Link>
+            </DashboardLink>
           </Card>
         ) : (
           <Card className='overflow-hidden'>
@@ -139,13 +139,13 @@ export default function TodayEmployeesPage() {
                       {s.distance ? s.distance.toFixed(1) : '0'}
                     </TableCell>
                     <TableCell className='text-center'>
-                      <Link
+                      <DashboardLink
                         href={`/dashboard/employees/${s.employee_id}`}
                         className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'gap-1.5')}
                       >
                         <Eye className='size-4' />
                         {t('Details')}
-                      </Link>
+                      </DashboardLink>
                     </TableCell>
                   </TableRow>
                 ))}

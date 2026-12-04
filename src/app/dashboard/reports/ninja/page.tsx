@@ -39,7 +39,7 @@ import {
   Flame,
   Bike
 } from 'lucide-react';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { buildCaptainLookup, isNumericOrIdOnly } from '@/lib/aams/captain-lookup';
 import { targetWebApi, saveDailyReportsBatch } from '@/lib/aams/target-api';
@@ -434,12 +434,12 @@ export default function NinjaDailyReportPage() {
             <span>رفع ملفات CSV نينجا</span>
           </label>
 
-          <Link
+          <DashboardLink
             href='/dashboard/identifiers'
             className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-8 gap-1.5')}
           >
             <span>سجل المعرفات</span>
-          </Link>
+          </DashboardLink>
         </div>
       }
     >

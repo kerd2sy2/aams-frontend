@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -468,13 +468,13 @@ export default function CustodyPage() {
                   </button>
                 )}
 
-                <Link
+                <DashboardLink
                   href='/dashboard/custody/logs'
                   className='inline-flex h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3.5 text-xs font-bold text-white transition-colors hover:bg-white/25'
                 >
                   <History className='size-3.5' />
                   <span>سجل الحركة</span>
-                </Link>
+                </DashboardLink>
 
                 {!todayDay ? (
                   <button

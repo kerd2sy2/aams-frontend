@@ -9,6 +9,7 @@ import { useLocale } from '@/components/layout/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { smartMatch } from '@/lib/aams/smart-search';
+import { consumeEmployeeOrdersIntent } from '@/components/aams/dashboard-link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -112,9 +113,10 @@ export default function EmployeeTotalOrdersPage() {
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
+    const intent = consumeEmployeeOrdersIntent();
     const params = new URLSearchParams(window.location.search);
-    const empId = params.get('employeeId');
-    const q = params.get('search');
+    const empId = intent?.employeeId || params.get('employeeId');
+    const q = intent?.search || params.get('search');
     if (empId) setSelectedEmployeeId(empId);
     if (q) setSearchQuery(q);
   }, [setSearchQuery]);

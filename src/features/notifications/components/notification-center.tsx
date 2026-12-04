@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Icons } from '@/components/icons';
 import { NotificationsEmptyState } from './notifications-empty-lottie';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -166,7 +166,7 @@ export function NotificationCenter() {
 
         {/* Floating Clean 2/3-Width Arabic Button — Zero Glow, Zero Background Bar */}
         <div className='pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-center px-4'>
-          <Link
+          <DashboardLink
             href='/dashboard/notifications'
             onClick={() => setOpen(false)}
             style={{
@@ -175,7 +175,7 @@ export function NotificationCenter() {
             className='pointer-events-auto inline-flex h-10 w-2/3 items-center justify-center gap-2 rounded-full text-xs font-extrabold text-white shadow-md transition-transform hover:opacity-95 active:scale-[0.98]'
           >
             <span>عرض جميع الإشعارات</span>
-          </Link>
+          </DashboardLink>
         </div>
       </SheetContent>
     </Sheet>

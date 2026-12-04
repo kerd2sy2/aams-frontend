@@ -1,7 +1,7 @@
 'use client';
 
 import React, { use, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { DashboardLink, setEmployeeOrdersIntent } from '@/components/aams/dashboard-link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -433,20 +433,26 @@ export default function EmployeeDetailsPage({ params }: { params: Promise<{ id: 
                 >
                   <KeyRound className='size-4' />
                 </button>
-                <Link
-                  href={`/dashboard/employee-orders?employeeId=${employee.id}`}
+                <DashboardLink
+                  href='/dashboard/employee-orders'
+                  onClick={() =>
+                    setEmployeeOrdersIntent({
+                      employeeId: String(employee.id),
+                      search: employee.name
+                    })
+                  }
                   className='inline-flex h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-4 text-xs font-bold text-white transition-colors hover:bg-white/25'
                 >
                   <Package className='size-3.5' />
                   <span>سجل الطلبات</span>
-                </Link>
-                <Link
+                </DashboardLink>
+                <DashboardLink
                   href={`/dashboard/employees/${id}/edit`}
                   className='inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-extrabold text-[#c94700] transition-colors hover:bg-white/90'
                 >
                   <Edit className='size-3.5' />
                   <span>تعديل البيانات</span>
-                </Link>
+                </DashboardLink>
                 <button
                   type='button'
                   onClick={() => setDeleteModalOpen(true)}

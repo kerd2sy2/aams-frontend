@@ -5,7 +5,7 @@ import { Icons } from '@/components/icons';
 import PageContainer from '@/components/layout/page-container';
 import { Input } from '@/components/ui/input';
 import { buttonVariants } from '@/components/ui/button';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 
 const TABLER_ICONS_URL = 'https://tabler.io/icons';
 
@@ -20,7 +20,7 @@ export default function IconsViewPage() {
     <PageContainer
       pageTitle='Icons'
       pageHeaderAction={
-        <Link
+        <DashboardLink
           href={TABLER_ICONS_URL}
           target='_blank'
           rel='noopener noreferrer'
@@ -28,7 +28,7 @@ export default function IconsViewPage() {
         >
           <Icons.externalLink className='mr-2 h-4 w-4' />
           <span className='hidden sm:inline'>Browse</span> Tabler Icons
-        </Link>
+        </DashboardLink>
       }
     >
       <div className='space-y-4'>

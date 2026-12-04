@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import Link from 'next/link';
+import { DashboardLink, setEmployeeOrdersIntent } from '@/components/aams/dashboard-link';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { Crown, Package, Route, Trophy } from 'lucide-react';
@@ -215,8 +215,14 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
                 transition={{ duration: 0.4, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
                 whileHover={{ y: -3, transition: { duration: 0.2 } }}
               >
-                <Link
-                  href={`/dashboard/employee-orders?employeeId=${encodeURIComponent(emp.employee_id)}&search=${encodeURIComponent(emp.employee_name)}`}
+                <DashboardLink
+                  href='/dashboard/employee-orders'
+                  onClick={() =>
+                    setEmployeeOrdersIntent({
+                      employeeId: emp.employee_id,
+                      search: emp.employee_name
+                    })
+                  }
                   className={cn(
                     'group relative flex h-full flex-col justify-between gap-3 overflow-hidden rounded-2xl border p-4 transition-colors',
                     isFirst
@@ -293,7 +299,7 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
                       <span>{isAr ? 'كم' : 'km'}</span>
                     </div>
                   </div>
-                </Link>
+                </DashboardLink>
               </motion.div>
             );
           })}

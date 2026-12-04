@@ -2,7 +2,7 @@
 
 import React, { use, useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { motion } from 'motion/react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -1211,14 +1211,14 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                     >
                       {isManualVehicle ? 'اختيار من الأسطول' : '+ إدخال يدوي'}
                     </button>
-                    <Link
+                    <DashboardLink
                       href='/dashboard/vehicles'
                       target='_blank'
                       className='inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground'
                     >
                       <PlusCircle className='size-3.5' />
                       الأسطول
-                    </Link>
+                    </DashboardLink>
                   </div>
                 </div>
 

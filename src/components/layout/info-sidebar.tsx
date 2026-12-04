@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Icons } from '@/components/icons';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import {
   Infobar,
   InfobarContent,
@@ -68,7 +68,7 @@ export function InfoSidebar({ ...props }: React.ComponentProps<typeof Infobar>) 
                         <ul className='flex flex-col gap-1.5'>
                           {section.links.map((link) => (
                             <li key={link.title}>
-                              <Link
+                              <DashboardLink
                                 href={link.url}
                                 className='text-primary flex items-center gap-1.5 text-sm underline'
                                 target='_blank'
@@ -76,7 +76,7 @@ export function InfoSidebar({ ...props }: React.ComponentProps<typeof Infobar>) 
                               >
                                 <span>{link.title}</span>
                                 <Icons.chevronRight className='h-3 w-3' />
-                              </Link>
+                              </DashboardLink>
                             </li>
                           ))}
                         </ul>

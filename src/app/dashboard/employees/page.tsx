@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -585,7 +585,7 @@ export default function EmployeesPage() {
     <PageContainer
       pageTitle='الموظفون والمناديب'
       pageHeaderAction={
-        <Link
+        <DashboardLink
           href='/dashboard/employees/new'
           className={cn(
             buttonVariants({ variant: 'brand', size: 'default' }),
@@ -594,7 +594,7 @@ export default function EmployeesPage() {
         >
           <Icons.add className='size-4' />
           إضافة موظف
-        </Link>
+        </DashboardLink>
       }
     >
       <div className='flex flex-col gap-3.5' dir={dir}>
@@ -956,13 +956,13 @@ export default function EmployeesPage() {
                                           <Icons.whatsapp className='size-4' />
                                         </a>
                                       )}
-                                      <Link
+                                      <DashboardLink
                                         href={`/dashboard/employees/${emp.id}/edit`}
                                         title='تعديل الموظف'
                                         className='flex size-8 items-center justify-center rounded-full text-[#212121]/75 transition-colors hover:bg-muted hover:text-[#212121] dark:text-[#f5f5f5]/75 dark:hover:text-[#f5f5f5]'
                                       >
                                         <Edit2 className='size-3.5' />
-                                      </Link>
+                                      </DashboardLink>
                                       <button
                                         type='button'
                                         onClick={() => openPermissionSheet(emp)}
@@ -1075,13 +1075,13 @@ export default function EmployeesPage() {
                                 className='flex items-center gap-2 pt-1'
                                 onClick={(e) => e.stopPropagation()}
                               >
-                                <Link
+                                <DashboardLink
                                   href={`/dashboard/employees/${emp.id}/edit`}
                                   className='flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#e0f2fe] text-xs font-bold text-[#212121] transition-colors hover:bg-[#bae6fd] dark:bg-sky-900/40 dark:text-[#f5f5f5]'
                                 >
                                   <Edit2 className='size-3.5' />
                                   تعديل
-                                </Link>
+                                </DashboardLink>
                                 <button
                                   type='button'
                                   onClick={() => openPermissionSheet(emp)}

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { DashboardLink } from '@/components/aams/dashboard-link';
 import { motion } from 'motion/react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -284,13 +284,13 @@ export default function CustodyLogsPage() {
         {/* Clean Minimal Header Bar (Matches Main Dashboard Aesthetic) */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex flex-wrap items-center gap-3'>
-            <Link
+            <DashboardLink
               href='/dashboard/custody'
               title='العودة للعهدة'
               className='flex size-9 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-muted'
             >
               <ArrowRight className='size-4' />
-            </Link>
+            </DashboardLink>
             <div>
               <h1 className='text-lg font-black tracking-tight text-foreground'>
                 سجل حركات العهد
