@@ -1,23 +1,27 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  LayoutGrid,
+  MessageSquare,
+  Paperclip,
+  Plus,
+  RefreshCw,
+  Table2,
+  Ticket,
+  Trash2,
+  User
+} from 'lucide-react';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { smartMatch } from '@/lib/aams/smart-search';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter
-} from '@/components/ui/sheet';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   Table,
   TableBody,
@@ -33,83 +37,65 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Icons } from '@/components/icons';
-import { toast } from 'sonner';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog';
+import { TableSkeleton } from '@/components/aams/skeletons';
 import { ticketApi, employeeApi } from '@/lib/aams/services';
-import type { SupportTicket, Employee } from '@/types/aams';
 import { formatRiyadhDate } from '@/lib/aams/riyadh-time';
-import { EmployeeSearchSelect } from '@/components/aams/employee-search-select';
+import { cn } from '@/lib/utils';
+import type { SupportTicket, Employee } from '@/types/aams';
+import {
+  TICKET_CATEGORIES,
+  TICKET_PRIORITIES,
+  TICKET_STATUSES,
+  countTicketReplies,
+  getNextWorkflowAction,
+  parseTicketAttachments
+} from '@/components/aams/tickets/ticket-meta';
+import { TicketWorkspaceSheet } from '@/components/aams/tickets/ticket-workspace-sheet';
+import { TicketCreateSheet } from '@/components/aams/tickets/ticket-create-sheet';
 
-const CATEGORIES: Record<string, string> = {
-  OPERATIONAL: 'تشغيلي / طلبات',
-  FINANCIAL: 'مالي / مستحقات',
-  VEHICLE: 'مركبات ودبابات',
-  APPLICATION: 'تطبيق ونظام',
-  OTHER: 'عام / أخرى'
-};
+type ViewMode = 'cards' | 'table';
 
-const PRIORITY_BADGES: Record<string, { label: string; color: string }> = {
-  LOW: {
-    label: 'منخفض',
-    color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-  },
-  MEDIUM: {
-    label: 'متوسط',
-    color: 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
-  },
-  HIGH: {
-    label: 'عالي',
-    color: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
-  },
-  URGENT: {
-    label: 'عاجل',
-    color: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-  }
-};
-
-const STATUS_BADGES: Record<string, { label: string; color: string }> = {
-  OPEN: { label: 'مفتوحة (جديدة)', color: 'bg-blue-500 text-white' },
-  IN_PROGRESS: { label: 'قيد المعالجة', color: 'bg-amber-500 text-white' },
-  RESOLVED: { label: 'تم الحل', color: 'bg-emerald-500 text-white' },
-  CLOSED: { label: 'مغلقة', color: 'bg-slate-500 text-white' }
-};
+const STATUS_TABS = [
+  { key: 'ALL', label: 'الكل' },
+  { key: 'OPEN', label: 'مفتوحة' },
+  { key: 'IN_PROGRESS', label: 'قيد المعالجة' },
+  { key: 'RESOLVED', label: 'تم الحل' },
+  { key: 'CLOSED', label: 'مغلقة' }
+] as const;
 
 export default function SupportTicketsPage() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Filters
-  const [activeTab, setActiveTab] = useState('ALL');
-  const [categoryFilter, setCategoryFilter] = useState('ALL');
-  const [search] = usePageSearch('ابحث في التذاكر برقم التذكرة أو الموضوع...');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [viewMode, setViewMode] = useState<ViewMode>('cards');
+  const [search] = usePageSearch('ابحث برقم التذكرة، اسم المندوب، رقم المفتاح، أو المشكلة...');
 
-  // Modal
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingTicket, setEditingTicket] = useState<SupportTicket | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  // Form fields
-  const [employeeId, setEmployeeId] = useState('');
-  const [subject, setSubject] = useState('');
-  const [category, setCategory] = useState('OPERATIONAL');
-  const [priority, setPriority] = useState('MEDIUM');
-  const [status, setStatus] = useState('OPEN');
-  const [description, setDescription] = useState('');
-  const [resolution, setResolution] = useState('');
+  const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<SupportTicket | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const fetchTickets = async () => {
     setLoading(true);
     try {
-      const res = await ticketApi.getAll({
-        status: activeTab === 'ALL' ? undefined : activeTab,
-        category: categoryFilter === 'ALL' ? undefined : categoryFilter,
-        search,
-        limit: 200
-      });
+      const res = await ticketApi.getAll({ limit: 300 });
       setTickets(res.data || []);
-    } catch (err: any) {
+    } catch {
       toast.error('فشل في جلب تذاكر الدعم');
     } finally {
       setLoading(false);
@@ -117,537 +103,594 @@ export default function SupportTicketsPage() {
   };
 
   useEffect(() => {
-    fetchTickets();
-  }, [activeTab, categoryFilter]);
-
-  useEffect(() => {
+    void fetchTickets();
     employeeApi
       .getAll({ limit: 500 })
       .then((res) => setEmployees(res.data || []))
       .catch(() => {});
   }, []);
 
-  const handleOpenAdd = () => {
-    setEditingTicket(null);
-    setEmployeeId('');
-    setSubject('');
-    setCategory('OPERATIONAL');
-    setPriority('MEDIUM');
-    setStatus('OPEN');
-    setDescription('');
-    setResolution('');
-    setModalOpen(true);
-  };
-
-  const handleOpenEdit = (t: SupportTicket) => {
-    setEditingTicket(t);
-    setEmployeeId(t.employee_id || '');
-    setSubject(t.subject || '');
-    setCategory(t.category || 'OPERATIONAL');
-    setPriority(t.priority || 'MEDIUM');
-    setStatus(t.status || 'OPEN');
-    setDescription(t.description || '');
-    setResolution(t.resolution || '');
-    setModalOpen(true);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!subject || !description) {
-      toast.error('يرجى كتابة عنوان التذكرة وتفاصيل الشكوى');
-      return;
+  const counts = useMemo(() => {
+    let open = 0;
+    let inProgress = 0;
+    let resolved = 0;
+    let closed = 0;
+    for (const t of tickets) {
+      if (t.status === 'OPEN') open++;
+      else if (t.status === 'IN_PROGRESS') inProgress++;
+      else if (t.status === 'RESOLVED') resolved++;
+      else if (t.status === 'CLOSED') closed++;
     }
+    return { open, inProgress, resolved, closed, total: tickets.length };
+  }, [tickets]);
 
-    setSubmitting(true);
-    try {
-      const payload: Partial<SupportTicket> = {
-        employee_id: employeeId || undefined,
-        subject,
-        category,
-        priority,
-        status,
-        description,
-        resolution
-      };
-
-      if (editingTicket) {
-        await ticketApi.update(editingTicket.id, payload);
-        toast.success('تم تعديل التذكرة بنجاح');
-      } else {
-        await ticketApi.create(payload);
-        toast.success('تم فتح تذكرة جديدة بنجاح');
+  const filteredTickets = useMemo(() => {
+    const q = search.trim();
+    return tickets.filter((t) => {
+      if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
+      if (categoryFilter !== 'ALL' && t.category !== categoryFilter) return false;
+      if (q) {
+        return smartMatch(
+          q,
+          t.ticket_number,
+          t.subject,
+          t.description,
+          t.employee?.name,
+          t.employee?.key_number,
+          t.employee?.phone
+        );
       }
+      return true;
+    });
+  }, [tickets, statusFilter, categoryFilter, search]);
 
-      setModalOpen(false);
-      fetchTickets();
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'حدث خطأ أثناء حفظ التذكرة');
+  const openWorkspace = (t: SupportTicket) => {
+    setActiveTicket(t);
+    setWorkspaceOpen(true);
+  };
+
+  const handleQuickStatus = async (e: React.MouseEvent, t: SupportTicket, nextStatus: string) => {
+    e.stopPropagation();
+    setUpdatingId(t.id);
+    try {
+      const updated = await ticketApi.update(t.id, { status: nextStatus });
+      setTickets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      if (activeTicket?.id === updated.id) setActiveTicket(updated);
+      toast.success(
+        `تم تحديث التذكرة ${t.ticket_number} إلى: ${TICKET_STATUSES[nextStatus]?.shortLabel || nextStatus}`
+      );
+    } catch {
+      toast.error('تعذر تحديث حالة التذكرة');
     } finally {
-      setSubmitting(false);
+      setUpdatingId(null);
     }
   };
 
-  const handleStatusChange = async (id: string, newStatus: string) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await ticketApi.update(id, { status: newStatus });
-      toast.success(`تم تحديث حالة التذكرة إلى: ${STATUS_BADGES[newStatus]?.label || newStatus}`);
-      fetchTickets();
-    } catch (err: any) {
-      toast.error('فشل في تحديث حالة التذكرة');
+      await ticketApi.delete(deleteTarget.id);
+      setTickets((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      toast.success(`تم حذف التذكرة ${deleteTarget.ticket_number}`);
+      setDeleteTarget(null);
+    } catch {
+      toast.error('فشل حذف التذكرة');
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('هل أنت متأكد من حذف هذه التذكرة؟')) return;
-    try {
-      await ticketApi.delete(id);
-      toast.success('تم حذف التذكرة بنجاح');
-      fetchTickets();
-    } catch (err: any) {
-      toast.error('فشل في حذف التذكرة');
-    }
+  const handleTicketUpdated = (updated: SupportTicket) => {
+    setTickets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    setActiveTicket(updated);
   };
 
-  const filteredTickets = tickets.filter((t) => {
-    if (!search.trim()) return true;
-    return smartMatch(search, t.ticket_number, t.subject, t.description, t.employee?.name);
-  });
-
-  const openCount = tickets.filter((t) => t.status === 'OPEN').length;
-  const inProgressCount = tickets.filter((t) => t.status === 'IN_PROGRESS').length;
-  const resolvedCount = tickets.filter(
-    (t) => t.status === 'RESOLVED' || t.status === 'CLOSED'
-  ).length;
+  const handleTicketDeleted = (id: string) => {
+    setTickets((prev) => prev.filter((item) => item.id !== id));
+    if (activeTicket?.id === id) setActiveTicket(null);
+  };
 
   return (
     <PageContainer
       pageTitle='تذاكر الدعم والشكاوى'
-      pageDescription='متابعة شكاوى وبلاغات المناديب والمشاكل التشغيلية والمالية'
+      pageDescription='متابعة شكاوى المناديب، المحادثة الفورية، ومسار الحل والإغلاق'
       pageHeaderAction={
-        <Button onClick={handleOpenAdd} className='gap-2 font-bold shadow-xs'>
-          <Icons.add className='size-4' />
+        <Button
+          onClick={() => setCreateOpen(true)}
+          className='gap-2 bg-[#e15200] font-bold text-white shadow-xs hover:bg-[#c84800]'
+        >
+          <Plus className='size-4' />
           فتح تذكرة جديدة
         </Button>
       }
     >
       <div className='flex flex-1 flex-col gap-4' dir='rtl'>
-        {/* Stats */}
-        <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-          <Card className='border-blue-100 bg-blue-50/40 dark:border-blue-950/40 dark:bg-blue-950/20'>
-            <CardHeader className='flex flex-row items-center justify-between pb-2'>
-              <CardTitle className='text-sm font-medium text-blue-900 dark:text-blue-200'>
-                تذاكر جديدة ومفتوحة
-              </CardTitle>
-              <Icons.alertCircle className='h-4 w-4 text-blue-600' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold text-blue-700 dark:text-blue-400'>
-                {openCount} <span className='text-sm font-normal text-slate-500'>تذكرة</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className='border-amber-100 bg-amber-50/40 dark:border-amber-950/40 dark:bg-amber-950/20'>
-            <CardHeader className='flex flex-row items-center justify-between pb-2'>
-              <CardTitle className='text-sm font-medium text-amber-900 dark:text-amber-200'>
-                قيد المعالجة والمتابعة
-              </CardTitle>
-              <Icons.clock className='h-4 w-4 text-amber-600' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold text-amber-700 dark:text-amber-400'>
-                {inProgressCount} <span className='text-sm font-normal text-slate-500'>تذكرة</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className='border-emerald-100 bg-emerald-50/40 dark:border-emerald-950/40 dark:bg-emerald-950/20'>
-            <CardHeader className='flex flex-row items-center justify-between pb-2'>
-              <CardTitle className='text-sm font-medium text-emerald-900 dark:text-emerald-200'>
-                تم حلها وإغلاقها
-              </CardTitle>
-              <Icons.check className='h-4 w-4 text-emerald-600' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold text-emerald-700 dark:text-emerald-400'>
-                {resolvedCount} <span className='text-sm font-normal text-slate-500'>تذكرة</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className='border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'>
-            <CardHeader className='flex flex-row items-center justify-between pb-2'>
-              <CardTitle className='text-sm font-medium text-slate-600 dark:text-slate-400'>
-                إجمالي التذاكر
-              </CardTitle>
-              <Icons.ticket className='h-4 w-4 text-slate-500' />
-            </CardHeader>
-            <CardContent>
-              <div className='text-2xl font-bold text-slate-900 dark:text-slate-100'>
-                {tickets.length} <span className='text-sm font-normal text-slate-500'>تذكرة</span>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Compact Ticket Status Filter (Search is in Header) */}
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <select
-            aria-label='حالة التذكرة'
-            value={activeTab}
-            onChange={(e) => setActiveTab(e.target.value)}
-            className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+        {/* 4 Clean White Corbel Bento KPI Cards */}
+        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+          <button
+            type='button'
+            onClick={() => setStatusFilter(statusFilter === 'OPEN' ? 'ALL' : 'OPEN')}
+            className={cn(
+              'flex cursor-pointer items-center justify-between rounded-2xl border bg-card p-4 text-start transition-all hover:border-sky-300',
+              statusFilter === 'OPEN' ? 'border-sky-500 ring-1 ring-sky-500/30' : 'border-border'
+            )}
           >
-            <option value='ALL'>كل التذاكر</option>
-            <option value='OPEN'>مفتوحة</option>
-            <option value='IN_PROGRESS'>قيد المعالجة</option>
-            <option value='RESOLVED'>تم الحل</option>
-          </select>
-          <Button variant='outline' size='icon' onClick={fetchTickets} title='تحديث'>
-            <Icons.refresh className='size-4' />
-          </Button>
+            <div>
+              <p className='text-xs font-semibold text-muted-foreground'>مفتوحة (جديدة)</p>
+              <p className='mt-1 font-mono text-2xl font-black text-foreground'>{counts.open}</p>
+            </div>
+            <div className='flex size-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400'>
+              <AlertCircle className='size-5' />
+            </div>
+          </button>
+
+          <button
+            type='button'
+            onClick={() =>
+              setStatusFilter(statusFilter === 'IN_PROGRESS' ? 'ALL' : 'IN_PROGRESS')
+            }
+            className={cn(
+              'flex cursor-pointer items-center justify-between rounded-2xl border bg-card p-4 text-start transition-all hover:border-amber-300',
+              statusFilter === 'IN_PROGRESS'
+                ? 'border-amber-500 ring-1 ring-amber-500/30'
+                : 'border-border'
+            )}
+          >
+            <div>
+              <p className='text-xs font-semibold text-muted-foreground'>قيد المعالجة</p>
+              <p className='mt-1 font-mono text-2xl font-black text-foreground'>
+                {counts.inProgress}
+              </p>
+            </div>
+            <div className='flex size-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400'>
+              <Clock className='size-5' />
+            </div>
+          </button>
+
+          <button
+            type='button'
+            onClick={() => setStatusFilter(statusFilter === 'RESOLVED' ? 'ALL' : 'RESOLVED')}
+            className={cn(
+              'flex cursor-pointer items-center justify-between rounded-2xl border bg-card p-4 text-start transition-all hover:border-emerald-300',
+              statusFilter === 'RESOLVED'
+                ? 'border-emerald-500 ring-1 ring-emerald-500/30'
+                : 'border-border'
+            )}
+          >
+            <div>
+              <p className='text-xs font-semibold text-muted-foreground'>تم الحل</p>
+              <p className='mt-1 font-mono text-2xl font-black text-foreground'>
+                {counts.resolved}
+              </p>
+            </div>
+            <div className='flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'>
+              <CheckCircle2 className='size-5' />
+            </div>
+          </button>
+
+          <button
+            type='button'
+            onClick={() => setStatusFilter('ALL')}
+            className={cn(
+              'flex cursor-pointer items-center justify-between rounded-2xl border bg-card p-4 text-start transition-all hover:border-[#e15200]/40',
+              statusFilter === 'ALL' ? 'border-[#e15200]/50' : 'border-border'
+            )}
+          >
+            <div>
+              <p className='text-xs font-semibold text-muted-foreground'>
+                الإجمالي ({counts.closed} مغلقة)
+              </p>
+              <p className='mt-1 font-mono text-2xl font-black text-foreground'>{counts.total}</p>
+            </div>
+            <div className='flex size-10 items-center justify-center rounded-xl bg-[#e15200]/10 text-[#e15200] dark:text-[#ff8d4c]'>
+              <Ticket className='size-5' />
+            </div>
+          </button>
         </div>
 
-        {/* Table */}
-        <Card className='py-0'>
-          <CardContent className='p-0'>
-            <div className='overflow-x-auto'>
-              <Table>
-                <TableHeader>
-                  <TableRow className='bg-slate-50/75 dark:bg-slate-900/50'>
-                    <TableHead className='text-right'>رقم التذكرة</TableHead>
-                    <TableHead className='text-right'>التاريخ</TableHead>
-                    <TableHead className='text-right'>الموضوع</TableHead>
-                    <TableHead className='text-right'>التصنيف</TableHead>
-                    <TableHead className='text-right'>المندوب</TableHead>
-                    <TableHead className='text-right'>الأولوية</TableHead>
-                    <TableHead className='text-right'>الحالة</TableHead>
-                    <TableHead className='text-center'>تحديث سريع</TableHead>
-                    <TableHead className='text-center'>إجراءات</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loading ? (
-                    <TableRow>
-                      <TableCell colSpan={9} className='h-32 text-center text-slate-500'>
-                        <Icons.spinner className='h-6 w-6 animate-spin mx-auto mb-2 text-sky-600' />
-                        جارٍ تحميل تذاكر الدعم...
-                      </TableCell>
-                    </TableRow>
-                  ) : filteredTickets.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={9} className='h-32 text-center text-slate-500'>
-                        لا توجد تذاكر دعم مطابقة
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    filteredTickets.map((t) => {
-                      const pri = PRIORITY_BADGES[t.priority] || {
-                        label: t.priority,
-                        color: 'bg-slate-100'
-                      };
-                      const st = STATUS_BADGES[t.status] || {
-                        label: t.status,
-                        color: 'bg-slate-500 text-white'
-                      };
-                      return (
-                        <TableRow
-                          key={t.id}
-                          className='hover:bg-slate-50/50 dark:hover:bg-slate-900/50'
+        {/* Integrated Filter & View-Mode Toolbar */}
+        <div className='flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3'>
+          {/* Status Pills */}
+          <div className='flex flex-wrap items-center gap-1.5'>
+            {STATUS_TABS.map((tab) => {
+              const active = statusFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type='button'
+                  onClick={() => setStatusFilter(tab.key)}
+                  className={cn(
+                    'cursor-pointer rounded-full border px-3 py-1.5 text-xs font-bold transition-all',
+                    active
+                      ? 'border-[#e15200] bg-[#e15200] text-white'
+                      : 'border-border bg-muted/40 text-foreground hover:bg-muted'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Right Controls: Category + View Toggle + Refresh */}
+          <div className='flex flex-wrap items-center gap-2'>
+            <Select value={categoryFilter} onValueChange={(v) => setCategoryFilter(v || 'ALL')}>
+              <SelectTrigger className='h-9 w-[165px] rounded-xl text-xs font-semibold'>
+                <SelectValue placeholder='كل التصنيفات' />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='ALL'>كل التصنيفات</SelectItem>
+                <SelectItem value='OPERATIONAL'>تشغيلي / طلبات</SelectItem>
+                <SelectItem value='FINANCIAL'>مالي / مستحقات</SelectItem>
+                <SelectItem value='VEHICLE'>مركبات ودبابات</SelectItem>
+                <SelectItem value='APPLICATION'>تطبيق ونظام</SelectItem>
+                <SelectItem value='OTHER'>عام / أخرى</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {/* Cards vs Table Switch */}
+            <div className='inline-flex items-center rounded-xl border border-border bg-muted/40 p-0.5'>
+              <button
+                type='button'
+                onClick={() => setViewMode('cards')}
+                className={cn(
+                  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all',
+                  viewMode === 'cards'
+                    ? 'bg-card text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <LayoutGrid className='size-3.5' />
+                <span>كروت</span>
+              </button>
+              <button
+                type='button'
+                onClick={() => setViewMode('table')}
+                className={cn(
+                  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-all',
+                  viewMode === 'table'
+                    ? 'bg-card text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <Table2 className='size-3.5' />
+                <span>جدول</span>
+              </button>
+            </div>
+
+            <Button
+              type='button'
+              variant='outline'
+              size='icon'
+              onClick={() => void fetchTickets()}
+              className='size-9 rounded-xl'
+              title='تحديث'
+            >
+              <RefreshCw className={cn('size-4', loading && 'animate-spin')} />
+            </Button>
+          </div>
+        </div>
+
+        {/* Main Content: Skeleton / Empty / Cards / Table */}
+        {loading ? (
+          <TableSkeleton rows={6} />
+        ) : filteredTickets.length === 0 ? (
+          <div className='flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-16 text-center'>
+            <Ticket className='size-10 text-muted-foreground/40' />
+            <p className='text-sm font-extrabold text-foreground'>لا توجد تذاكر دعم مطابقة</p>
+            <p className='text-xs text-muted-foreground'>
+              جرّب تغيير الفلتر أو افتح تذكرة جديدة لمتابعة شكوى مندوب
+            </p>
+          </div>
+        ) : viewMode === 'cards' ? (
+          /* CARDS VIEW */
+          <div className='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
+            {filteredTickets.map((t) => {
+              const st = TICKET_STATUSES[t.status] || TICKET_STATUSES.OPEN;
+              const pri = TICKET_PRIORITIES[t.priority] || TICKET_PRIORITIES.MEDIUM;
+              const cat = TICKET_CATEGORIES[t.category] || TICKET_CATEGORIES.OTHER;
+              const nextAction = getNextWorkflowAction(t.status);
+              const attCount = parseTicketAttachments(t.attachments).length;
+              const repliesCount = countTicketReplies(t);
+              const empName = t.employee?.name || 'مندوب غير محدد';
+
+              return (
+                <div
+                  key={t.id}
+                  onClick={() => openWorkspace(t)}
+                  className='group flex cursor-pointer flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 transition-all hover:border-[#e15200]/50 hover:shadow-sm'
+                >
+                  <div className='space-y-3'>
+                    {/* Card Top: Ticket # + Status + Priority */}
+                    <div className='flex items-center justify-between gap-2'>
+                      <div className='flex items-center gap-1.5'>
+                        <span className='rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] font-black text-foreground'>
+                          {t.ticket_number}
+                        </span>
+                        <Badge variant='outline' className={cn('text-[11px] font-semibold', pri.badgeClass)}>
+                          <span className={cn('me-1 size-1.5 rounded-full', pri.dotClass)} />
+                          {pri.label}
+                        </Badge>
+                      </div>
+                      <Badge variant='outline' className={cn('text-[11px] font-bold', st.badgeClass)}>
+                        <span className={cn('me-1.5 size-1.5 rounded-full', st.dotClass)} />
+                        {st.shortLabel}
+                      </Badge>
+                    </div>
+
+                    {/* Driver Row */}
+                    <div className='flex items-center gap-2.5 rounded-xl bg-muted/40 px-3 py-2'>
+                      <Avatar className='size-9 shrink-0 border border-border'>
+                        {t.employee?.personal_image ? (
+                          <AvatarImage src={t.employee.personal_image} alt={empName} />
+                        ) : null}
+                        <AvatarFallback className='bg-[#ffe2ce] text-xs font-extrabold text-[#212121] dark:bg-[#e15200]/25 dark:text-[#ff8d4c]'>
+                          {t.employee?.name ? t.employee.name.slice(0, 2) : <User className='size-4' />}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className='min-w-0 flex-1'>
+                        <div className='flex items-center gap-1.5'>
+                          <p className='truncate text-sm font-extrabold text-foreground'>{empName}</p>
+                          {t.employee?.key_number && (
+                            <Badge variant='secondary' className='shrink-0 font-mono text-[10px]'>
+                              #{t.employee.key_number}
+                            </Badge>
+                          )}
+                        </div>
+                        <p className='text-[11px] text-muted-foreground'>
+                          {t.employee?.branch_name ? `${t.employee.branch_name} · ` : ''}
+                          {formatRiyadhDate(t.created_at)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Problem Subject & Description */}
+                    <div className='space-y-1'>
+                      <div className='flex items-center gap-1.5'>
+                        <Badge variant='outline' className={cn('text-[10px] font-semibold', cat.badgeClass)}>
+                          {cat.label}
+                        </Badge>
+                      </div>
+                      <h3 className='line-clamp-1 text-sm font-extrabold text-foreground group-hover:text-[#e15200]'>
+                        {t.subject}
+                      </h3>
+                      <p className='line-clamp-2 text-xs leading-relaxed text-muted-foreground'>
+                        {t.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Card Footer: Meta Counts + Actions */}
+                  <div className='flex items-center justify-between gap-2 border-t border-border/70 pt-3'>
+                    <div className='flex items-center gap-3 text-xs text-muted-foreground'>
+                      <span className='inline-flex items-center gap-1 font-semibold'>
+                        <MessageSquare className='size-3.5 text-[#e15200]' />
+                        {repliesCount} رد
+                      </span>
+                      {attCount > 0 && (
+                        <span className='inline-flex items-center gap-1 font-semibold'>
+                          <Paperclip className='size-3.5' />
+                          {attCount}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className='flex items-center gap-1.5'>
+                      {nextAction && (
+                        <Button
+                          type='button'
+                          size='sm'
+                          variant='outline'
+                          disabled={updatingId === t.id}
+                          onClick={(e) => void handleQuickStatus(e, t, nextAction.nextStatus)}
+                          className={cn('h-7 px-2.5 text-[11px] font-bold', nextAction.toneClass)}
                         >
-                          <TableCell className='font-mono font-bold text-slate-900 dark:text-slate-100'>
-                            {t.ticket_number}
-                          </TableCell>
-                          <TableCell className='whitespace-nowrap'>
-                            {formatRiyadhDate(t.created_at)}
-                          </TableCell>
-                          <TableCell className='max-w-[220px]'>
-                            <span
-                              className='font-semibold text-slate-900 dark:text-slate-100 block truncate'
-                              title={t.subject}
-                            >
-                              {t.subject}
-                            </span>
-                            <span className='text-xs text-slate-400 block truncate'>
-                              {t.description}
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant='outline'>{CATEGORIES[t.category] || t.category}</Badge>
-                          </TableCell>
-                          <TableCell>
-                            {t.employee ? (
-                              <div className='flex items-center gap-2'>
-                                <span className='font-medium'>{t.employee.name}</span>
-                                {t.employee.key_number && (
-                                  <Badge variant='outline' className='text-xs'>
-                                    #{t.employee.key_number}
-                                  </Badge>
-                                )}
-                              </div>
-                            ) : (
-                              <span className='text-slate-400'>الإدارة</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <span
-                              className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${pri.color}`}
-                            >
-                              {pri.label}
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            <span
-                              className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${st.color}`}
-                            >
-                              {st.label}
-                            </span>
-                          </TableCell>
-                          <TableCell className='text-center'>
-                            {t.status === 'OPEN' && (
-                              <Button
-                                size='sm'
-                                variant='outline'
-                                onClick={() => handleStatusChange(t.id, 'IN_PROGRESS')}
-                                className='h-7 text-xs text-amber-600 border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30'
-                              >
-                                بدء المعالجة
-                              </Button>
-                            )}
-                            {t.status === 'IN_PROGRESS' && (
-                              <Button
-                                size='sm'
-                                variant='outline'
-                                onClick={() => handleStatusChange(t.id, 'RESOLVED')}
-                                className='h-7 text-xs text-emerald-600 border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
-                              >
-                                إتمام الحل
-                              </Button>
-                            )}
-                            {(t.status === 'RESOLVED' || t.status === 'CLOSED') && (
-                              <span className='text-xs text-emerald-600 font-medium'>
-                                ✓ تم الحل
+                          {nextAction.label}
+                        </Button>
+                      )}
+                      <Button
+                        type='button'
+                        size='sm'
+                        variant='ghost'
+                        className='h-7 gap-1 px-2 text-xs font-bold text-[#e15200] hover:bg-[#e15200]/10'
+                      >
+                        <MessageSquare className='size-3.5' />
+                        محادثة
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          /* TABLE VIEW */
+          <div className='overflow-x-auto rounded-2xl border border-border bg-card'>
+            <Table>
+              <TableHeader>
+                <TableRow className='bg-muted/40 hover:bg-muted/40'>
+                  <TableHead className='text-right text-xs font-bold'>رقم التذكرة</TableHead>
+                  <TableHead className='text-right text-xs font-bold'>المندوب</TableHead>
+                  <TableHead className='text-right text-xs font-bold'>المشكلة والتفاصيل</TableHead>
+                  <TableHead className='text-center text-xs font-bold'>التصنيف</TableHead>
+                  <TableHead className='text-center text-xs font-bold'>الأولوية</TableHead>
+                  <TableHead className='text-center text-xs font-bold'>الحالة</TableHead>
+                  <TableHead className='text-center text-xs font-bold'>الخطوة التالية</TableHead>
+                  <TableHead className='text-center text-xs font-bold'>إجراءات</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredTickets.map((t) => {
+                  const st = TICKET_STATUSES[t.status] || TICKET_STATUSES.OPEN;
+                  const pri = TICKET_PRIORITIES[t.priority] || TICKET_PRIORITIES.MEDIUM;
+                  const cat = TICKET_CATEGORIES[t.category] || TICKET_CATEGORIES.OTHER;
+                  const nextAction = getNextWorkflowAction(t.status);
+                  const repliesCount = countTicketReplies(t);
+                  const empName = t.employee?.name || 'مندوب غير محدد';
+
+                  return (
+                    <TableRow
+                      key={t.id}
+                      onClick={() => openWorkspace(t)}
+                      className='cursor-pointer transition-colors hover:bg-muted/30'
+                    >
+                      <TableCell className='whitespace-nowrap'>
+                        <span className='font-mono text-xs font-black text-foreground'>
+                          {t.ticket_number}
+                        </span>
+                        <span className='block text-[11px] text-muted-foreground'>
+                          {formatRiyadhDate(t.created_at)}
+                        </span>
+                      </TableCell>
+
+                      <TableCell>
+                        <div className='flex items-center gap-2.5'>
+                          <Avatar className='size-8 shrink-0 border border-border'>
+                            {t.employee?.personal_image ? (
+                              <AvatarImage src={t.employee.personal_image} alt={empName} />
+                            ) : null}
+                            <AvatarFallback className='bg-[#ffe2ce] text-[11px] font-extrabold text-[#212121] dark:bg-[#e15200]/25 dark:text-[#ff8d4c]'>
+                              {t.employee?.name ? t.employee.name.slice(0, 2) : <User className='size-3.5' />}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className='min-w-0'>
+                            <p className='truncate text-sm font-bold text-foreground'>{empName}</p>
+                            {t.employee?.key_number && (
+                              <span className='font-mono text-[11px] text-muted-foreground'>
+                                مفتاح #{t.employee.key_number}
                               </span>
                             )}
-                          </TableCell>
-                          <TableCell className='text-center'>
-                            <div className='flex items-center justify-center gap-1'>
-                              <Button
-                                variant='ghost'
-                                size='icon'
-                                onClick={() => handleOpenEdit(t)}
-                                className='h-8 w-8 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30'
-                              >
-                                <Icons.edit className='h-4 w-4' />
-                              </Button>
-                              <Button
-                                variant='ghost'
-                                size='icon'
-                                onClick={() => handleDelete(t.id)}
-                                className='h-8 w-8 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30'
-                              >
-                                <Icons.trash className='h-4 w-4' />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Modal / Sheet */}
-        <Sheet open={modalOpen} onOpenChange={setModalOpen}>
-          <SheetContent className='sm:max-w-lg w-full p-0 flex flex-col'>
-            <SheetHeader className='p-6'>
-              <SheetTitle>
-                {editingTicket
-                  ? `تعديل التذكرة #${editingTicket.ticket_number}`
-                  : 'فتح تذكرة دعم جديدة'}
-              </SheetTitle>
-              <SheetDescription>أدخل تفاصيل التذكرة وتصنيف المشكلة ومستوى الأولوية</SheetDescription>
-            </SheetHeader>
-
-            <form onSubmit={handleSubmit} className='flex-1 flex flex-col min-h-0'>
-              <div className='flex-1 overflow-y-auto px-6 py-5 space-y-4'>
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>
-                    المندوب صاحب المشكلة (اختياري)
-                  </Label>
-                  <EmployeeSearchSelect
-                    employees={employees}
-                    value={employeeId}
-                    onChange={(val) => setEmployeeId(val || '')}
-                    placeholder='اختر المندوب (اختياري - اكتب أول حرفين)...'
-                  />
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>
-                    موضوع التذكرة *
-                  </Label>
-                  <Input
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                    placeholder='مثال: مشكلة في صرف مستحقات الأسبوع الماضي'
-                    required
-                  />
-                </div>
-
-                <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-medium text-muted-foreground'>التصنيف *</Label>
-                    <Select value={category} onValueChange={(val) => setCategory(val || '')}>
-                      <SelectTrigger className='w-full'>
-                        <SelectValue placeholder='التصنيف' />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value='OPERATIONAL'>تشغيلي / طلبات</SelectItem>
-                        <SelectItem value='FINANCIAL'>مالي / مستحقات</SelectItem>
-                        <SelectItem value='VEHICLE'>مركبات ودبابات</SelectItem>
-                        <SelectItem value='APPLICATION'>تطبيق ونظام</SelectItem>
-                        <SelectItem value='OTHER'>عام / أخرى</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-medium text-muted-foreground'>
-                      مستوى الأولوية
-                    </Label>
-                    <Select value={priority} onValueChange={(val) => setPriority(val || '')}>
-                      <SelectTrigger className='w-full'>
-                        <SelectValue placeholder='الأولوية' />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value='LOW'>منخفض</SelectItem>
-                        <SelectItem value='MEDIUM'>متوسط</SelectItem>
-                        <SelectItem value='HIGH'>عالي</SelectItem>
-                        <SelectItem value='URGENT'>عاجل</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>
-                    تفاصيل الشكوى / البلاغ *
-                  </Label>
-                  <Textarea
-                    placeholder='اشرح المشكلة بالتفصيل...'
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    required
-                    rows={4}
-                  />
-                </div>
-
-                {editingTicket && (
-                  <>
-                    {(() => {
-                      let parsedAttachments: { url: string; type: 'image' | 'video' }[] = [];
-                      if (editingTicket.attachments) {
-                        try {
-                          const arr = JSON.parse(editingTicket.attachments);
-                          if (Array.isArray(arr)) {
-                            parsedAttachments = arr.filter(
-                              (x: any) => x && typeof x.url === 'string'
-                            );
-                          }
-                        } catch {}
-                      }
-                      if (parsedAttachments.length === 0) return null;
-                      return (
-                        <div className='space-y-2'>
-                          <Label className='text-xs font-medium text-muted-foreground'>
-                            مرفقات الشكوى ({parsedAttachments.length})
-                          </Label>
-                          <div className='grid grid-cols-2 gap-2'>
-                            {parsedAttachments.map((att, idx) => (
-                              <div
-                                key={`${att.url}-${idx}`}
-                                className='rounded-lg border overflow-hidden bg-muted/30'
-                              >
-                                {att.type === 'video' ? (
-                                  <video
-                                    src={att.url}
-                                    controls
-                                    preload='metadata'
-                                    className='w-full h-36 object-cover bg-black'
-                                  />
-                                ) : (
-                                  <a
-                                    href={att.url}
-                                    target='_blank'
-                                    rel='noopener noreferrer'
-                                    className='block'
-                                  >
-                                    <img
-                                      src={att.url}
-                                      alt={`مرفق ${idx + 1}`}
-                                      className='w-full h-36 object-cover hover:opacity-90 transition-opacity'
-                                    />
-                                  </a>
-                                )}
-                              </div>
-                            ))}
                           </div>
                         </div>
-                      );
-                    })()}
+                      </TableCell>
 
-                    <div className='space-y-1.5'>
-                      <Label className='text-xs font-medium text-muted-foreground'>
-                        حالة التذكرة
-                      </Label>
-                      <Select value={status} onValueChange={(val) => setStatus(val || '')}>
-                        <SelectTrigger className='w-full'>
-                          <SelectValue placeholder='الحالة' />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value='OPEN'>مفتوحة</SelectItem>
-                          <SelectItem value='IN_PROGRESS'>قيد المعالجة</SelectItem>
-                          <SelectItem value='RESOLVED'>تم الحل</SelectItem>
-                          <SelectItem value='CLOSED'>مغلقة</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+                      <TableCell className='max-w-[260px]'>
+                        <p className='truncate text-sm font-bold text-foreground' title={t.subject}>
+                          {t.subject}
+                        </p>
+                        <p className='truncate text-xs text-muted-foreground' title={t.description}>
+                          {t.description}
+                        </p>
+                      </TableCell>
 
-                    <div className='space-y-1.5'>
-                      <Label className='text-xs font-medium text-muted-foreground'>
-                        الحل / الإجراء المتخذ
-                      </Label>
-                      <Textarea
-                        placeholder='اكتب رد الدعم أو الإجراء الذي تم لحل المشكلة...'
-                        value={resolution}
-                        onChange={(e) => setResolution(e.target.value)}
-                        rows={3}
-                      />
-                    </div>
-                  </>
-                )}
-              </div>
+                      <TableCell className='text-center'>
+                        <Badge variant='outline' className={cn('text-[11px] font-semibold', cat.badgeClass)}>
+                          {cat.label}
+                        </Badge>
+                      </TableCell>
 
-              <SheetFooter className='p-4 border-t bg-muted/20 flex items-center justify-end gap-2'>
-                <Button type='button' variant='outline' onClick={() => setModalOpen(false)}>
-                  إلغاء
-                </Button>
-                <Button
-                  type='submit'
-                  disabled={submitting}
-                  className='bg-sky-600 hover:bg-sky-700 text-white'
-                >
-                  {submitting ? 'جارٍ الحفظ...' : editingTicket ? 'حفظ التعديلات' : 'فتح التذكرة'}
-                </Button>
-              </SheetFooter>
-            </form>
-          </SheetContent>
-        </Sheet>
+                      <TableCell className='text-center'>
+                        <Badge variant='outline' className={cn('text-[11px] font-semibold', pri.badgeClass)}>
+                          <span className={cn('me-1 size-1.5 rounded-full', pri.dotClass)} />
+                          {pri.label}
+                        </Badge>
+                      </TableCell>
+
+                      <TableCell className='text-center'>
+                        <Badge variant='outline' className={cn('text-[11px] font-bold', st.badgeClass)}>
+                          <span className={cn('me-1.5 size-1.5 rounded-full', st.dotClass)} />
+                          {st.shortLabel}
+                        </Badge>
+                      </TableCell>
+
+                      <TableCell className='text-center'>
+                        {nextAction ? (
+                          <Button
+                            type='button'
+                            size='sm'
+                            variant='outline'
+                            disabled={updatingId === t.id}
+                            onClick={(e) => void handleQuickStatus(e, t, nextAction.nextStatus)}
+                            className={cn('h-7 px-2.5 text-xs font-bold', nextAction.toneClass)}
+                          >
+                            {nextAction.label}
+                          </Button>
+                        ) : (
+                          <span className='text-xs font-semibold text-muted-foreground'>
+                            مغلقة ✓
+                          </span>
+                        )}
+                      </TableCell>
+
+                      <TableCell className='text-center'>
+                        <div className='flex items-center justify-center gap-1'>
+                          <Button
+                            type='button'
+                            size='sm'
+                            variant='ghost'
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openWorkspace(t);
+                            }}
+                            className='h-8 gap-1 px-2 text-xs font-bold text-[#e15200] hover:bg-[#e15200]/10'
+                          >
+                            <MessageSquare className='size-3.5' />
+                            <span>{repliesCount > 0 ? repliesCount : 'رد'}</span>
+                          </Button>
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='icon'
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteTarget(t);
+                            }}
+                            className='size-8 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+                            title='حذف'
+                          >
+                            <Trash2 className='size-4' />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
       </div>
+
+      {/* Clean Ticket Conversation & Resolution Workspace */}
+      <TicketWorkspaceSheet
+        ticket={activeTicket}
+        open={workspaceOpen}
+        onOpenChange={setWorkspaceOpen}
+        onUpdated={handleTicketUpdated}
+        onDeleted={handleTicketDeleted}
+      />
+
+      {/* Dedicated Create Ticket Sheet */}
+      <TicketCreateSheet
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        employees={employees}
+        onCreated={() => void fetchTickets()}
+      />
+
+      {/* Safe Delete Confirmation Dialog */}
+      <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent dir='rtl'>
+          <AlertDialogHeader>
+            <AlertDialogTitle>حذف التذكرة {deleteTarget?.ticket_number}؟</AlertDialogTitle>
+            <AlertDialogDescription>
+              هل أنت متأكد من حذف تذكرة &quot;{deleteTarget?.subject}&quot;؟ لا يمكن التراجع عن هذا
+              الإجراء.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className='gap-2 sm:justify-start'>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={() => void handleConfirmDelete()}
+              className='bg-rose-600 text-white hover:bg-rose-700'
+            >
+              {deleting ? 'جارٍ الحذف...' : 'نعم، حذف التذكرة'}
+            </AlertDialogAction>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageContainer>
   );
 }

@@ -631,11 +631,20 @@ export interface LeaveRequest {
   updated_at: string;
 }
 
+export interface TicketHistoryStep {
+  type: 'CREATED' | 'REPLY' | 'STATUS' | 'EMPLOYEE_REPLY' | string;
+  title: string;
+  details?: string;
+  by?: string;
+  at: string;
+}
+
 export interface SupportTicket {
   id: string;
   ticket_number: string;
   employee_id?: string | null;
-  employee?: Employee | null;
+  violation_id?: string | null;
+  employee?: (Partial<Employee> & { id: string; name: string; branch_name?: string }) | null;
   subject: string;
   category: 'OPERATIONAL' | 'FINANCIAL' | 'VEHICLE' | 'APPLICATION' | 'OTHER' | string;
   priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT' | string;
@@ -643,6 +652,10 @@ export interface SupportTicket {
   description: string;
   attachments?: string;
   resolution?: string;
+  replied_by_name?: string;
+  replied_at?: string | null;
+  history_log?: string;
+  reply_message?: string;
   branch_id?: string | null;
   branch?: Branch | null;
   created_at: string;
