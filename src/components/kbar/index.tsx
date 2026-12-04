@@ -1,6 +1,6 @@
 'use client';
 import { navGroups } from '@/config/nav-config';
-import { getNavItemTitle } from '@/config/page-titles';
+import { getNavItemTitle, resolveDashboardHref } from '@/config/page-titles';
 import { useLocale } from '@/components/layout/locale-provider';
 import { KBarAnimator, KBarPortal, KBarPositioner, KBarProvider, KBarSearch } from 'kbar';
 import { Kbd } from '@/components/ui/kbd';
@@ -18,7 +18,7 @@ export default function KBar({ children }: { children: React.ReactNode }) {
   // These action are for the navigation
   const actions = useMemo(() => {
     const navigateTo = (url: string) => {
-      router.push(url);
+      router.push(resolveDashboardHref(url));
     };
 
     const allItems = filteredGroups.flatMap((group) => group.items);

@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import { usePathname } from 'next/navigation';
+import { getPageTitle, normalizeDashboardPath } from '@/config/page-titles';
+import { useLocale } from './locale-provider';
 
 const ROUTE_LABELS_AR: Array<[string, string]> = [
   ['/dashboard/employees', 'الموظفين'],
@@ -36,13 +38,18 @@ const ROUTE_LABELS_AR: Array<[string, string]> = [
   ['/dashboard/work', 'الورديات']
 ];
 
-function getRouteLabel(pathname: string): string {
+function getRouteLabel(pathname: string, locale: 'ar' | 'en'): string {
+  const norm = normalizeDashboardPath(pathname);
+  const direct = getPageTitle(norm === '/' ? '/dashboard' : pathname, locale);
+  if (direct) return direct;
+
   for (const [prefix, label] of ROUTE_LABELS_AR) {
-    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
+    const normPrefix = normalizeDashboardPath(prefix);
+    if (norm === normPrefix || norm.startsWith(`${normPrefix}/`)) {
       return label;
     }
   }
-  return 'لوحة التحكم';
+  return locale === 'en' ? 'Dashboard' : 'لوحة التحكم';
 }
 
 interface DashboardSearchContextValue {
@@ -58,6 +65,7 @@ const DashboardSearchContext = React.createContext<DashboardSearchContextValue |
 
 export function DashboardSearchProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { locale } = useLocale();
   const [query, setQuery] = React.useState('');
   const [customPlaceholder, setCustomPlaceholder] = React.useState<string | null>(null);
   const [hasPageSearch, setHasPageSearch] = React.useState(false);
@@ -76,7 +84,7 @@ export function DashboardSearchProvider({ children }: { children: React.ReactNod
     };
   }, []);
 
-  const pageLabel = React.useMemo(() => getRouteLabel(pathname), [pathname]);
+  const pageLabel = React.useMemo(() => getRouteLabel(pathname, locale), [pathname, locale]);
   const placeholder = customPlaceholder || `ابحث في ${pageLabel}...`;
 
   const value = React.useMemo<DashboardSearchContextValue>(

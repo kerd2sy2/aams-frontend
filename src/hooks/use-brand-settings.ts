@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { settingsApi } from '@/lib/aams/services';
 import { useLocale } from '@/components/layout/locale-provider';
-import { getPageTitle } from '@/config/page-titles';
+import { getPageTitle, isOpsHostClient } from '@/config/page-titles';
 
 const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -38,10 +38,7 @@ export function BrandFaviconSync() {
 
   useIsomorphicLayoutEffect(() => {
     if (typeof document === 'undefined') return;
-    const isOpsHost =
-      window.location.hostname.toLowerCase() ===
-      (process.env.NEXT_PUBLIC_OPS_HOST || 'ops.kerd2sy.com').toLowerCase();
-    const pageTitle = getPageTitle(pathname || '/', locale, isOpsHost);
+    const pageTitle = getPageTitle(pathname || '/', locale, isOpsHostClient());
     const expectedTitle = pageTitle ? `${siteName} - ${pageTitle}` : siteName;
 
     const applyTitle = () => {

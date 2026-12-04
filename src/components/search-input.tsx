@@ -6,11 +6,12 @@ import { Icons } from '@/components/icons';
 import { useLocale } from './layout/locale-provider';
 import { useDashboardSearch } from './layout/dashboard-search-context';
 import { navGroups } from '@/config/nav-config';
+import { getNavItemTitle, resolveDashboardHref } from '@/config/page-titles';
 import { smartMatch } from '@/lib/aams/smart-search';
 
 export default function SearchInput() {
   const router = useRouter();
-  const { t } = useLocale();
+  const { locale } = useLocale();
   const { query, setQuery, placeholder, hasPageSearch } = useDashboardSearch();
 
   const [focused, setFocused] = React.useState(false);
@@ -54,13 +55,13 @@ export default function SearchInput() {
       for (const item of group.items) {
         if (item.items?.length) {
           for (const child of item.items) {
-            const label = t(child.title);
+            const label = getNavItemTitle(child.url, child.title, locale);
             if (smartMatch(q, label, child.title, group.label)) {
               results.push({ label, url: child.url });
             }
           }
         } else if (item.url && item.url !== '#') {
-          const label = t(item.title);
+          const label = getNavItemTitle(item.url, item.title, locale);
           if (smartMatch(q, label, item.title, group.label)) {
             results.push({ label, url: item.url });
           }
@@ -68,7 +69,7 @@ export default function SearchInput() {
       }
     }
     return results.slice(0, 6);
-  }, [query, hasPageSearch, t]);
+  }, [query, hasPageSearch, locale]);
 
   return (
     <div ref={containerRef} className='relative w-full'>
@@ -127,7 +128,7 @@ export default function SearchInput() {
               onClick={() => {
                 setFocused(false);
                 setQuery('');
-                router.push(m.url);
+                router.push(resolveDashboardHref(m.url));
               }}
               className='flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-start text-xs font-semibold text-foreground transition-colors hover:bg-muted'
             >

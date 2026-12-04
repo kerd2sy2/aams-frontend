@@ -4,6 +4,7 @@ import React from 'react';
 import { usePathname } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent } from '@/components/ui/card';
+import { normalizeDashboardPath } from '@/config/page-titles';
 
 const BAR_HEIGHTS = [
   46, 72, 58, 84, 64, 92, 52, 76, 68, 88, 60, 42, 78, 82, 54, 70, 62, 48
@@ -185,12 +186,12 @@ export function DashboardShellSkeleton({
 }: {
   collapsed?: boolean;
 }) {
-  const pathname = usePathname();
-  const isManualEntry = pathname?.startsWith('/dashboard/work/manual-entry');
+  const pathname = normalizeDashboardPath(usePathname() || '');
+  const isManualEntry = pathname.startsWith('/work/manual-entry');
   const isWorkHub =
-    pathname === '/dashboard/work' ||
-    pathname === '/dashboard/work/start' ||
-    pathname === '/dashboard/work/end';
+    pathname === '/work' ||
+    pathname === '/work/start' ||
+    pathname === '/work/end';
 
   return (
     <div

@@ -11,6 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Icons } from '@/components/icons';
 import { authApi, settingsApi } from '@/lib/aams/services';
 import { setAdminUser, setTokens } from '@/lib/aams/auth';
+import { resolveDashboardHref } from '@/config/page-titles';
 import { cn } from '@/lib/utils';
 
 function normalizeDigits(str: string): string {
@@ -58,7 +59,7 @@ export function LoginFormContent({ className, ...props }: React.ComponentProps<'
       setTokens(res.access_token, res.refresh_token);
       setAdminUser(res.admin);
       toast.success(`أهلاً بك، ${res.admin.name}`);
-      window.location.href = '/dashboard';
+      window.location.href = resolveDashboardHref('/dashboard');
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||

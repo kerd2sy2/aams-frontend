@@ -3,7 +3,11 @@
 import * as React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { navGroups } from '@/config/nav-config';
-import { getNavItemTitle } from '@/config/page-titles';
+import {
+  getNavItemTitle,
+  normalizeDashboardPath,
+  resolveDashboardHref
+} from '@/config/page-titles';
 import { Icons } from '@/components/icons';
 import { getAdminUser } from '@/lib/aams/auth';
 import { useLocale } from './locale-provider';
@@ -67,12 +71,6 @@ function filterNavGroups(admin: ReturnType<typeof getAdminUser>): NavGroup[] {
     .filter((group) => group.items.length > 0);
 }
 
-function normalizeDashboardPath(path: string): string {
-  if (path === '/dashboard') return '/';
-  if (path.startsWith('/dashboard/')) return path.slice('/dashboard'.length);
-  return path;
-}
-
 function isRouteActive(pathname: string, url: string, allUrls: string[] = []): boolean {
   const normPath = normalizeDashboardPath(pathname);
   const normUrl = normalizeDashboardPath(url);
@@ -101,33 +99,22 @@ export default function AppSidebar() {
   const isCollapsed = state === 'collapsed' && !isMobile;
   const [admin, setAdmin] = React.useState(() => getAdminUser());
 
-  const resolveTargetUrl = React.useCallback((url: string) => {
-    if (
-      typeof window !== 'undefined' &&
-      window.location.hostname.toLowerCase() ===
-        (process.env.NEXT_PUBLIC_OPS_HOST || 'ops.kerd2sy.com').toLowerCase()
-    ) {
-      return normalizeDashboardPath(url);
-    }
-    return url;
-  }, []);
-
   const navigateTo = React.useCallback(
     (url: string) => {
       if (!url || url === '#') return;
-      const target = resolveTargetUrl(url);
+      const target = resolveDashboardHref(url);
       if (pathname === target) return;
       router.push(target);
     },
-    [pathname, router, resolveTargetUrl]
+    [pathname, router]
   );
 
   const prefetchUrl = React.useCallback(
     (url: string) => {
       if (!url || url === '#') return;
-      router.prefetch(resolveTargetUrl(url));
+      router.prefetch(resolveDashboardHref(url));
     },
-    [router, resolveTargetUrl]
+    [router]
   );
 
   // Close mobile drawer automatically whenever the user navigates to a new route

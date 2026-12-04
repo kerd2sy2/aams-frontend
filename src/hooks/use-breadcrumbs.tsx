@@ -2,7 +2,11 @@
 
 import { usePathname } from 'next/navigation';
 import { useMemo } from 'react';
-import { getPageTitle } from '@/config/page-titles';
+import {
+  getPageTitle,
+  isOpsHostClient,
+  resolveDashboardHref
+} from '@/config/page-titles';
 import { useLocale } from '@/components/layout/locale-provider';
 
 type BreadcrumbItem = {
@@ -15,10 +19,11 @@ export function useBreadcrumbs() {
   const { locale } = useLocale();
 
   const breadcrumbs = useMemo(() => {
+    const isOps = isOpsHostClient();
     const segments = pathname.split('/').filter(Boolean);
     return segments.map((segment, index) => {
       const path = `/${segments.slice(0, index + 1).join('/')}`;
-      const unifiedTitle = getPageTitle(path, locale);
+      const unifiedTitle = getPageTitle(path, locale, isOps);
       const fallbackTitle = segment
         .replace(/[-_]/g, ' ')
         .split(' ')
@@ -26,7 +31,7 @@ export function useBreadcrumbs() {
         .join(' ');
       return {
         title: unifiedTitle || fallbackTitle,
-        link: path
+        link: resolveDashboardHref(path)
       } satisfies BreadcrumbItem;
     });
   }, [pathname, locale]);

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { isAuthenticated, setAdminUser, getAdminUser } from '@/lib/aams/auth';
 import { authApi } from '@/lib/aams/services';
 import { DashboardShellSkeleton } from '@/components/aams/dashboard-skeleton';
+import { normalizeDashboardPath } from '@/config/page-titles';
 
 export function AuthGuard({
   children,
@@ -18,8 +19,9 @@ export function AuthGuard({
 
   React.useEffect(() => {
     if (!isAuthenticated()) {
-      const path = typeof window !== 'undefined' ? window.location.pathname : '';
-      const invDetailMatch = path.match(/^\/dashboard\/investigation\/([^/]+)\/([^/]+)$/);
+      const rawPath = typeof window !== 'undefined' ? window.location.pathname : '';
+      const normPath = normalizeDashboardPath(rawPath);
+      const invDetailMatch = normPath.match(/^\/investigation\/([^/]+)\/([^/]+)$/);
       if (invDetailMatch) {
         const type = invDetailMatch[1];
         const id = invDetailMatch[2];

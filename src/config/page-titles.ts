@@ -102,6 +102,24 @@ export const NAV_GROUP_LABELS: Record<string, PageTitleEntry> = {
   النظام: { ar: 'النظام', en: 'System' }
 };
 
+const OPS_HOST = (process.env.NEXT_PUBLIC_OPS_HOST || 'ops.kerd2sy.com').toLowerCase();
+
+export function isOpsHostClient(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.hostname.toLowerCase() === OPS_HOST;
+}
+
+export function normalizeDashboardPath(path: string): string {
+  if (!path) return '/';
+  if (path === '/dashboard') return '/';
+  if (path.startsWith('/dashboard/')) return path.slice('/dashboard'.length);
+  return path;
+}
+
+export function resolveDashboardHref(path: string): string {
+  return isOpsHostClient() ? normalizeDashboardPath(path) : path;
+}
+
 export function getPageTitle(pathname: string, locale: Locale = 'ar', isOpsHost = false): string {
   const cleanPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   if (isOpsHost && cleanPath === '/') {

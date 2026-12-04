@@ -7,6 +7,7 @@ import { SidebarTrigger } from '../ui/sidebar';
 import SearchInput from '../search-input';
 import { NotificationCenter } from '@/features/notifications/components/notification-center';
 import { clearAuth, getAdminUser } from '@/lib/aams/auth';
+import { resolveDashboardHref } from '@/config/page-titles';
 import { startThemeTransition } from '@/lib/theme-transition';
 import { useLocale } from './locale-provider';
 import { Icons } from '../icons';
@@ -102,7 +103,7 @@ export default function Header() {
             <DropdownMenuContent align='end' sideOffset={8} className='min-w-56' dir={dir}>
               <DropdownMenuGroup>
                 <DropdownMenuItem
-                  onClick={() => router.push('/dashboard/profile')}
+                  onClick={() => router.push(resolveDashboardHref('/dashboard/profile'))}
                   className='cursor-pointer gap-2.5 py-2'
                 >
                   <Icons.user className='size-4 text-[#212121] dark:text-[#f5f5f5]' />
