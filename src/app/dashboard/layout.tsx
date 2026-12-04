@@ -6,17 +6,7 @@ import Header from '@/components/layout/header';
 import { InfoSidebar } from '@/components/layout/info-sidebar';
 import { InfobarProvider } from '@/components/ui/infobar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
-import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
-
-export const metadata: Metadata = {
-  title: 'AAMS — نظام متابعة المندوبين',
-  description: 'لوحة تحكم نظام متابعة وإدارة مناديب التوصيل',
-  robots: {
-    index: false,
-    follow: false
-  }
-};
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();

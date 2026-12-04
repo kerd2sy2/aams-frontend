@@ -6,38 +6,46 @@ import ThemeProvider from '@/components/themes/theme-provider';
 import { cn } from '@/lib/utils';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, type Locale } from '@/lib/i18n';
 import type { Metadata, Viewport } from 'next';
-import Script from 'next/script';
 import { cookies } from 'next/headers';
 import NextTopLoader from 'nextjs-toploader';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import '../styles/globals.css';
 
-const META_THEME_COLORS = {
-  light: '#ffffff',
-  dark: '#09090b'
-};
-
-export const metadata: Metadata = {
-  ...(process.env.NEXT_PUBLIC_APP_URL
-    ? { metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL) }
-    : {}),
-  title: {
-    default: 'AAMS - نظام إدارة ومتابعة مناديب التوصيل والأسطول',
-    template: '%s | AAMS'
-  },
-  description:
-    'نظام متكامل لإدارة ومتابعة مناديب التوصيل، الورديات، العهد المالية، وإدارة الأسطول والمركبات.',
-  openGraph: {
-    title: 'AAMS - نظام إدارة ومتابعة مناديب التوصيل والأسطول',
-    description:
-      'نظام متكامل لإدارة ومتابعة مناديب التوصيل، الورديات، العهد المالية، وإدارة الأسطول والمركبات.',
-    siteName: 'AAMS',
-    type: 'website'
+async function fetchBrandSiteName(): Promise<string> {
+  const apiHost = process.env.API_HOST || 'http://127.0.0.1:8081';
+  try {
+    const res = await fetch(`${apiHost}/api/v1/settings/public`, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(1000)
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const name = json?.data?.site_name?.trim();
+      if (name) return name;
+    }
+  } catch {
+    // Fallback silently to default brand name
   }
-};
+  return 'AAMS';
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const siteName = await fetchBrandSiteName();
+  return {
+    title: siteName,
+    description: 'نظام إدارة ومتابعة مناديب التوصيل والأسطول',
+    robots: {
+      index: false,
+      follow: false
+    }
+  };
+}
 
 export const viewport: Viewport = {
-  themeColor: META_THEME_COLORS.light
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#09090b' }
+  ]
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -52,22 +60,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang={locale} dir={dir} suppressHydrationWarning data-theme={themeToApply}>
-      <head>
-        <Script
-          id='theme-color'
-          strategy='beforeInteractive'
-          dangerouslySetInnerHTML={{
-            __html: `
-              try {
-                // Set meta theme color
-                if (localStorage.theme === 'dark' || ((!('theme' in localStorage) || localStorage.theme === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-                  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '${META_THEME_COLORS.dark}')
-                }
-              } catch (_) {}
-            `
-          }}
-        />
-      </head>
       <body className={cn('bg-background font-sans antialiased', fontVariables)}>
         <NextTopLoader color='var(--primary)' showSpinner={false} />
         <NuqsAdapter>
