@@ -36,7 +36,28 @@ export function BrandFaviconSync() {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const pageTitle = getPageTitle(pathname || '/', locale);
-    document.title = pageTitle ? `${siteName} - ${pageTitle}` : siteName;
+    const expectedTitle = pageTitle ? `${siteName} - ${pageTitle}` : siteName;
+
+    const applyTitle = () => {
+      if (document.title !== expectedTitle) {
+        document.title = expectedTitle;
+      }
+    };
+
+    applyTitle();
+
+    // Next.js App Router may re-apply root metadata on same-route Link clicks or RSC refreshes.
+    // Watch <head> so the unified "{siteName} - {pageTitle}" title is always preserved.
+    const observer = new MutationObserver(() => {
+      applyTitle();
+    });
+    observer.observe(document.head, {
+      subtree: true,
+      childList: true,
+      characterData: true
+    });
+
+    return () => observer.disconnect();
   }, [siteName, pathname, locale]);
 
   useEffect(() => {
