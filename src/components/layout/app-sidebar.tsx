@@ -1,8 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { navGroups } from '@/config/nav-config';
 import { getNavItemTitle } from '@/config/page-titles';
 import { Icons } from '@/components/icons';
@@ -90,10 +89,27 @@ function isRouteActive(pathname: string, url: string, allUrls: string[] = []): b
 
 export default function AppSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { dir, locale } = useLocale();
   const { state, isMobile, setOpenMobile } = useSidebar();
   const isCollapsed = state === 'collapsed' && !isMobile;
   const [admin, setAdmin] = React.useState(() => getAdminUser());
+
+  const navigateTo = React.useCallback(
+    (url: string) => {
+      if (!url || url === '#' || pathname === url) return;
+      router.push(url);
+    },
+    [pathname, router]
+  );
+
+  const prefetchUrl = React.useCallback(
+    (url: string) => {
+      if (!url || url === '#') return;
+      router.prefetch(url);
+    },
+    [router]
+  );
 
   // Close mobile drawer automatically whenever the user navigates to a new route
   React.useEffect(() => {
@@ -187,6 +203,8 @@ export default function AppSidebar() {
                       onToggle={() =>
                         setOpenDropdown((prev) => (prev === item.title ? null : item.title))
                       }
+                      onNavigate={navigateTo}
+                      onPrefetch={prefetchUrl}
                       locale={locale}
                       Icon={Icon}
                     />
@@ -198,21 +216,16 @@ export default function AppSidebar() {
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
-                      render={
-                        <Link
-                          href={item.url}
-                          aria-label={itemLabel}
-                          onClick={(e) => {
-                            setOpenDropdown(null);
-                            if (pathname === item.url) {
-                              e.preventDefault();
-                            }
-                          }}
-                        />
-                      }
+                      type='button'
+                      aria-label={itemLabel}
+                      onMouseEnter={() => prefetchUrl(item.url)}
+                      onClick={() => {
+                        setOpenDropdown(null);
+                        navigateTo(item.url);
+                      }}
                       tooltip={itemLabel}
                       isActive={isItemActive}
-                      className={`h-9! w-full! justify-start! gap-2.5 overflow-hidden rounded-xl px-1! font-semibold text-[#212121] transition-colors duration-150 hover:bg-foreground/[0.05] dark:text-[#f5f5f5] ${
+                      className={`h-9! w-full! cursor-pointer justify-start! gap-2.5 overflow-hidden rounded-xl px-1! font-semibold text-[#212121] transition-colors duration-150 hover:bg-foreground/[0.05] dark:text-[#f5f5f5] ${
                         isItemActive
                           ? isCollapsed
                             ? 'bg-transparent!'
@@ -258,6 +271,8 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
   isCollapsed,
   onOpen,
   onToggle,
+  onNavigate,
+  onPrefetch,
   locale,
   Icon
 }: {
@@ -268,6 +283,8 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
   isCollapsed: boolean;
   onOpen: () => void;
   onToggle: () => void;
+  onNavigate: (url: string) => void;
+  onPrefetch: (url: string) => void;
   locale: 'ar' | 'en';
   Icon: React.ComponentType<{ className?: string }>;
 }) {
@@ -298,25 +315,19 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
       >
         {isCollapsed ? (
           <SidebarMenuButton
-            render={
-              <Link
-                href={firstChild.url}
-                aria-label={firstTitle}
-                onClick={(e) => {
-                  if (!isOpen && restChildren.length > 0) {
-                    e.preventDefault();
-                    onOpen();
-                    return;
-                  }
-                  if (pathname === firstChild.url) {
-                    e.preventDefault();
-                  }
-                }}
-              />
-            }
+            type='button'
+            aria-label={firstTitle}
+            onMouseEnter={() => onPrefetch(firstChild.url)}
+            onClick={() => {
+              if (!isOpen && restChildren.length > 0) {
+                onOpen();
+                return;
+              }
+              onNavigate(firstChild.url);
+            }}
             tooltip={collapsedTooltip}
             isActive={highlightMain}
-            className='h-9! w-full! justify-start! gap-2.5 overflow-hidden rounded-xl px-1! transition-colors duration-150 hover:bg-foreground/[0.06] data-[active=true]:bg-transparent!'
+            className='h-9! w-full! cursor-pointer justify-start! gap-2.5 overflow-hidden rounded-xl px-1! transition-colors duration-150 hover:bg-foreground/[0.06] data-[active=true]:bg-transparent!'
           >
             <span
               style={highlightMain ? ACTIVE_ICON_STYLE : undefined}
@@ -375,19 +386,14 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
                     return (
                       <SidebarMenuButton
                         key={`${child.url}-${child.title}`}
-                        render={
-                          <Link
-                            href={child.url}
-                            aria-label={childLabel}
-                            onClick={(e) => {
-                              if (pathname === child.url) e.preventDefault();
-                            }}
-                          />
-                        }
+                        type='button'
+                        aria-label={childLabel}
+                        onMouseEnter={() => onPrefetch(child.url)}
+                        onClick={() => onNavigate(child.url)}
                         tooltip={childLabel}
                         isActive={isChildActive}
                         tabIndex={isOpen ? 0 : -1}
-                        className='h-8! w-full! justify-start! overflow-hidden rounded-lg px-1! transition-colors duration-150 hover:bg-foreground/[0.06] data-[active=true]:bg-transparent!'
+                        className='h-8! w-full! cursor-pointer justify-start! overflow-hidden rounded-lg px-1! transition-colors duration-150 hover:bg-foreground/[0.06] data-[active=true]:bg-transparent!'
                       >
                         <span
                           style={isChildActive ? ACTIVE_ICON_STYLE : undefined}
@@ -412,17 +418,16 @@ const CollapsibleNavItem = React.memo(function CollapsibleNavItem({
                     <SidebarMenuSubItem key={child.title}>
                       <SidebarMenuSubButton
                         render={
-                          <Link
-                            href={child.url}
+                          <button
+                            type='button'
                             aria-label={childLabel}
-                            onClick={(e) => {
-                              if (pathname === child.url) e.preventDefault();
-                            }}
+                            onMouseEnter={() => onPrefetch(child.url)}
+                            onClick={() => onNavigate(child.url)}
                           />
                         }
                         isActive={isRouteActive(pathname, child.url, allNavUrls)}
                         tabIndex={isOpen ? 0 : -1}
-                        className='rounded-lg transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground data-[active=true]:bg-foreground/[0.08] data-[active=true]:font-bold data-[active=true]:text-foreground'
+                        className='w-full cursor-pointer rounded-lg text-start transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground data-[active=true]:bg-foreground/[0.08] data-[active=true]:font-bold data-[active=true]:text-foreground'
                       >
                         <span className='truncate whitespace-nowrap'>{childLabel}</span>
                       </SidebarMenuSubButton>
