@@ -5,6 +5,7 @@ import { ActiveThemeProvider } from '../themes/active-theme';
 import QueryProvider from './query-provider';
 import { LocaleProvider } from './locale-provider';
 import { ErrorCapture } from '@/components/aams/error-capture';
+import { BrandFaviconSync } from '@/hooks/use-brand-settings';
 import type { Locale } from '@/lib/i18n';
 
 export default function Providers({
@@ -21,6 +22,7 @@ export default function Providers({
       <ActiveThemeProvider initialTheme={activeThemeValue}>
         <LocaleProvider initialLocale={initialLocale}>
           <QueryProvider>
+            <BrandFaviconSync />
             <ErrorCapture />
             {children}
           </QueryProvider>

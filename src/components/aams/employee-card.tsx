@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { getWhatsAppURL } from '@/lib/utils';
 import { Code128Barcode, QRCodeImage } from '@/components/aams/employee-codes';
 import { Icons } from '@/components/icons';
+import { useBrandSettings } from '@/hooks/use-brand-settings';
 
 interface EmployeeCardProps {
   employee: Employee;
@@ -36,6 +37,7 @@ const loadImageAsDataURL = async (url: string): Promise<string | null> => {
 
 export function EmployeeCard({ employee, barcodeData, qrCodeData }: EmployeeCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const { logoUrl: brandLogo, siteName: brandName } = useBrandSettings();
 
   const handlePrint = () => {
     setTimeout(() => {
@@ -200,7 +202,7 @@ export function EmployeeCard({ employee, barcodeData, qrCodeData }: EmployeeCard
             <div className='flex items-center gap-2.5'>
               <div className='flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-white p-1'>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src='/logo.png' alt='AAMS' className='h-full w-full object-contain' />
+                <img src={brandLogo} alt={brandName} className='h-full w-full object-contain' />
               </div>
               <div>
                 <h3 className='text-base font-extrabold tracking-wide text-white'>AAMS</h3>

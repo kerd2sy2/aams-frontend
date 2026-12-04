@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { employeeApi, investigationApi } from '@/lib/aams/services';
+import { useBrandSettings } from '@/hooks/use-brand-settings';
 import { getAdminUser } from '@/lib/aams/auth';
 import type { Employee, InvestigationResponse } from '@/types/aams';
 import { Icons } from '@/components/icons';
@@ -233,6 +234,7 @@ export function InvestigationPageContent({
 }: InvestigationPageContentProps) {
   const router = useRouter();
   const { t, dir } = useLocale();
+  const { logoUrl: brandLogo } = useBrandSettings();
   const currentAdmin = useMemo(() => getAdminUser(), []);
 
   const queryClient = useQueryClient();
@@ -681,7 +683,7 @@ export function InvestigationPageContent({
             <div className='flex items-center gap-3 shrink-0' dir='ltr'>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src='/logo.png'
+                src={brandLogo}
                 alt='AAMS LOGISTICS'
                 className='h-14 w-auto object-contain shrink-0'
               />
@@ -725,7 +727,7 @@ export function InvestigationPageContent({
             <div className='flex items-center gap-3 shrink-0' dir='ltr'>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src='/logo.png'
+                src={brandLogo}
                 alt='AAMS LOGISTICS'
                 className='h-12 w-auto object-contain shrink-0'
               />
@@ -1466,7 +1468,7 @@ export function InvestigationPageContent({
                 >
                   <div className='flex flex-col items-center justify-center opacity-[0.08]'>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src='/logo.png' alt='' className='w-32 h-32 object-contain' />
+                    <img src={brandLogo} alt='' className='w-32 h-32 object-contain' />
                     <span className='text-6xl sm:text-7xl font-black tracking-[0.16em] text-slate-950 font-sans leading-none mt-3 pl-[0.16em] block'>
                       AAMS
                     </span>
@@ -1925,7 +1927,7 @@ export function InvestigationPageContent({
         >
           <div className='flex flex-col items-center justify-center opacity-[0.08]'>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src='/logo.png' alt='' className='w-32 h-32 object-contain' />
+            <img src={brandLogo} alt='' className='w-32 h-32 object-contain' />
             <span className='text-6xl sm:text-7xl font-black tracking-[0.16em] text-slate-950 font-sans leading-none mt-3 pl-[0.16em] block'>
               AAMS
             </span>
