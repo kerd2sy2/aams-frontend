@@ -150,7 +150,7 @@ export function ManualEntryPageSkeleton() {
       </div>
       <div className='flex flex-1 flex-col overflow-hidden rounded-[22px] border border-border bg-card lg:grid lg:h-[calc(100vh-154px)] lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[270px_minmax(0,1fr)]'>
         <div className='border-b border-border/70 lg:border-b-0 lg:border-e'>
-          <div className='flex gap-1.5 border-b border-border/70 px-3 py-2.5'>
+          <div className='flex h-[57px] items-center gap-1.5 border-b border-border/70 px-3'>
             <Skeleton className='h-7 flex-1 rounded-full' />
             <Skeleton className='h-7 flex-1 rounded-full' />
             <Skeleton className='h-7 flex-1 rounded-full' />

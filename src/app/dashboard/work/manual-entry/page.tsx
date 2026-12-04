@@ -1057,8 +1057,8 @@ export default function ManualOrdersEntryPage() {
               selectedEmployee ? 'hidden lg:flex' : 'flex flex-1'
             )}
           >
-            {/* Roster Filter Pills */}
-            <div className='flex items-center gap-1 border-b border-border/70 px-2.5 py-2'>
+            {/* Roster Filter Pills (Matches Workspace Header Height) */}
+            <div className='flex h-[57px] shrink-0 items-center gap-1 border-b border-border/70 px-2.5'>
               {(
                 [
                   { id: 'all', label: 'الكل', count: rosterSummary.all },
@@ -1073,7 +1073,7 @@ export default function ManualOrdersEntryPage() {
                     type='button'
                     onClick={() => setRosterFilter(tab.id)}
                     className={cn(
-                      'flex flex-1 cursor-pointer items-center justify-center gap-0.5 rounded-full px-1.5 py-1 text-[10px] font-bold whitespace-nowrap transition-all',
+                      'flex flex-1 cursor-pointer items-center justify-center gap-0.5 rounded-full px-1.5 py-1.5 text-[10px] font-bold whitespace-nowrap transition-all',
                       isActive
                         ? tab.id === 'missing'
                           ? 'bg-red-600 text-white shadow-xs'
@@ -1269,7 +1269,7 @@ export default function ManualOrdersEntryPage() {
             ) : (
               <div className='flex min-h-0 flex-1 flex-col'>
                 {/* Clean Minimal Header: Delegate Avatar + Name + Action Buttons */}
-                <div className='flex flex-wrap items-center justify-between gap-2.5 border-b border-border/70 bg-muted/20 px-4 py-2.5'>
+                <div className='flex min-h-[57px] shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-border/70 bg-muted/20 px-4 py-2'>
                   <div className='flex min-w-0 items-center gap-2.5'>
                     <Avatar className='size-9 shrink-0 border border-border'>
                       <AvatarImage
@@ -1326,19 +1326,6 @@ export default function ManualOrdersEntryPage() {
                       <span>حفظ واعتماد</span>
                     </LoadingButton>
                   </div>
-                </div>
-
-                {/* Vertical Tab Hint Bar */}
-                <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-background/60 px-4 py-1.5 text-[11px] font-semibold text-muted-foreground'>
-                  <span>
-                    ترتيب الإدخال السريع:{' '}
-                    <strong className='text-emerald-600 dark:text-emerald-400'>1. الطلبات</strong> ←{' '}
-                    <strong className='text-sky-600 dark:text-sky-400'>2. المسافات</strong> ←{' '}
-                    <strong className='text-amber-600 dark:text-amber-400'>3. البنزين</strong>
-                  </span>
-                  <span className='rounded-full bg-muted px-2.5 py-0.5 font-mono text-[10px]'>
-                    Tab / Enter = السطر التالي في نفس العمود ↓
-                  </span>
                 </div>
 
                 {/* Clean Proportional Excel-Grade Entry Table Inside the Big Card */}
