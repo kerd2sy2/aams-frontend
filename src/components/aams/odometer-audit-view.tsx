@@ -33,6 +33,10 @@ import {
   SheetFooter
 } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { TableSkeleton } from '@/components/aams/skeletons';
+import { DotLottieReact } from '@lottiefiles/dotlottie-react';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useLocale } from '@/components/layout/locale-provider';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
@@ -269,75 +273,53 @@ export default function OdometerAuditView() {
 
   return (
     <div className='space-y-4 pb-8' dir='rtl'>
-      {/* Clean 1-Line Top Bar + Inline Stats */}
+      {/* Clean Minimal Single-Row Header */}
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5'>
-          <h1 className='text-xl font-black tracking-tight text-foreground'>الموافقات</h1>
-          <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted-foreground'>
-            <span>
-              بانتظار المصادقة{' '}
-              <strong className='font-mono font-extrabold tabular-nums text-[#e15200] dark:text-[#ff8d4c]'>
-                {stats.pending}
-              </strong>
-            </span>
-            <span className='text-border'>|</span>
-            <span>
-              معتمد{' '}
-              <strong className='font-mono font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400'>
-                {stats.reviewed}
-              </strong>
-            </span>
-            <span className='text-border'>|</span>
-            <span>
-              الكل{' '}
-              <strong className='font-mono font-extrabold tabular-nums text-foreground'>
-                {stats.total}
-              </strong>
-            </span>
-            {stats.edited > 0 && (
-              <>
-                <span className='text-border'>|</span>
-                <span>
-                  معدّل{' '}
-                  <strong className='font-mono font-extrabold tabular-nums text-foreground'>
-                    {stats.edited}
-                  </strong>
-                </span>
-              </>
-            )}
-          </div>
+        <div>
+          <h1 className='text-lg font-black tracking-tight text-foreground'>
+            الموافقات وتدقيق العدادات
+          </h1>
+          <p className='text-xs font-medium text-muted-foreground'>
+            مراجعة صور العدادات، مطابقة المسافات والطلبات، ومصادقة الشفتات المكتملة
+          </p>
         </div>
 
-        {/* Compact Single-Row Filters (Search is in Header) */}
+        {/* Sleek Controls */}
         <div className='flex flex-wrap items-center gap-2'>
-          <select
-            aria-label='الحالة'
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as 'all' | 'pending' | 'reviewed')}
-            className='h-10 rounded-xl border border-input bg-card px-3 text-xs font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg'
-          >
-            <option value='pending'>بانتظار المصادقة ({stats.pending})</option>
-            <option value='all'>كل الحالات ({stats.total})</option>
-            <option value='reviewed'>مصادق عليه ({stats.reviewed})</option>
-          </select>
-
-          <select
-            aria-label='الفترة'
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value as 'today' | '7days' | 'month' | 'all')}
-            className='h-10 rounded-xl border border-input bg-card px-3 text-xs font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg'
-          >
-            <option value='all'>كل الفترات</option>
-            <option value='today'>اليوم</option>
-            <option value='7days'>آخر 7 أيام</option>
-            <option value='month'>الشهر الحالي</option>
-          </select>
+          {/* Date Period Pills */}
+          <div className='inline-flex items-center rounded-xl border border-border bg-card p-1'>
+            {(
+              [
+                { key: 'all', label: 'الكل' },
+                { key: 'today', label: 'اليوم' },
+                { key: '7days', label: '7 أيام' },
+                { key: 'month', label: 'الشهر' }
+              ] as const
+            ).map((d) => (
+              <button
+                key={d.key}
+                type='button'
+                onClick={() => setDateFilter(d.key)}
+                className={cn(
+                  'h-7 cursor-pointer rounded-lg px-2.5 text-xs font-bold transition-all',
+                  dateFilter === d.key
+                    ? 'bg-[#212121] text-white dark:bg-[#f5f5f5] dark:text-[#141416]'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
 
           <Button
             variant={editedOnly ? 'default' : 'outline'}
             size='sm'
             onClick={() => setEditedOnly(!editedOnly)}
-            className='gap-1.5 text-xs'
+            className={cn(
+              'h-9 gap-1.5 rounded-xl text-xs font-bold',
+              editedOnly && 'bg-[#e15200] text-white hover:bg-[#c84800]'
+            )}
           >
             <IconEdit className='size-3.5' />
             <span>المعدّل فقط</span>
@@ -348,258 +330,370 @@ export default function OdometerAuditView() {
             size='icon'
             onClick={() => refetch()}
             disabled={isLoading}
+            className='size-9 rounded-xl bg-card'
             title='تحديث'
           >
-            <IconRefresh className={`size-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <IconRefresh className={cn('size-4', isLoading && 'animate-spin')} />
           </Button>
         </div>
       </div>
 
-      {/* Main Clean Table */}
-      <Card className='overflow-hidden border-border py-0 shadow-none'>
-        <CardContent className='p-0'>
-          <div className='overflow-x-auto'>
-            <Table>
-              <TableHeader>
-                <TableRow className='bg-muted/40 hover:bg-muted/40'>
-                  <TableHead className='text-right'>المندوب والفرع</TableHead>
-                  <TableHead className='text-right'>الدباب</TableHead>
-                  <TableHead className='text-center'>عداد البداية</TableHead>
-                  <TableHead className='text-center'>عداد النهاية</TableHead>
-                  <TableHead className='text-center'>المسافة والطلبات</TableHead>
-                  <TableHead className='text-center'>الحالة</TableHead>
-                  <TableHead className='text-center'>الإجراءات</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className='h-32 text-center text-muted-foreground'>
-                      جاري تحميل بيانات الشفتات والعدادات...
-                    </TableCell>
-                  </TableRow>
-                ) : filteredSessions.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className='h-32 text-center text-muted-foreground'>
-                      لا توجد شفتات مطابقة لمعايير البحث الحالية
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredSessions.map((session) => {
-                    return (
-                      <TableRow key={session.id} className='hover:bg-muted/30 transition-colors'>
-                        {/* Employee & Branch */}
-                        <TableCell>
-                          <div className='font-semibold text-foreground'>
-                            {session.employee_name || session.employee?.name || 'مندوب غير محدد'}
-                          </div>
-                          <div className='text-xs text-muted-foreground mt-0.5 flex items-center gap-2'>
-                            <span>
-                              هوية: {session.national_id || session.employee?.national_id || '—'}
+      {/* Unified Corbel Bento Metric Strip (Clickable Status Filter) */}
+      <div className='grid grid-cols-2 overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)] lg:grid-cols-4 lg:divide-x lg:divide-x-reverse lg:divide-border/60'>
+        {[
+          {
+            key: 'pending' as const,
+            label: 'بانتظار المصادقة',
+            sub: 'تحتاج مراجعة المشرف',
+            value: stats.pending,
+            dot: 'bg-[#e15200]',
+            valueCls: 'text-[#e15200] dark:text-[#ff8d4c]',
+            icon: IconClock
+          },
+          {
+            key: 'reviewed' as const,
+            label: 'مصادق عليه',
+            sub: 'معتمد ومحفوظ',
+            value: stats.reviewed,
+            dot: 'bg-emerald-500',
+            valueCls: 'text-emerald-600 dark:text-emerald-400',
+            icon: IconCheck
+          },
+          {
+            key: 'all' as const,
+            label: 'إجمالي الشفتات',
+            sub: 'ضمن الفترة المختارة',
+            value: stats.total,
+            dot: 'bg-sky-500',
+            valueCls: 'text-foreground',
+            icon: IconGauge
+          },
+          {
+            key: 'edited' as const,
+            label: 'معدّل من المشرف',
+            sub: 'تم تصحيح قراءاته',
+            value: stats.edited,
+            dot: 'bg-violet-500',
+            valueCls: 'text-violet-600 dark:text-violet-400',
+            icon: IconEdit
+          }
+        ].map((item) => {
+          const active =
+            item.key === 'edited' ? editedOnly : !editedOnly && statusFilter === item.key;
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.key}
+              type='button'
+              onClick={() => {
+                if (item.key === 'edited') {
+                  setEditedOnly((prev) => !prev);
+                } else {
+                  setEditedOnly(false);
+                  setStatusFilter(item.key);
+                }
+              }}
+              className={cn(
+                'group relative flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-start transition-colors hover:bg-muted/35',
+                active && 'bg-muted/30'
+              )}
+            >
+              {active && <span className='absolute inset-x-0 bottom-0 h-0.5 bg-[#e15200]' />}
+              <div className='min-w-0'>
+                <div className='flex items-center gap-1.5'>
+                  <span className={cn('size-2 shrink-0 rounded-full', item.dot)} />
+                  <span className='truncate text-xs font-bold text-muted-foreground'>
+                    {item.label}
+                  </span>
+                </div>
+                <div className='mt-1 flex items-baseline gap-2'>
+                  <span
+                    className={cn(
+                      'font-mono text-2xl font-black leading-none tabular-nums',
+                      item.valueCls
+                    )}
+                  >
+                    {item.value}
+                  </span>
+                  <span className='truncate text-[11px] font-medium text-muted-foreground/80'>
+                    {item.sub}
+                  </span>
+                </div>
+              </div>
+              <Icon className='size-4 shrink-0 text-muted-foreground/45 transition-colors group-hover:text-foreground/70' />
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main Content: Skeleton / Lottie Empty State / Crisp Table */}
+      {isLoading ? (
+        <TableSkeleton rows={6} />
+      ) : filteredSessions.length === 0 ? (
+        <div className='flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/80 bg-card px-6 py-14 text-center shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
+          <div className='size-52'>
+            <DotLottieReact src='/animations/empty_invoices.lottie' loop autoplay />
+          </div>
+          <div className='space-y-1'>
+            <p className='text-base font-extrabold text-foreground'>
+              {statusFilter === 'pending' && !editedOnly && !search.trim()
+                ? 'لا توجد موافقات معلّقة حالياً'
+                : 'لا توجد شفتات مطابقة للفلتر الحالي'}
+            </p>
+            <p className='text-xs font-medium text-muted-foreground'>
+              {statusFilter === 'pending' && !editedOnly && !search.trim()
+                ? 'رائع! جميع شفتات المناديب المكتملة تمت مراجعتها والمصادقة عليها'
+                : 'جرّب تغيير الفترة الزمنية أو عرض كل الحالات لعرض الشفتات السابقة'}
+            </p>
+          </div>
+          {(statusFilter !== 'all' || editedOnly || dateFilter !== 'all') && (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              onClick={() => {
+                setStatusFilter('all');
+                setEditedOnly(false);
+                setDateFilter('all');
+              }}
+              className='mt-1 h-9 rounded-xl px-4 text-xs font-bold'
+            >
+              عرض كل الشفتات
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className='overflow-x-auto rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
+          <Table>
+            <TableHeader>
+              <TableRow className='border-b border-border/70 bg-muted/30 hover:bg-muted/30'>
+                <TableHead className='py-3 text-right text-xs font-extrabold'>المندوب والفرع</TableHead>
+                <TableHead className='py-3 text-right text-xs font-extrabold'>الدباب</TableHead>
+                <TableHead className='py-3 text-center text-xs font-extrabold'>عداد البداية</TableHead>
+                <TableHead className='py-3 text-center text-xs font-extrabold'>عداد النهاية</TableHead>
+                <TableHead className='py-3 text-center text-xs font-extrabold'>المسافة والطلبات</TableHead>
+                <TableHead className='py-3 text-center text-xs font-extrabold'>الحالة</TableHead>
+                <TableHead className='py-3 text-center text-xs font-extrabold'>الإجراءات</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredSessions.map((session) => {
+                const empName = session.employee_name || session.employee?.name || 'مندوب غير محدد';
+                return (
+                  <TableRow
+                    key={session.id}
+                    className='border-b border-border/50 transition-colors hover:bg-muted/30'
+                  >
+                    {/* Employee & Branch */}
+                    <TableCell className='py-3.5'>
+                      <div className='flex items-center gap-2.5'>
+                        <Avatar className='size-9 shrink-0 border border-border'>
+                          <AvatarFallback className='bg-[#ffe2ce] text-xs font-extrabold text-[#212121] dark:bg-[#e15200]/25 dark:text-[#ff8d4c]'>
+                            {empName.slice(0, 2)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className='min-w-0'>
+                          <div className='flex items-center gap-1.5'>
+                            <span className='truncate text-sm font-extrabold text-foreground'>
+                              {empName}
                             </span>
                             {(session.branch_name || session.employee?.branch?.name) && (
-                              <Badge variant='outline' className='text-[10px] px-1 py-0'>
+                              <Badge variant='outline' className='px-1.5 py-0 text-[10px] font-semibold'>
                                 {session.branch_name || session.employee?.branch?.name}
                               </Badge>
                             )}
                           </div>
-                          <div className='text-[11px] text-muted-foreground mt-1 flex items-center gap-1'>
-                            <IconCalendar className='h-3 w-3' />
-                            {new Date(session.start_time).toLocaleDateString('ar-SA')}{' '}
-                            {new Date(session.start_time).toLocaleTimeString('ar-SA', {
-                              hour: '2-digit',
-                              minute: '2-digit'
-                            })}
+                          <div className='mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground'>
+                            <IconCalendar className='size-3 shrink-0' />
+                            <span>
+                              {new Date(session.start_time).toLocaleDateString('ar-SA')}{' '}
+                              {new Date(session.start_time).toLocaleTimeString('ar-SA', {
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })}
+                            </span>
                           </div>
-                        </TableCell>
+                        </div>
+                      </div>
+                    </TableCell>
 
-                        {/* Motorcycle */}
-                        <TableCell>
-                          <div className='flex flex-col gap-1'>
-                            <div className='flex items-center gap-1.5 text-xs'>
-                              <Badge variant='secondary' className='text-xs font-mono font-bold'>
-                                {session.motorcycle_number ||
-                                  session.employee?.motorcycle_number ||
-                                  '—'}
-                              </Badge>
-                            </div>
-                          </div>
-                        </TableCell>
+                    {/* Motorcycle */}
+                    <TableCell className='py-3.5'>
+                      <Badge variant='secondary' className='font-mono text-xs font-bold'>
+                        {session.motorcycle_number || session.employee?.motorcycle_number || '—'}
+                      </Badge>
+                    </TableCell>
 
-                        {/* Start KM & Photo */}
-                        <TableCell className='text-center'>
-                          <div className='font-bold text-foreground font-mono'>
-                            {session.start_km.toLocaleString()} كم
+                    {/* Start KM & Photo */}
+                    <TableCell className='py-3.5 text-center'>
+                      <div className='font-mono text-sm font-bold text-foreground'>
+                        {session.start_km.toLocaleString()} <span className='text-[11px] font-normal text-muted-foreground'>كم</span>
+                      </div>
+                      {session.original_start_km &&
+                        session.original_start_km !== session.start_km && (
+                          <span className='block text-[10px] text-muted-foreground line-through'>
+                            الأصل: {session.original_start_km}
+                          </span>
+                        )}
+                      {session.start_km_image ? (
+                        <Button
+                          variant='outline'
+                          size='xs'
+                          onClick={() =>
+                            setPreviewImage({
+                              url: session.start_km_image!,
+                              title: 'صورة عداد البداية',
+                              reading: session.start_km,
+                              employeeName: empName
+                            })
+                          }
+                          className='mt-1.5 gap-1 rounded-lg border-sky-200 text-xs text-sky-700 hover:bg-sky-50 dark:border-sky-900 dark:text-sky-300'
+                        >
+                          <IconPhoto className='size-3.5' />
+                          الصورة
+                        </Button>
+                      ) : (
+                        <span className='mt-1 block text-[11px] text-muted-foreground'>بدون صورة</span>
+                      )}
+                    </TableCell>
+
+                    {/* End KM & Photo */}
+                    <TableCell className='py-3.5 text-center'>
+                      {session.status === 'COMPLETED' || Boolean(session.end_time) ? (
+                        <>
+                          <div className='font-mono text-sm font-bold text-foreground'>
+                            {session.end_km.toLocaleString()} <span className='text-[11px] font-normal text-muted-foreground'>كم</span>
                           </div>
-                          {session.original_start_km &&
-                            session.original_start_km !== session.start_km && (
-                              <span className='text-[10px] text-muted-foreground line-through block'>
-                                الأصل: {session.original_start_km}
+                          {session.original_end_km &&
+                            session.original_end_km !== session.end_km && (
+                              <span className='block text-[10px] text-muted-foreground line-through'>
+                                الأصل: {session.original_end_km}
                               </span>
                             )}
-                          {session.start_km_image ? (
+                          {session.end_km_image ? (
                             <Button
                               variant='outline'
                               size='xs'
                               onClick={() =>
                                 setPreviewImage({
-                                  url: session.start_km_image!,
-                                  title: 'صورة عداد البداية',
-                                  reading: session.start_km,
-                                  employeeName:
-                                    session.employee_name || session.employee?.name || ''
+                                  url: session.end_km_image!,
+                                  title: 'صورة عداد النهاية',
+                                  reading: session.end_km,
+                                  employeeName: empName
                                 })
                               }
-                              className='mt-1.5 text-xs gap-1 text-primary border-primary/30 hover:bg-primary/10'
+                              className='mt-1.5 gap-1 rounded-lg border-emerald-200 text-xs text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:text-emerald-300'
                             >
-                              <IconPhoto className='h-3.5 w-3.5' />
-                              عرض الصورة
+                              <IconPhoto className='size-3.5' />
+                              الصورة
                             </Button>
                           ) : (
-                            <span className='text-[11px] text-muted-foreground block mt-1'>
-                              لا توجد صورة
-                            </span>
+                            <span className='mt-1 block text-[11px] text-muted-foreground'>بدون صورة</span>
                           )}
-                        </TableCell>
+                        </>
+                      ) : (
+                        <Badge
+                          variant='outline'
+                          className='border-amber-500/30 text-xs text-amber-600'
+                        >
+                          الشفت قائم الآن
+                        </Badge>
+                      )}
+                    </TableCell>
 
-                        {/* End KM & Photo */}
-                        <TableCell className='text-center'>
-                          {session.status === 'COMPLETED' || Boolean(session.end_time) ? (
-                            <>
-                              <div className='font-bold text-foreground font-mono'>
-                                {session.end_km.toLocaleString()} كم
-                              </div>
-                              {session.original_end_km &&
-                                session.original_end_km !== session.end_km && (
-                                  <span className='text-[10px] text-muted-foreground line-through block'>
-                                    الأصل: {session.original_end_km}
-                                  </span>
-                                )}
-                              {session.end_km_image ? (
-                                <Button
-                                  variant='outline'
-                                  size='xs'
-                                  onClick={() =>
-                                    setPreviewImage({
-                                      url: session.end_km_image!,
-                                      title: 'صورة عداد النهاية',
-                                      reading: session.end_km,
-                                      employeeName:
-                                        session.employee_name || session.employee?.name || ''
-                                    })
-                                  }
-                                  className='mt-1.5 text-xs gap-1 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10'
-                                >
-                                  <IconPhoto className='h-3.5 w-3.5' />
-                                  عرض الصورة
-                                </Button>
-                              ) : (
-                                <span className='text-[11px] text-muted-foreground block mt-1'>
-                                  لا توجد صورة
-                                </span>
-                              )}
-                            </>
-                          ) : (
-                            <Badge
-                              variant='outline'
-                              className='text-amber-500 border-amber-500/30 text-xs'
-                            >
-                              الشفت قائم الآن
-                            </Badge>
+                    {/* Distance & Orders */}
+                    <TableCell className='py-3.5 text-center'>
+                      <div className='font-mono text-sm font-black text-[#e15200] dark:text-[#ff8d4c]'>
+                        {session.distance > 0 ? `${session.distance.toFixed(1)} كم` : '—'}
+                      </div>
+                      <div className='mt-0.5 text-xs font-semibold text-foreground'>
+                        {session.orders_count} طلب · {session.fuel_cost} ر.س
+                      </div>
+                      {session.original_orders_count &&
+                        session.original_orders_count !== session.orders_count && (
+                          <div className='text-[10px] text-muted-foreground line-through'>
+                            الأصل: {session.original_orders_count}
+                          </div>
+                        )}
+                    </TableCell>
+
+                    {/* Review Status & Supervisor Edit Badges */}
+                    <TableCell className='py-3.5 text-center'>
+                      <div className='flex flex-col items-center gap-1'>
+                        {session.is_reviewed ? (
+                          <Badge
+                            variant='outline'
+                            className='gap-1 border-emerald-200 bg-emerald-50 text-xs font-bold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
+                          >
+                            <IconCheck className='size-3' />
+                            مصادق عليه
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant='outline'
+                            className='gap-1 border-amber-200 bg-amber-50 text-xs font-bold text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300'
+                          >
+                            <IconClock className='size-3' />
+                            بانتظار المصادقة
+                          </Badge>
+                        )}
+
+                        {session.is_edited_by_supervisor && (
+                          <Badge
+                            variant='secondary'
+                            className='gap-1 border-violet-200 bg-violet-50 text-[10px] text-violet-700 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-300'
+                          >
+                            <IconEdit className='size-2.5' />
+                            عُدّل بواسطة {session.edited_by_name || 'المشرف'}
+                          </Badge>
+                        )}
+
+                        {session.review_notes && (
+                          <span className='line-clamp-1 max-w-[140px] text-[10px] italic text-muted-foreground'>
+                            &quot;{session.review_notes}&quot;
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+
+                    {/* Actions */}
+                    <TableCell className='py-3.5 text-center'>
+                      <div className='flex items-center justify-center gap-1.5'>
+                        {(session.start_km_image || session.end_km_image) && (
+                          <Button
+                            variant='outline'
+                            size='xs'
+                            onClick={() => setComparisonSession(session)}
+                            title='مقارنة الصورتين جنباً إلى جنب'
+                            className='h-8 gap-1 rounded-lg px-2.5 text-xs font-bold'
+                          >
+                            <IconArrowsDiff className='size-3.5 text-sky-600' />
+                            مقارنة
+                          </Button>
+                        )}
+
+                        <Button
+                          variant={session.is_reviewed ? 'outline' : 'default'}
+                          size='xs'
+                          onClick={() => handleOpenReview(session)}
+                          className={cn(
+                            'h-8 gap-1 rounded-lg px-3 text-xs font-bold',
+                            !session.is_reviewed &&
+                              'bg-[#e15200] text-white hover:bg-[#c84800]'
                           )}
-                        </TableCell>
-
-                        {/* Distance & Orders */}
-                        <TableCell className='text-center'>
-                          <div className='font-bold text-primary font-mono text-sm'>
-                            {session.distance > 0 ? `${session.distance.toFixed(1)} كم` : '—'}
-                          </div>
-                          <div className='text-xs text-foreground font-medium mt-0.5'>
-                            {session.orders_count} طلبات | {session.fuel_cost} ر.س
-                          </div>
-                          {session.original_orders_count &&
-                            session.original_orders_count !== session.orders_count && (
-                              <div className='text-[10px] text-muted-foreground line-through'>
-                                الطلبات الأصلية: {session.original_orders_count}
-                              </div>
-                            )}
-                        </TableCell>
-
-                        {/* Review Status & Supervisor Edit Badges */}
-                        <TableCell className='text-center'>
-                          <div className='flex flex-col items-center gap-1'>
-                            {session.is_reviewed ? (
-                              <Badge className='bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs gap-1'>
-                                <IconCheck className='h-3 w-3' />
-                                مصادق عليه ومحفوظ
-                              </Badge>
-                            ) : (
-                              <Badge
-                                variant='outline'
-                                className='text-amber-500 border-amber-500/30 text-xs gap-1'
-                              >
-                                <IconClock className='h-3 w-3' />
-                                بانتظار مصادقة المشرف ⏳
-                              </Badge>
-                            )}
-
-                            {/* Supervisor modification badge */}
-                            {session.is_edited_by_supervisor && (
-                              <Badge
-                                variant='secondary'
-                                className='bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30 text-[10px] gap-1'
-                              >
-                                <IconEdit className='h-2.5 w-2.5' />
-                                تم التعديل بواسطة {session.edited_by_name || 'المشرف'}
-                              </Badge>
-                            )}
-
-                            {session.review_notes && (
-                              <span className='text-[10px] text-muted-foreground line-clamp-1 max-w-[140px] italic'>
-                                "{session.review_notes}"
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-
-                        {/* Actions */}
-                        <TableCell className='text-center'>
-                          <div className='flex items-center justify-center gap-1.5'>
-                            {/* Side-by-side comparison button */}
-                            {(session.start_km_image || session.end_km_image) && (
-                              <Button
-                                variant='outline'
-                                size='xs'
-                                onClick={() => setComparisonSession(session)}
-                                title='مقارنة الصورتين جنباً إلى جنب'
-                                className='text-xs gap-1'
-                              >
-                                <IconArrowsDiff className='h-3.5 w-3.5 text-blue-500' />
-                                مقارنة
-                              </Button>
-                            )}
-
-                            {/* Review & Edit button */}
-                            <Button
-                              variant={session.is_reviewed ? 'outline' : 'default'}
-                              size='xs'
-                              onClick={() => handleOpenReview(session)}
-                              className='text-xs gap-1'
-                            >
-                              <IconEdit className='h-3.5 w-3.5' />
-                              {session.is_reviewed ? 'تعديل / إعادة تدقيق' : 'مصادقة وتعديل'}
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+                        >
+                          <IconEdit className='size-3.5' />
+                          {session.is_reviewed ? 'تعديل' : 'مصادقة'}
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       {/* ================= DIALOG 1: SINGLE IMAGE PREVIEW ================= */}
       <Dialog open={!!previewImage} onOpenChange={() => setPreviewImage(null)}>
