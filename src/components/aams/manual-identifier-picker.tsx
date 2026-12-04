@@ -129,7 +129,7 @@ export function ManualIdentifierTrigger({
       type='button'
       onClick={onClick}
       className={cn(
-        'group flex h-9 w-full min-w-[160px] cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 text-right transition-all hover:border-[#e15200]/60',
+        'group flex h-9 w-full max-w-[215px] cursor-pointer items-center justify-between gap-1.5 rounded-[8px] border px-2 text-right transition-all hover:border-[#e15200]/60',
         isDifferentFromDefault
           ? 'border-[#e15200]/60 bg-[#e15200]/[0.06]'
           : 'border-input bg-background hover:bg-muted/30'
