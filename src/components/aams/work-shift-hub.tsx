@@ -2,16 +2,23 @@
 
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Bike, KeyRound, Play, Square, Users } from 'lucide-react';
+import { ArrowLeft, Bike, KeyRound, LayoutGrid, Play, Square, Table2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/components/ui/table';
 import { WorkStartView } from '@/components/aams/work-start-view';
 import { WorkEndView } from '@/components/aams/work-end-view';
-import { WorkSkeleton } from '@/components/aams/skeletons';
+import { TableSkeleton, WorkSkeleton } from '@/components/aams/skeletons';
 import { WorkHubCardsGridSkeleton } from '@/components/aams/dashboard-skeleton';
 import { useLocale } from '@/components/layout/locale-provider';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
@@ -30,6 +37,10 @@ type DetectedState =
   | { mode: 'end'; employee: Employee; session: WorkSession };
 
 type StatusFilter = 'all' | 'working' | 'available';
+type ViewMode = 'cards' | 'table';
+
+const CARD_SURFACE =
+  'rounded-[22px] border border-border bg-card shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none';
 
 function extractKeySortValue(keyNum?: string): number {
   const digits = toEnglishDigits(keyNum || '').replace(/\D/g, '');
@@ -53,6 +64,7 @@ export function WorkShiftHub({ initialTab: _initialTab }: { initialTab?: 'start'
       : 'Search by name, key number, plate, or ID...'
   );
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [checking, setChecking] = useState(false);
 
   const { data: allEmployees, isLoading: isLoadingEmployees } = useOfflineQuery<
@@ -197,34 +209,7 @@ export function WorkShiftHub({ initialTab: _initialTab }: { initialTab?: 'start'
             )}
           </div>
 
-          {state.mode === 'idle' ? (
-            <div className='flex flex-wrap items-center gap-2'>
-              {(
-                [
-                  { key: 'all', label: `الكل (${counts.all})` },
-                  { key: 'available', label: `متاح للبدء (${counts.available})` },
-                  { key: 'working', label: `يعمل الآن (${counts.working})` }
-                ] as const
-              ).map((tab) => {
-                const active = statusFilter === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type='button'
-                    onClick={() => setStatusFilter(tab.key)}
-                    className={cn(
-                      'min-h-9 cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all active:scale-[0.98]',
-                      active
-                        ? 'border-[#e15200] bg-[#e15200] text-white'
-                        : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
+          {state.mode !== 'idle' && (
             <Button
               type='button'
               variant='outline'
@@ -244,28 +229,120 @@ export function WorkShiftHub({ initialTab: _initialTab }: { initialTab?: 'start'
         ) : (
           <AnimatePresence mode='wait' initial={false}>
             {state.mode === 'idle' && (
-              <motion.div
+              <motion.section
                 key='idle'
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                className='flex flex-1 flex-col gap-4'
+                className={cn(CARD_SURFACE, 'flex flex-1 flex-col overflow-hidden')}
               >
-                {/* Supervisor Quick-Pick Drivers Grid */}
+                {/* Integrated Unified Toolbar: Status Pills + Cards/Table Switcher */}
+                <div className='flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-3.5'>
+                  <div className='inline-flex flex-wrap items-center gap-0.5 rounded-full bg-muted p-1'>
+                    {(
+                      [
+                        { key: 'all', label: `الكل (${counts.all})` },
+                        { key: 'available', label: `متاح للبدء (${counts.available})` },
+                        { key: 'working', label: `يعمل الآن (${counts.working})` }
+                      ] as const
+                    ).map((tab) => {
+                      const active = statusFilter === tab.key;
+                      return (
+                        <button
+                          key={tab.key}
+                          type='button'
+                          onClick={() => setStatusFilter(tab.key)}
+                          className={cn(
+                            'relative min-h-7 cursor-pointer rounded-full px-3.5 py-0.5 text-xs font-bold transition-colors',
+                            active
+                              ? 'text-white dark:text-[#141416]'
+                              : 'text-muted-foreground hover:text-foreground'
+                          )}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId='work-status-pill'
+                              transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                              className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
+                            />
+                          )}
+                          <span className='relative z-10'>{tab.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className='inline-flex items-center gap-0.5 rounded-full bg-muted p-1'>
+                    <button
+                      type='button'
+                      onClick={() => setViewMode('cards')}
+                      className={cn(
+                        'relative inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-bold transition-colors',
+                        viewMode === 'cards'
+                          ? 'text-white dark:text-[#141416]'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      {viewMode === 'cards' && (
+                        <motion.span
+                          layoutId='work-view-pill'
+                          transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                          className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
+                        />
+                      )}
+                      <LayoutGrid className='relative z-10 size-3.5' />
+                      <span className='relative z-10'>بطاقات</span>
+                    </button>
+
+                    <button
+                      type='button'
+                      onClick={() => setViewMode('table')}
+                      className={cn(
+                        'relative inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-bold transition-colors',
+                        viewMode === 'table'
+                          ? 'text-white dark:text-[#141416]'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      {viewMode === 'table' && (
+                        <motion.span
+                          layoutId='work-view-pill'
+                          transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                          className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
+                        />
+                      )}
+                      <Table2 className='relative z-10 size-3.5' />
+                      <span className='relative z-10'>جدول</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Unified Card Body: Loading / Empty / Cards Grid / Table */}
                 {isLoadingDrivers ? (
-                  <WorkHubCardsGridSkeleton count={15} />
+                  viewMode === 'table' ? (
+                    <div className='p-5'>
+                      <TableSkeleton rows={8} />
+                    </div>
+                  ) : (
+                    <div className='p-5'>
+                      <WorkHubCardsGridSkeleton count={15} />
+                    </div>
+                  )
                 ) : visibleDrivers.length === 0 ? (
-                  <Card className='flex flex-1 flex-col justify-center rounded-[20px] border-dashed'>
-                    <CardContent className='flex flex-col items-center justify-center gap-2 py-12 text-center'>
-                      <Users className='size-8 text-muted-foreground/60' />
-                      <p className='text-sm font-bold text-muted-foreground'>
-                        لا يوجد مناديب مطابقون للبحث
-                      </p>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3'>
+                  <div className='flex flex-1 flex-col items-center justify-center gap-2 px-5 py-16 text-center'>
+                    <div className='flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground/50'>
+                      <Users className='size-6' />
+                    </div>
+                    <p className='text-sm font-extrabold text-foreground'>
+                      لا يوجد مناديب مطابقون للبحث
+                    </p>
+                    <p className='text-xs text-muted-foreground'>
+                      جرّب تغيير الفلتر أو البحث بالاسم، المفتاح، أو رقم اللوحة في الأعلى
+                    </p>
+                  </div>
+                ) : viewMode === 'cards' ? (
+                  <div className='grid grid-cols-1 gap-2.5 p-5 sm:grid-cols-2 xl:grid-cols-3'>
                     {visibleDrivers.slice(0, 60).map((emp) => {
                       const isWorking =
                         workingSet.has(String(emp.id)) ||
@@ -280,7 +357,7 @@ export function WorkShiftHub({ initialTab: _initialTab }: { initialTab?: 'start'
                           key={emp.id}
                           type='button'
                           onClick={() => void resolveEmployeeShift(emp)}
-                          className='flex min-h-[74px] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card p-3 text-start transition-all hover:border-[#e15200]/45 hover:bg-muted/35 active:scale-[0.99]'
+                          className='flex min-h-[74px] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border/80 bg-muted/20 p-3 text-start transition-all hover:border-[#e15200]/45 hover:bg-muted/45 active:scale-[0.99]'
                         >
                           <div className='flex min-w-0 items-center gap-3'>
                             <Avatar className='size-11 shrink-0 border border-border'>
@@ -326,8 +403,120 @@ export function WorkShiftHub({ initialTab: _initialTab }: { initialTab?: 'start'
                       );
                     })}
                   </div>
+                ) : (
+                  <div className='flex-1 overflow-x-auto'>
+                    <Table>
+                      <TableHeader>
+                        <TableRow className='border-b border-border/70 bg-muted/35 hover:bg-muted/35'>
+                          <TableHead className='px-5 py-3 text-right text-xs font-extrabold'>
+                            المندوب
+                          </TableHead>
+                          <TableHead className='py-3 text-center text-xs font-extrabold'>
+                            المفتاح
+                          </TableHead>
+                          <TableHead className='py-3 text-center text-xs font-extrabold'>
+                            الدباب
+                          </TableHead>
+                          <TableHead className='py-3 text-center text-xs font-extrabold'>
+                            المعرف
+                          </TableHead>
+                          <TableHead className='py-3 text-center text-xs font-extrabold'>
+                            الحالة
+                          </TableHead>
+                          <TableHead className='px-5 py-3 text-center text-xs font-extrabold'>
+                            الإجراء
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {visibleDrivers.slice(0, 100).map((emp) => {
+                          const isWorking =
+                            workingSet.has(String(emp.id)) ||
+                            Boolean(emp.is_working || emp.is_shift_active);
+                          const initials = emp.name
+                            .split(/\s+/)
+                            .slice(0, 2)
+                            .map((w) => w.charAt(0))
+                            .join('');
+                          return (
+                            <TableRow
+                              key={emp.id}
+                              onClick={() => void resolveEmployeeShift(emp)}
+                              className='cursor-pointer border-b border-border/50 transition-colors hover:bg-muted/30'
+                            >
+                              <TableCell className='px-5 py-3'>
+                                <div className='flex items-center gap-3'>
+                                  <Avatar className='size-9 shrink-0 border border-border'>
+                                    {emp.personal_image ? (
+                                      <AvatarImage src={emp.personal_image} alt={emp.name} />
+                                    ) : null}
+                                    <AvatarFallback className='bg-[#212121] text-xs font-bold text-white dark:bg-[#f5f5f5] dark:text-[#141416]'>
+                                      {initials || 'م'}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <div className='min-w-0'>
+                                    <p className='truncate text-sm font-extrabold text-foreground'>
+                                      {emp.name}
+                                    </p>
+                                    {(emp.phone || emp.national_id) && (
+                                      <p className='font-mono text-[11px] text-muted-foreground'>
+                                        {emp.phone || emp.national_id}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                              </TableCell>
+                              <TableCell className='py-3 text-center'>
+                                {emp.key_number ? (
+                                  <span className='inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 font-mono text-xs font-bold text-foreground'>
+                                    <KeyRound className='size-3 text-[#e15200]' />
+                                    {emp.key_number}
+                                  </span>
+                                ) : (
+                                  <span className='text-xs text-muted-foreground'>—</span>
+                                )}
+                              </TableCell>
+                              <TableCell className='py-3 text-center font-mono text-xs font-bold text-foreground'>
+                                {emp.motorcycle_number || '—'}
+                              </TableCell>
+                              <TableCell className='py-3 text-center font-mono text-xs text-muted-foreground'>
+                                {emp.application_id || '—'}
+                              </TableCell>
+                              <TableCell className='py-3 text-center'>
+                                <Badge
+                                  className={cn(
+                                    'rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+                                    isWorking
+                                      ? 'bg-[#e15200]/15 text-[#e15200] hover:bg-[#e15200]/15 dark:text-[#ff8d4c]'
+                                      : 'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300'
+                                  )}
+                                >
+                                  {isWorking ? 'يعمل الآن' : 'متاح'}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className='px-5 py-3 text-center'>
+                                <Button
+                                  type='button'
+                                  size='sm'
+                                  variant={isWorking ? 'outline' : 'default'}
+                                  className={cn(
+                                    'h-8 rounded-full px-3.5 text-xs font-bold',
+                                    isWorking
+                                      ? 'border-[#e15200]/40 text-[#e15200] hover:bg-[#e15200]/10 dark:text-[#ff8d4c]'
+                                      : 'bg-[#212121] text-white hover:bg-[#e15200] dark:bg-[#f5f5f5] dark:text-[#141416] dark:hover:bg-[#e15200] dark:hover:text-white'
+                                  )}
+                                >
+                                  {isWorking ? 'إدارة الشفت' : 'بدء الدوام'}
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
                 )}
-              </motion.div>
+              </motion.section>
             )}
 
             {state.mode === 'start' && (

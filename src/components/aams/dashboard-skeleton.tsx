@@ -158,16 +158,26 @@ export function WorkHubCardsGridSkeleton({ count = 15 }: { count?: number }) {
 
 export function WorkHubPageSkeleton() {
   return (
-    <div className='flex flex-col gap-4' dir='rtl'>
+    <div className='flex flex-1 flex-col gap-4' dir='rtl'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <Skeleton className='h-7 w-32 rounded-lg' />
-        <div className='flex flex-wrap items-center gap-2'>
-          <Skeleton className='h-9 w-[88px] rounded-full' />
-          <Skeleton className='h-9 w-[116px] rounded-full' />
-          <Skeleton className='h-9 w-[108px] rounded-full' />
-        </div>
       </div>
-      <WorkHubCardsGridSkeleton count={15} />
+      <section className='flex flex-1 flex-col overflow-hidden rounded-[22px] border border-border bg-card shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
+        <div className='flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-3.5'>
+          <div className='inline-flex items-center gap-1 rounded-full bg-muted/70 p-1'>
+            <Skeleton className='h-7 w-20 rounded-full' />
+            <Skeleton className='h-7 w-24 rounded-full' />
+            <Skeleton className='h-7 w-24 rounded-full' />
+          </div>
+          <div className='inline-flex items-center gap-1 rounded-full bg-muted/70 p-1'>
+            <Skeleton className='h-7 w-16 rounded-full' />
+            <Skeleton className='h-7 w-16 rounded-full' />
+          </div>
+        </div>
+        <div className='p-5'>
+          <WorkHubCardsGridSkeleton count={15} />
+        </div>
+      </section>
     </div>
   );
 }
