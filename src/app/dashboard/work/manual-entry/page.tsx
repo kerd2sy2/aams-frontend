@@ -39,7 +39,7 @@ import { useLocale } from '@/components/layout/locale-provider';
 import { smartMatch } from '@/lib/aams/smart-search';
 import { getEmployeeWorkStatus, isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import { toEnglishDigits } from '@/lib/aams/plate-utils';
-import { getOperationalDateRange } from '@/lib/aams/riyadh-time';
+import { getTodayRiyadh } from '@/lib/aams/riyadh-time';
 import { cn } from '@/lib/utils';
 import type { Employee, PaginatedResponse, WorkSessionDetail } from '@/types/aams';
 import {
@@ -221,11 +221,10 @@ function getCompletedEndDayForMonth(monthStr: string): number {
   const [y, m] = monthStr.split('-').map(Number);
   if (!y || !m) return 0;
 
-  // AAMS operational day rolls over at 10:00 AM Riyadh time.
-  // Before 10:00 AM, operational "today" is still yesterday's shift cycle, so completed days end at (operationalToday - 1).
-  const opTodayStr = getOperationalDateRange().startDate;
-  const opYesterdayStr = addDaysToDateStr(opTodayStr, -1);
-  const [opY, opM, opD] = opYesterdayStr.split('-').map(Number);
+  // Strictly up to Riyadh calendar YESTERDAY (e.g. today=6 -> days 1..5, never including today)
+  const todayRiyadhStr = getTodayRiyadh();
+  const yesterdayRiyadhStr = addDaysToDateStr(todayRiyadhStr, -1);
+  const [opY, opM, opD] = yesterdayRiyadhStr.split('-').map(Number);
 
   if (y < opY || (y === opY && m < opM)) {
     return new Date(y, m, 0).getDate();
