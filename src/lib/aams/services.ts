@@ -52,30 +52,6 @@ export const authApi = {
     }>('/login', { login, password });
     return res.data;
   },
-  googleLogin: async (data: { email: string; google_id?: string; token?: string }) => {
-    const res = await apiClient.post<{
-      access_token: string;
-      refresh_token: string;
-      admin: Admin;
-    }>('/auth/google/login', data);
-    return res.data;
-  },
-  linkGoogle: async (data: { email: string; google_id?: string; avatar?: string }) => {
-    const res = await apiClient.post<{
-      message: string;
-      google_email: string;
-      google_avatar?: string;
-      is_google_linked: boolean;
-    }>('/auth/google/link', data);
-    return res.data;
-  },
-  unlinkGoogle: async () => {
-    const res = await apiClient.post<{
-      message: string;
-      is_google_linked: boolean;
-    }>('/auth/google/unlink');
-    return res.data;
-  },
   me: async () => {
     const res = await apiClient.get<Admin>(`/me?_t=${Date.now()}`, {
       headers: {
