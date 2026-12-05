@@ -39,6 +39,7 @@ import { useLocale } from '@/components/layout/locale-provider';
 import { smartMatch } from '@/lib/aams/smart-search';
 import { getEmployeeWorkStatus, isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import { toEnglishDigits } from '@/lib/aams/plate-utils';
+import { getOperationalDateRange } from '@/lib/aams/riyadh-time';
 import { cn } from '@/lib/utils';
 import type { Employee, PaginatedResponse, WorkSessionDetail } from '@/types/aams';
 import {
@@ -216,6 +217,25 @@ function compareEmployeesByKey(a: Employee, b: Employee): number {
   return (a.name || '').localeCompare(b.name || '', 'ar');
 }
 
+function getCompletedEndDayForMonth(monthStr: string): number {
+  const [y, m] = monthStr.split('-').map(Number);
+  if (!y || !m) return 0;
+
+  // AAMS operational day rolls over at 10:00 AM Riyadh time.
+  // Before 10:00 AM, operational "today" is still yesterday's shift cycle, so completed days end at (operationalToday - 1).
+  const opTodayStr = getOperationalDateRange().startDate;
+  const opYesterdayStr = addDaysToDateStr(opTodayStr, -1);
+  const [opY, opM, opD] = opYesterdayStr.split('-').map(Number);
+
+  if (y < opY || (y === opY && m < opM)) {
+    return new Date(y, m, 0).getDate();
+  }
+  if (y === opY && m === opM) {
+    return Math.max(0, opD);
+  }
+  return 0;
+}
+
 function generateMonthRows(
   monthStr: string,
   sessionsMap?: Map<string, WorkSessionDetail[]>,
@@ -224,26 +244,16 @@ function generateMonthRows(
   const [y, m] = monthStr.split('-').map(Number);
   if (!y || !m) return [];
 
-  const now = new Date();
-  const currentY = now.getFullYear();
-  const currentM = now.getMonth() + 1;
-  const currentD = now.getDate();
-
-  let targetEndDay: number;
-  if (y === currentY && m === currentM) {
-    targetEndDay = Math.max(1, currentD - 1);
-  } else if (y < currentY || (y === currentY && m < currentM)) {
-    targetEndDay = new Date(y, m, 0).getDate();
-  } else {
-    targetEndDay = 1;
-  }
+  const targetEndDay = getCompletedEndDayForMonth(monthStr);
 
   const defId = defaultApp?.application_id || '';
   const defType = defaultApp?.application_type || '';
 
   const generatedRows: EntryRow[] = [];
+  const includedDates = new Set<string>();
   for (let d = 1; d <= targetEndDay; d++) {
     const dateKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    includedDates.add(dateKey);
     const summary = summarizeDaySessions(sessionsMap?.get(dateKey));
     // Preserve saved session's own identifier/app for existing days; default to employee's linked identifier for new days
     const rowAppId = summary ? summary.application_id || defId : defId;
@@ -259,6 +269,29 @@ function generateMonthRows(
       notes: summary?.notes || ''
     });
   }
+
+  // Also preserve any already-saved sessions in this month after targetEndDay (e.g. added manually via "+ يوم")
+  if (sessionsMap) {
+    const monthPrefix = `${y}-${String(m).padStart(2, '0')}-`;
+    const extraDates = Array.from(sessionsMap.keys())
+      .filter((dk) => dk.startsWith(monthPrefix) && !includedDates.has(dk))
+      .sort();
+    extraDates.forEach((dateKey, idx) => {
+      const summary = summarizeDaySessions(sessionsMap.get(dateKey));
+      if (!summary) return;
+      generatedRows.push({
+        id: `row-${dateKey}-extra-${idx}`,
+        date: dateKey,
+        orders_count: String(summary.orders),
+        distance: String(summary.distance),
+        fuel_cost: String(summary.fuel),
+        application_id: summary.application_id || defId,
+        application_type: summary.application_type || defType,
+        notes: summary.notes || ''
+      });
+    });
+  }
+
   return generatedRows;
 }
 
@@ -404,22 +437,11 @@ export default function ManualOrdersEntryPage() {
     }
   };
 
-  // Expected date keys for the selected month up to YESTERDAY (e.g. today=3 -> days 1..2)
+  // Expected date keys for the selected month up to operational YESTERDAY (10:00 AM Riyadh cutoff)
   const expectedDateKeys = useMemo(() => {
     const [y, m] = selectedMonth.split('-').map(Number);
     if (!y || !m) return [] as string[];
-    const now = new Date();
-    const curY = now.getFullYear();
-    const curM = now.getMonth() + 1;
-    const curD = now.getDate();
-    let endDay: number;
-    if (y === curY && m === curM) {
-      endDay = Math.max(1, curD - 1);
-    } else if (y < curY || (y === curY && m < curM)) {
-      endDay = new Date(y, m, 0).getDate();
-    } else {
-      endDay = 1;
-    }
+    const endDay = getCompletedEndDayForMonth(selectedMonth);
     const keys: string[] = [];
     for (let d = 1; d <= endDay; d++) {
       keys.push(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
