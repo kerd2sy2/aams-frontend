@@ -168,8 +168,15 @@ function extractSessionDateKey(s: WorkSessionDetail): string {
   try {
     const d = new Date(s.start_time);
     if (isNaN(d.getTime())) return String(s.start_time).slice(0, 10);
+    // Align with AAMS operational day [D 04:30 AM -> D+1 04:30 AM) Asia/Riyadh:
+    // sessions starting between 00:00 and 04:29 AM Riyadh belong to the previous operational day.
     const riyadhMs = d.getTime() + 3 * 60 * 60 * 1000;
     const rd = new Date(riyadhMs);
+    const rHour = rd.getUTCHours();
+    const rMin = rd.getUTCMinutes();
+    if (rHour < 4 || (rHour === 4 && rMin < 30)) {
+      rd.setUTCDate(rd.getUTCDate() - 1);
+    }
     const y = rd.getUTCFullYear();
     const m = String(rd.getUTCMonth() + 1).padStart(2, '0');
     const day = String(rd.getUTCDate()).padStart(2, '0');
@@ -481,7 +488,10 @@ export default function ManualOrdersEntryPage() {
     queryFn: () =>
       reportApi.getReports({
         start_date: expectedRangeBounds.start_date,
-        end_date: expectedRangeBounds.end_date,
+        // Include +1 day so post-midnight sessions (00:00–04:29 AM Riyadh) are fetched and attributed to end_date
+        end_date: expectedRangeBounds.end_date
+          ? addDaysToDateStr(expectedRangeBounds.end_date, 1)
+          : undefined,
         limit: 2000
       }),
     enabled: Boolean(expectedRangeBounds.start_date && expectedRangeBounds.end_date),
@@ -693,7 +703,8 @@ export default function ManualOrdersEntryPage() {
     if (!y || !m) return { start_date: undefined, end_date: undefined };
     const start_date = `${y}-${String(m).padStart(2, '0')}-01`;
     const lastDay = new Date(y, m, 0).getDate();
-    const end_date = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    const lastDayStr = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    const end_date = addDaysToDateStr(lastDayStr, 1);
     return { start_date, end_date };
   }, [selectedMonth]);
 
