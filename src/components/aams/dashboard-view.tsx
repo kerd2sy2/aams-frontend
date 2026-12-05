@@ -26,15 +26,18 @@ import {
 export function DashboardView() {
   const { locale, dir } = useLocale();
   const isAr = locale !== 'en';
-  const [chartRange, setChartRange] = useState<'week' | 'twoWeeks' | 'month' | 'prevMonth'>('month');
+  const [chartRange, setChartRange] = useState<'week' | 'twoWeeks' | 'month' | 'prevMonth'>(
+    'month'
+  );
   const [focusedSeries, setFocusedSeries] = useState<'all' | 'orders' | 'distance' | 'fuel'>('all');
   const [statHoverIdx, setStatHoverIdx] = useState<number | null>(null);
 
   const { data: stats, isLoading } = useOfflineQuery<DashboardResponse>({
     queryKey: ['dashboard-stats'],
     queryFn: () => dashboardApi.getStats(),
-    staleTime: 5 * 1000,
-    refetchInterval: 10 * 1000,
+    staleTime: 20_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     cacheKey: 'dashboard_stats'
   });
 
@@ -172,11 +175,7 @@ export function DashboardView() {
 
   const chartStats = useMemo(() => {
     const getVal = (d: (typeof chartData)[number]) =>
-      focusedSeries === 'distance'
-        ? d.distance
-        : focusedSeries === 'fuel'
-          ? d.fuel
-          : d.value;
+      focusedSeries === 'distance' ? d.distance : focusedSeries === 'fuel' ? d.fuel : d.value;
 
     const unit =
       focusedSeries === 'distance'

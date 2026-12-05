@@ -1,23 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  isKerd2syHost,
-  normalizeRequestHost,
-  setLoginCookies
-} from '@/lib/server/sso-handoff';
+import { isKerd2syHost, normalizeRequestHost, setLoginCookies } from '@/lib/server/sso-handoff';
 
 export const dynamic = 'force-dynamic';
 
-async function proxyRequest(
-  req: NextRequest,
-  context: { params: Promise<{ path: string[] }> }
-) {
+async function proxyRequest(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const apiHost = (process.env.API_HOST || 'http://localhost:8081').replace(/\/+$/, '');
   const search = req.nextUrl.search || '';
   const targetUrl = `${apiHost}/api/v1/${path.join('/')}${search}`;
 
   const headers = new Headers();
-  const forwardHeaders = ['authorization', 'content-type', 'accept', 'cookie', 'x-branch-id', 'x-request-id'];
+  const forwardHeaders = [
+    'authorization',
+    'content-type',
+    'accept',
+    'cookie',
+    'x-branch-id',
+    'x-request-id'
+  ];
   for (const name of forwardHeaders) {
     const val = req.headers.get(name);
     if (val) headers.set(name, val);
@@ -46,7 +46,9 @@ async function proxyRequest(
     // Transfer session cleanly via HttpOnly encrypted cookie on .kerd2sy.com (zero tokens in URL)
     if (method === 'POST' && path.join('/') === 'login' && upstream.ok) {
       const json = (await upstream.json()) as Record<string, unknown>;
-      const reqHost = normalizeRequestHost(req.headers.get('x-forwarded-host') || req.headers.get('host'));
+      const reqHost = normalizeRequestHost(
+        req.headers.get('x-forwarded-host') || req.headers.get('host')
+      );
       const proto = req.headers.get('x-forwarded-proto') || req.nextUrl.protocol.replace(':', '');
       const isHttps = proto === 'https';
 
@@ -82,8 +84,8 @@ async function proxyRequest(
       return response;
     }
 
-    const data = await upstream.arrayBuffer();
-    return new NextResponse(data, {
+    // Stream upstream body directly instead of double-buffering in Node RAM
+    return new NextResponse(upstream.body, {
       status: upstream.status,
       headers: respHeaders
     });

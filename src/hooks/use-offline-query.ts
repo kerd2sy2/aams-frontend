@@ -54,8 +54,9 @@ export function useOfflineQuery<TData = unknown, TError = Error>(
       return failureCount < 2;
     },
     gcTime: (queryOptions as { gcTime?: number }).gcTime ?? 24 * 60 * 60 * 1000,
-    staleTime: (queryOptions as { staleTime?: number }).staleTime ?? 5 * 1000,
-    refetchOnWindowFocus: true,
+    staleTime: (queryOptions as { staleTime?: number }).staleTime ?? 30 * 1000,
+    refetchOnWindowFocus:
+      (queryOptions as { refetchOnWindowFocus?: boolean }).refetchOnWindowFocus ?? false,
     refetchOnReconnect: true,
     refetchOnMount: true,
     networkMode: 'always',
@@ -67,8 +68,17 @@ export function useOfflineQuery<TData = unknown, TError = Error>(
               const fn = queryOptions.queryFn as (ctx: QueryFunctionContext) => Promise<TData>;
               const data = await fn(ctx);
               memoryCache.set(cacheKey, data);
-              const db = getOfflineDB();
-              db.cacheResponse(cacheKey, data).catch(() => {});
+              const scheduleCacheWrite = () => {
+                const db = getOfflineDB();
+                db.cacheResponse(cacheKey, data).catch(() => {});
+              };
+              if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+                (
+                  window as Window & { requestIdleCallback: (cb: () => void) => void }
+                ).requestIdleCallback(scheduleCacheWrite);
+              } else {
+                setTimeout(scheduleCacheWrite, 50);
+              }
               return data;
             } catch (err) {
               if (isNetworkError(err)) {

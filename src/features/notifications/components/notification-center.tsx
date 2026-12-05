@@ -5,13 +5,7 @@ import { Icons } from '@/components/icons';
 import { NotificationsEmptyState } from './notifications-empty-lottie';
 import { DashboardLink } from '@/components/aams/dashboard-link';
 import { Button } from '@/components/ui/button';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger
-} from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -42,9 +36,10 @@ export function NotificationCenter() {
   const { data: rawNotifications = [] } = useQuery({
     queryKey: ['notifications'],
     queryFn: () => notificationApi.getAll(),
-    refetchInterval: 5000, // refresh every 5 seconds in real-time
-    staleTime: 0,
-    refetchOnWindowFocus: true
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    staleTime: 15_000,
+    refetchOnWindowFocus: false
   });
 
   const markAsReadMutation = useMutation({
