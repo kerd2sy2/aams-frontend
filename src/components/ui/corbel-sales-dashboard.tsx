@@ -582,7 +582,9 @@ export function CorbelLensBarChart({
   const [pinned, setPinned] = useState(latestNonZeroIdx);
   const [shown, setShown] = useState(latestNonZeroIdx);
   const [isFocusedDay, setIsFocusedDay] = useState(false);
-  const [internalSeries, setInternalSeries] = useState<'all' | 'orders' | 'distance' | 'fuel'>('all');
+  const [internalSeries, setInternalSeries] = useState<'all' | 'orders' | 'distance' | 'fuel'>(
+    'all'
+  );
   const focusedSeries = controlledSeries ?? internalSeries;
   const colsRef = useRef<HTMLDivElement>(null);
 
@@ -611,7 +613,13 @@ export function CorbelLensBarChart({
     externalActiveIndex < safeData.length;
   const activeIdx = hasExternal ? externalActiveIndex : Math.min(shown, safeData.length - 1);
   const effectiveFocused = hasExternal || isFocusedDay;
-  const active = safeData[activeIdx] ?? { label: '', fullLabel: '', value: 0, distance: 0, fuel: 0 };
+  const active = safeData[activeIdx] ?? {
+    label: '',
+    fullLabel: '',
+    value: 0,
+    distance: 0,
+    fuel: 0
+  };
   const H = 300;
 
   const nearest = (x: number) => {
@@ -627,8 +635,13 @@ export function CorbelLensBarChart({
 
   return (
     <div className='flex min-h-0 flex-1 flex-col justify-between gap-2.5'>
-      <div className='flex min-h-0 w-full flex-1 flex-col overflow-x-auto overscroll-x-contain' dir='ltr'>
-        <div className={`relative flex min-h-0 flex-1 flex-col pt-3 pb-8 ${isDense ? 'min-w-[880px]' : ''}`}>
+      <div
+        className='flex min-h-0 w-full flex-1 flex-col overflow-x-auto overscroll-x-contain'
+        dir='ltr'
+      >
+        <div
+          className={`relative flex min-h-0 flex-1 flex-col pt-3 pb-8 ${isDense ? 'min-w-[880px]' : ''}`}
+        >
           <div className='relative min-h-[220px] flex-1'>
             <div className='absolute inset-0 flex flex-col justify-between' aria-hidden='true'>
               {Array.from({ length: 5 }, (_, i) => (
@@ -851,18 +864,33 @@ const GAP = 1.6;
 export function CorbelDonut({
   total,
   totalLabel,
-  parts
+  parts,
+  hideTotalHeader = false
 }: {
   total: number;
   totalLabel: string;
-  parts: { label: string; value: number }[];
+  parts: { label: string; value: number; color?: string; onClick?: () => void }[];
+  hideTotalHeader?: boolean;
 }) {
   const [focus, setFocus] = useState(-1);
-  const safeTotal = Math.max(
-    total,
-    parts.reduce((s, p) => s + p.value, 0),
-    1
-  );
+  const partsSum = parts.reduce((s, p) => s + Math.max(0, p.value), 0);
+  const safeTotal = Math.max(total, partsSum, 1);
+  const pcts = (() => {
+    if (partsSum <= 0) return parts.map(() => 0);
+    const raw = parts.map((p) => (Math.max(0, p.value) / safeTotal) * 100);
+    const floored = raw.map((r) => Math.floor(r));
+    const targetSum = Math.round((partsSum / safeTotal) * 100);
+    let remaining = Math.max(0, targetSum - floored.reduce((s, f) => s + f, 0));
+    const order = parts
+      .map((p, i) => ({ i, frac: raw[i] - floored[i], val: p.value }))
+      .filter((x) => x.val > 0)
+      .sort((a, b) => b.frac - a.frac || b.val - a.val);
+    for (let k = 0; k < order.length && remaining > 0; k++) {
+      floored[order[k].i] += 1;
+      remaining -= 1;
+    }
+    return floored;
+  })();
   let acc = 0;
   const segs = parts.map((p) => {
     const len = (p.value / safeTotal) * 100;
@@ -871,73 +899,115 @@ export function CorbelDonut({
     return out;
   });
   const big = parts.reduce((b, p, j) => (p.value > (parts[b]?.value ?? 0) ? j : b), 0);
-  const active = parts[focus < 0 ? big : focus];
+  const activeIdx = focus < 0 ? big : focus;
+  const active = parts[activeIdx];
 
   return (
-    <div className='grid grid-cols-1 items-center gap-5 sm:grid-cols-[minmax(0,1fr)_164px]'>
+    <div className='grid grid-cols-1 items-center gap-5 sm:grid-cols-[minmax(0,1fr)_172px]'>
       <div className='min-w-0'>
-        <p className='text-[28px] font-extrabold leading-[1.1] tracking-[-0.025em]'>
-          <CorbelCount value={total} duration={1.1} />
-        </p>
-        <p className='cb-faint mt-1 text-xs font-semibold'>{totalLabel}</p>
-        <ul className='m-0 mt-4 grid list-none gap-1 p-0'>
-          {parts.map((part, i) => (
-            <li key={part.label}>
-              <button
-                type='button'
-                onPointerEnter={() => setFocus(i)}
-                onPointerLeave={() => setFocus(-1)}
-                onClick={() => setFocus((f) => (f === i ? -1 : i))}
-                className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs transition-opacity hover:bg-[var(--cb-well)] ${focus >= 0 && focus !== i ? 'opacity-40' : ''}`}
-              >
-                <i
-                  className='h-2.5 w-2.5 flex-none rounded-[3px]'
-                  style={{ background: `var(--cb-c${i + 1})` }}
-                />
-                <span className='cb-muted flex-1 text-right font-semibold'>{part.label}</span>
-                <b className='font-extrabold'>{part.value.toLocaleString('en-US')}</b>
-              </button>
-            </li>
-          ))}
+        {!hideTotalHeader && (
+          <div className='mb-3.5 flex items-baseline gap-2'>
+            <p className='font-mono text-[28px] font-extrabold leading-[1.1] tracking-[-0.025em] tabular-nums'>
+              <CorbelCount value={total} duration={1.1} />
+            </p>
+            <p className='cb-faint text-xs font-semibold'>{totalLabel}</p>
+          </div>
+        )}
+        <ul className='m-0 grid list-none gap-1.5 p-0'>
+          {parts.map((part, i) => {
+            const color = part.color ?? `var(--cb-c${i + 1})`;
+            const pct = pcts[i] ?? 0;
+            const isFocused = focus === i;
+            const isDimmed = focus >= 0 && focus !== i;
+            return (
+              <li key={part.label}>
+                <button
+                  type='button'
+                  onPointerEnter={() => setFocus(i)}
+                  onPointerLeave={() => setFocus(-1)}
+                  onClick={() => {
+                    if (part.onClick) {
+                      part.onClick();
+                    } else {
+                      setFocus((f) => (f === i ? -1 : i));
+                    }
+                  }}
+                  className={`flex min-h-10 w-full cursor-pointer touch-manipulation items-center gap-2.5 rounded-xl border px-3 py-2 text-xs transition-all active:scale-[0.99] ${
+                    isFocused
+                      ? 'border-border bg-muted/70 shadow-[0_1px_4px_-2px_rgba(0,0,0,0.08)]'
+                      : 'border-border/50 bg-muted/25 hover:border-border/80 hover:bg-muted/55'
+                  } ${isDimmed ? 'opacity-45' : 'opacity-100'}`}
+                >
+                  <i
+                    className='h-2.5 w-2.5 flex-none rounded-full ring-2 ring-background'
+                    style={{ background: color }}
+                  />
+                  <span className='flex-1 truncate text-start text-[12.5px] font-bold text-foreground'>
+                    {part.label}
+                  </span>
+                  <span className='inline-flex items-baseline gap-1.5 tabular-nums'>
+                    <b className='font-mono text-[13px] font-extrabold text-foreground'>
+                      {part.value.toLocaleString('en-US')}
+                    </b>
+                    <span className='min-w-[30px] text-end font-mono text-[11px] font-semibold text-muted-foreground'>
+                      {pct}%
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </div>
 
-      <div className='relative mx-auto aspect-square w-[160px]'>
+      <div className='relative mx-auto aspect-square w-[168px]'>
         <svg viewBox='0 0 160 160' className='block h-full w-full overflow-visible'>
-          <circle cx='80' cy='80' r='62' fill='none' stroke='var(--cb-well)' strokeWidth={20} />
-          {segs.map((s, i) => (
-            <motion.circle
-              key={i}
-              cx='80'
-              cy='80'
-              r='62'
-              fill='none'
-              strokeWidth={20}
-              stroke={`var(--cb-c${i + 1})`}
-              className='cursor-pointer'
-              onPointerEnter={() => setFocus(i)}
-              onPointerLeave={() => setFocus(-1)}
-              initial={{ pathLength: 0, rotate: -90 }}
-              animate={{
-                pathLength: Math.max(0, s.len - GAP) / 100,
-                rotate: -90 + (s.start + GAP / 2) * 3.6,
-                opacity: focus < 0 || focus === i ? 1 : 0.32,
-                scale: focus === i ? 1.05 : 1
-              }}
-              transition={{ duration: 0.9, ease: IN_OUT }}
-              style={{ originX: '50%', originY: '50%' }}
-            />
-          ))}
+          <circle cx='80' cy='80' r='62' fill='none' stroke='var(--cb-well)' strokeWidth={18} />
+          {segs.map((s, i) => {
+            const color = parts[i]?.color ?? `var(--cb-c${i + 1})`;
+            const visibleLen = s.len > 0 ? Math.max(0.8, s.len - GAP) : 0;
+            return (
+              <motion.circle
+                key={i}
+                cx='80'
+                cy='80'
+                r='62'
+                fill='none'
+                strokeWidth={focus === i ? 21 : 18}
+                stroke={color}
+                className='cursor-pointer'
+                onPointerEnter={() => setFocus(i)}
+                onPointerLeave={() => setFocus(-1)}
+                onClick={() => {
+                  const target = parts[i];
+                  if (target?.onClick) {
+                    target.onClick();
+                  } else {
+                    setFocus((f) => (f === i ? -1 : i));
+                  }
+                }}
+                initial={{ pathLength: 0, rotate: -90 }}
+                animate={{
+                  pathLength: visibleLen / 100,
+                  rotate: -90 + (s.start + GAP / 2) * 3.6,
+                  opacity: focus < 0 || focus === i ? 1 : 0.3,
+                  scale: focus === i ? 1.03 : 1
+                }}
+                transition={{ duration: 0.75, ease: IN_OUT }}
+                style={{ originX: '50%', originY: '50%' }}
+              />
+            );
+          })}
         </svg>
-        <div className='pointer-events-none absolute inset-0 grid place-content-center text-center'>
-          <b className='text-2xl font-extrabold leading-none'>
+        <div className='pointer-events-none absolute inset-0 grid place-content-center px-4 text-center'>
+          <b className='font-mono text-[24px] font-extrabold leading-none tabular-nums'>
             <CorbelCount
-              value={active ? (active.value / safeTotal) * 100 : 0}
+              value={pcts[activeIdx] ?? 0}
               format={(n) => `${Math.round(n)}%`}
               duration={0.6}
             />
           </b>
-          <small className='cb-faint mt-1 max-w-[96px] truncate text-[11px] font-semibold'>
+          <small className='cb-faint mt-1.5 max-w-[100px] truncate text-[11px] font-bold'>
             {active?.label}
           </small>
         </div>

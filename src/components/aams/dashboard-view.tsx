@@ -3,9 +3,10 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
-import { Fuel, Gauge, Package, Route, Users } from 'lucide-react';
+import { Fuel, Gauge, Package, Route, UserX, Users } from 'lucide-react';
 import PageContainer from '@/components/layout/page-container';
-import { dashboardApi, reportApi } from '@/lib/aams/services';
+import { attendanceApi, dashboardApi, reportApi } from '@/lib/aams/services';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { useLocale } from '@/components/layout/locale-provider';
 import { getTodayRiyadh } from '@/lib/aams/riyadh-time';
@@ -31,6 +32,27 @@ export function DashboardView() {
   );
   const [focusedSeries, setFocusedSeries] = useState<'all' | 'orders' | 'distance' | 'fuel'>('all');
   const [statHoverIdx, setStatHoverIdx] = useState<number | null>(null);
+  const [absentDialogOpen, setAbsentDialogOpen] = useState(false);
+
+  const { data: attendanceRes, isLoading: isLoadingAttendance } = useQuery({
+    queryKey: ['dashboard-today-attendance'],
+    queryFn: () => attendanceApi.getAttendance(''),
+    enabled: absentDialogOpen,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false
+  });
+
+  const absentDrivers = useMemo(() => {
+    const list = attendanceRes?.data ?? [];
+    return list.filter((row) => {
+      const st = String(row.status || '').toLowerCase();
+      const note = String(row.note || '');
+      const isSick =
+        st.startsWith('sick') ||
+        (st !== 'present' && (note.includes('مريض') || note.includes('مرض')));
+      return st !== 'present' && !isSick;
+    });
+  }, [attendanceRes]);
 
   const { data: stats, isLoading } = useOfflineQuery<DashboardResponse>({
     queryKey: ['dashboard-stats'],
@@ -308,8 +330,8 @@ export function DashboardView() {
             }
           >
             {/* Attendance Gauge Card */}
-            <section className='flex h-full flex-col justify-between rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
-              <div className='mb-3 flex flex-wrap items-center justify-between gap-2.5'>
+            <section className='flex h-full flex-col justify-between gap-4 rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
+              <div className='flex items-center justify-between gap-2.5'>
                 <div className='flex items-center gap-2.5'>
                   <div className='flex size-9 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/20 dark:text-[#f5f5f5]'>
                     <Gauge className='size-4' strokeWidth={2.2} />
@@ -318,48 +340,64 @@ export function DashboardView() {
                     {isAr ? 'نسبة حضور الأسطول اليوم' : 'Fleet Attendance Today'}
                   </h2>
                 </div>
-
-                <div className='flex flex-wrap items-center gap-1.5 text-xs font-bold'>
-                  <span className='inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-emerald-700 tabular-nums dark:text-emerald-300'>
-                    <span className='size-1.5 rounded-full bg-emerald-500' />
-                    {isAr
-                      ? `حضر ${todayEmployees} من أصل ${totalEmployees || todayEmployees}`
-                      : `${todayEmployees} / ${totalEmployees || todayEmployees} present`}
-                  </span>
-                  {sickEmployees > 0 && (
-                    <span className='inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-amber-700 tabular-nums dark:text-amber-300'>
-                      <span className='size-1.5 rounded-full bg-amber-500' />
-                      {isAr ? `منهم ${sickEmployees} مرضى` : `${sickEmployees} sick`}
-                    </span>
-                  )}
-                </div>
               </div>
 
-              <div className='flex flex-1 items-center justify-center py-2'>
-                <CorbelGauge score={fleetAttendanceScore} />
+              <div className='flex flex-1 items-center justify-center py-1'>
+                <CorbelGauge
+                  score={fleetAttendanceScore}
+                  subtitle={isAr ? 'معدل الحضور اليومي' : 'Daily attendance rate'}
+                />
               </div>
             </section>
 
             {/* Fleet Status Donut Card */}
-            <section className='flex h-full flex-col justify-between rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
-              <div className='mb-3 flex items-center gap-2.5'>
-                <div className='flex size-9 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
-                  <Users className='size-4' strokeWidth={2.2} />
+            <section className='flex h-full flex-col justify-between gap-4 rounded-[22px] border border-border bg-card p-5 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none'>
+              <div className='flex flex-wrap items-center justify-between gap-2.5'>
+                <div className='flex items-center gap-2.5'>
+                  <div className='flex size-9 items-center justify-center rounded-xl bg-[#e0f2fe] text-[#212121] dark:bg-sky-500/20 dark:text-[#f5f5f5]'>
+                    <Users className='size-4' strokeWidth={2.2} />
+                  </div>
+                  <h2 className='text-[15px] font-extrabold text-foreground'>
+                    {isAr ? 'توزيع الأسطول اليوم' : 'Fleet Distribution Today'}
+                  </h2>
                 </div>
-                <h2 className='text-[15px] font-extrabold text-foreground'>
-                  {isAr ? 'توزيع الأسطول اليوم' : 'Fleet Status Today'}
-                </h2>
+
+                <span className='inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/60 px-3 py-1 text-xs font-bold text-muted-foreground tabular-nums'>
+                  <span>{isAr ? 'الإجمالي' : 'Total'}</span>
+                  <strong className='font-mono text-[13px] font-extrabold text-foreground'>
+                    {(totalEmployees || todayEmployees).toLocaleString('en-US')}
+                  </strong>
+                </span>
               </div>
-              <div className='flex flex-1 items-center justify-center py-2'>
+
+              <div className='flex flex-1 items-center justify-center py-1'>
                 <div className='w-full'>
                   <CorbelDonut
                     total={totalEmployees || todayEmployees}
                     totalLabel={isAr ? 'إجمالي المناديب' : 'Total delegates'}
+                    hideTotalHeader
                     parts={[
-                      { label: isAr ? 'يعمل الآن' : 'Working Now', value: workingEmployees },
-                      { label: isAr ? 'أنهى الوردية' : 'Finished Shift', value: finishedEmployees },
-                      { label: isAr ? 'مرضى' : 'Sick', value: sickEmployees },
-                      { label: isAr ? 'لم يبدأ اليوم' : 'Not Started', value: absentOrNotStarted }
+                      {
+                        label: isAr ? 'يعمل الآن' : 'Working Now',
+                        value: workingEmployees,
+                        color: '#10b981'
+                      },
+                      {
+                        label: isAr ? 'أنهى الوردية' : 'Finished Shift',
+                        value: finishedEmployees,
+                        color: '#0ea5e9'
+                      },
+                      {
+                        label: isAr ? 'الغياب بعذر' : 'Excused Absence',
+                        value: sickEmployees,
+                        color: '#f59e0b'
+                      },
+                      {
+                        label: isAr ? 'غياب' : 'Absent',
+                        value: absentOrNotStarted,
+                        color: '#94a3b8',
+                        onClick: () => setAbsentDialogOpen(true)
+                      }
                     ]}
                   />
                 </div>
@@ -533,6 +571,98 @@ export function DashboardView() {
           )}
         </section>
       </div>
+
+      <Dialog open={absentDialogOpen} onOpenChange={setAbsentDialogOpen}>
+        <DialogContent
+          dir={dir}
+          showCloseButton={false}
+          className='flex max-h-[85dvh] flex-col gap-4 overflow-hidden sm:max-w-lg'
+        >
+          <DialogHeader className='flex-row items-center justify-between gap-3 space-y-0'>
+            <div className='flex items-center gap-2.5'>
+              <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-500/15 text-foreground dark:bg-slate-400/20'>
+                <UserX className='size-4' strokeWidth={2.2} />
+              </div>
+              <div className='min-w-0'>
+                <DialogTitle className='text-[15px] font-extrabold text-foreground'>
+                  {isAr ? 'المناديب الغائبون اليوم' : 'Absent Drivers Today'}
+                </DialogTitle>
+                {attendanceRes?.date ? (
+                  <p className='mt-0.5 font-mono text-[11px] font-semibold text-muted-foreground tabular-nums'>
+                    {attendanceRes.date}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <span className='inline-flex shrink-0 items-center gap-1 rounded-full border border-border/70 bg-muted/60 px-3 py-1 font-mono text-xs font-extrabold text-foreground tabular-nums'>
+              {isLoadingAttendance ? absentOrNotStarted : absentDrivers.length}
+            </span>
+          </DialogHeader>
+
+          <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain pe-0.5'>
+            {isLoadingAttendance ? (
+              <div className='grid gap-2'>
+                {Array.from({ length: 4 }, (_, idx) => (
+                  <div
+                    key={idx}
+                    className='h-14 animate-pulse rounded-xl border border-border/50 bg-muted/40'
+                  />
+                ))}
+              </div>
+            ) : absentDrivers.length === 0 ? (
+              <div className='flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-muted/20 py-10 text-center'>
+                <p className='text-sm font-bold text-foreground'>
+                  {isAr ? 'لا يوجد غياب اليوم' : 'No absent drivers today'}
+                </p>
+              </div>
+            ) : (
+              <ul className='m-0 grid list-none gap-2 p-0'>
+                {absentDrivers.map((emp, idx) => (
+                  <li
+                    key={emp.employee_id}
+                    className='flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5'
+                  >
+                    <div className='flex min-w-0 items-center gap-3'>
+                      <span className='flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted font-mono text-xs font-extrabold text-muted-foreground tabular-nums'>
+                        {idx + 1}
+                      </span>
+                      <div className='min-w-0'>
+                        <p className='truncate text-[13.5px] font-bold text-foreground'>
+                          {emp.employee_name}
+                        </p>
+                        <div className='mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-muted-foreground'>
+                          {emp.branch_name ? <span>{emp.branch_name}</span> : null}
+                          {emp.key_number ? (
+                            <span className='font-mono tabular-nums'>#{emp.key_number}</span>
+                          ) : null}
+                          {emp.note ? (
+                            <span className='truncate text-amber-700 dark:text-amber-300'>
+                              {emp.note}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    <span className='shrink-0 rounded-full bg-slate-500/15 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-slate-400/20 dark:text-slate-200'>
+                      {isAr ? 'غياب' : 'Absent'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <button
+            type='button'
+            onClick={() => setAbsentDialogOpen(false)}
+            className='min-h-11 w-full cursor-pointer touch-manipulation rounded-xl bg-muted px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-muted/80 active:scale-[0.99]'
+          >
+            {isAr ? 'إغلاق' : 'Close'}
+          </button>
+        </DialogContent>
+      </Dialog>
     </PageContainer>
   );
 }
