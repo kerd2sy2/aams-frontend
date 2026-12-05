@@ -168,15 +168,9 @@ function extractSessionDateKey(s: WorkSessionDetail): string {
   try {
     const d = new Date(s.start_time);
     if (isNaN(d.getTime())) return String(s.start_time).slice(0, 10);
-    // Align with AAMS operational day [D 04:30 AM -> D+1 04:30 AM) Asia/Riyadh:
-    // sessions starting between 00:00 and 04:29 AM Riyadh belong to the previous operational day.
+    // Match backend FindCompletedSessionsByEmployeeAndDate & GetReports (pure Asia/Riyadh calendar date)
     const riyadhMs = d.getTime() + 3 * 60 * 60 * 1000;
     const rd = new Date(riyadhMs);
-    const rHour = rd.getUTCHours();
-    const rMin = rd.getUTCMinutes();
-    if (rHour < 4 || (rHour === 4 && rMin < 30)) {
-      rd.setUTCDate(rd.getUTCDate() - 1);
-    }
     const y = rd.getUTCFullYear();
     const m = String(rd.getUTCMonth() + 1).padStart(2, '0');
     const day = String(rd.getUTCDate()).padStart(2, '0');
