@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { Compass, Layers, PanelRightOpen, RefreshCw, X } from 'lucide-react';
 import { resolveDashboardHref } from '@/config/page-titles';
 import 'leaflet/dist/leaflet.css';
 import type { EmployeeLocation, Branch, GatheringZone, ShiftRouteResponse } from '@/types/aams';
@@ -15,13 +16,30 @@ import {
   getDelegateMarkerStyle,
   getSafeAvatarUrl
 } from '@/components/aams/delegate-map-html';
-import {
-  DelegateMapBottomStrip,
-  DelegateMapTopBar,
-  type DelegateShiftFilter
-} from '@/components/aams/delegate-map-controls';
+import type { DelegateShiftFilter } from '@/components/aams/delegate-map-controls';
+import { DelegateMapSidebar } from '@/components/aams/delegate-map-sidebar';
 
 export { getSafeAvatarUrl };
+
+type MapTileMode = 'streets' | 'hybrid' | 'dark';
+
+const TILE_LAYERS: Record<MapTileMode, { url: string; label: string; attribution: string }> = {
+  streets: {
+    url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=ar',
+    label: 'خريطة تفصيلية',
+    attribution: '&copy; Google Maps'
+  },
+  hybrid: {
+    url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&hl=ar',
+    label: 'قمر صناعي',
+    attribution: '&copy; Google Satellite'
+  },
+  dark: {
+    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    label: 'داكن',
+    attribution: '&copy; CARTO'
+  }
+};
 
 interface DelegateMapProps {
   employees: EmployeeLocation[];
@@ -45,23 +63,23 @@ export default function DelegateMap({
   const router = useRouter();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
+  const tileLayerRef = useRef<any>(null);
   const markersGroupRef = useRef<any>(null);
+  const markersByIdRef = useRef<Map<string, any>>(new Map());
   const routeLayerRef = useRef<any>(null);
   const gatheringsLayerRef = useRef<any>(null);
 
   const [search, setSearch] = useState('');
   const [filterShift, setFilterShift] = useState<DelegateShiftFilter>('ALL');
-  const [filterHasGps] = useState<'ALL' | 'WITH_GPS'>('ALL');
   const [selectedEmpId, setSelectedEmpId] = useState<string | null>(null);
-  const [autoRefresh, setAutoRefresh] = useState(true);
-  const [refreshCountdown, setRefreshCountdown] = useState(25);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [tileMode, setTileMode] = useState<MapTileMode>('streets');
   const [mapReady, setMapReady] = useState(false);
   const [activeRoute, setActiveRoute] = useState<{
     empName: string;
     data: ShiftRouteResponse;
   } | null>(null);
 
-  // Filter employees
   const filteredEmployees = useMemo(() => {
     return employees.filter((emp) => {
       if (selectedBranchId && emp.branch_id !== selectedBranchId) return false;
@@ -69,22 +87,19 @@ export default function DelegateMap({
       if (filterShift === 'OFFLINE' && emp.is_shift_active) return false;
       if (filterShift === 'SUSPICIOUS' && !(emp.is_vpn || emp.is_mock_location)) return false;
       if (filterShift === 'OUT_OF_ZONE' && !emp.out_of_zone) return false;
-      if (filterHasGps === 'WITH_GPS' && (!emp.latitude || !emp.longitude)) return false;
-
       if (search.trim()) {
         const q = search.trim().toLowerCase();
-        const matchesName = emp.name.toLowerCase().includes(q);
-        const matchesPhone = emp.phone?.toLowerCase().includes(q);
-        const matchesNid = emp.national_id.toLowerCase().includes(q);
-        const matchesMotor = emp.motorcycle_number?.toLowerCase().includes(q);
-        const matchesKey = emp.key_number?.toLowerCase().includes(q);
-        if (!matchesName && !matchesPhone && !matchesNid && !matchesMotor && !matchesKey) {
-          return false;
-        }
+        const hit =
+          emp.name.toLowerCase().includes(q) ||
+          emp.phone?.toLowerCase().includes(q) ||
+          emp.national_id.toLowerCase().includes(q) ||
+          emp.motorcycle_number?.toLowerCase().includes(q) ||
+          emp.key_number?.toLowerCase().includes(q);
+        if (!hit) return false;
       }
       return true;
     });
-  }, [employees, selectedBranchId, filterShift, filterHasGps, search]);
+  }, [employees, selectedBranchId, filterShift, search]);
 
   const stats = useMemo(() => {
     const total = employees.length;
@@ -95,32 +110,23 @@ export default function DelegateMap({
     ).length;
     const suspiciousCount = employees.filter((e) => e.is_vpn || e.is_mock_location).length;
     const outOfZoneCount = employees.filter((e) => e.out_of_zone).length;
-
     return { total, withGps, activeShift, activeWithGps, suspiciousCount, outOfZoneCount };
   }, [employees]);
 
-  // Auto-refresh timer
-  useEffect(() => {
-    if (!autoRefresh || !onRefresh) return;
-    const interval = setInterval(() => {
-      setRefreshCountdown((prev) => {
-        if (prev <= 1) {
-          onRefresh();
-          return 25;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [autoRefresh, onRefresh]);
+  const loadDelegateRoute = useCallback(async (emp: EmployeeLocation) => {
+    try {
+      const routeData = await employeeApi.getRoute(emp.id, emp.active_session_id || undefined);
+      if (routeData) {
+        setActiveRoute({ empName: emp.name || 'المندوب', data: routeData });
+      }
+    } catch {}
+  }, []);
 
-  // Initialize Map once
+  // Initialize Leaflet Map once
   useEffect(() => {
     let isMounted = true;
-
     async function initMap() {
       if (!mapContainerRef.current || mapInstanceRef.current) return;
-
       const L = (await import('leaflet')).default;
       if (!isMounted || !mapContainerRef.current) return;
 
@@ -130,36 +136,54 @@ export default function DelegateMap({
         zoomControl: false
       });
 
-      L.control.zoom({ position: 'bottomright' }).addTo(map);
-
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
+      L.control.zoom({ position: 'bottomleft' }).addTo(map);
+      const initialTile = L.tileLayer(TILE_LAYERS.streets.url, {
+        maxZoom: 20,
+        attribution: TILE_LAYERS.streets.attribution
       }).addTo(map);
 
-      const markersGroup = L.layerGroup().addTo(map);
-      const routeLayer = L.layerGroup().addTo(map);
-      const gatheringsLayer = L.layerGroup().addTo(map);
+      tileLayerRef.current = initialTile;
+      markersGroupRef.current = L.layerGroup().addTo(map);
+      routeLayerRef.current = L.layerGroup().addTo(map);
+      gatheringsLayerRef.current = L.layerGroup().addTo(map);
       mapInstanceRef.current = map;
-      markersGroupRef.current = markersGroup;
-      routeLayerRef.current = routeLayer;
-      gatheringsLayerRef.current = gatheringsLayer;
       setMapReady(true);
     }
-
-    initMap();
-
+    void initMap();
     return () => {
       isMounted = false;
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
-        markersGroupRef.current = null;
       }
     };
   }, []);
 
-  // Handle clean client-side navigation from Leaflet popup buttons without exposing raw <a> href preview bars
+  // Switch Map Tile Layer (Arabic Streets / Satellite Hybrid / Dark)
+  useEffect(() => {
+    async function switchTile() {
+      if (!mapReady || !mapInstanceRef.current) return;
+      const L = (await import('leaflet')).default;
+      if (tileLayerRef.current) {
+        mapInstanceRef.current.removeLayer(tileLayerRef.current);
+      }
+      const cfg = TILE_LAYERS[tileMode];
+      tileLayerRef.current = L.tileLayer(cfg.url, {
+        maxZoom: 20,
+        attribution: cfg.attribution
+      }).addTo(mapInstanceRef.current);
+    }
+    void switchTile();
+  }, [mapReady, tileMode]);
+
+  // Resize Leaflet smoothly when sidebar toggles
+  useEffect(() => {
+    if (!mapReady || !mapInstanceRef.current) return;
+    const t = setTimeout(() => mapInstanceRef.current?.invalidateSize(), 220);
+    return () => clearTimeout(t);
+  }, [mapReady, sidebarOpen]);
+
+  // Handle popup button clicks
   useEffect(() => {
     const container = mapContainerRef.current;
     if (!container) return;
@@ -171,14 +195,7 @@ export default function DelegateMap({
       if (routeEmpId) {
         e.preventDefault();
         const empObj = employees.find((x) => x.id === routeEmpId);
-        void employeeApi
-          .getRoute(routeEmpId, empObj?.active_session_id || undefined)
-          .then((routeData) => {
-            if (routeData) {
-              setActiveRoute({ empName: empObj?.name || 'المندوب', data: routeData });
-            }
-          })
-          .catch(() => {});
+        if (empObj) void loadDelegateRoute(empObj);
         return;
       }
       const target = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-delegate-nav]');
@@ -190,9 +207,51 @@ export default function DelegateMap({
     };
     container.addEventListener('click', handlePopupClick);
     return () => container.removeEventListener('click', handlePopupClick);
-  }, [router, employees]);
+  }, [router, employees, loadDelegateRoute]);
 
-  // Draw Gathering Zones (clusters of 3+ active delegates)
+  // Draw Delegate Avatar Markers
+  useEffect(() => {
+    async function updateMarkers() {
+      if (!mapReady || !mapInstanceRef.current || !markersGroupRef.current) return;
+      const L = (await import('leaflet')).default;
+      const group = markersGroupRef.current;
+      group.clearLayers();
+      markersByIdRef.current.clear();
+
+      filteredEmployees.forEach((emp) => {
+        if (!emp.latitude || !emp.longitude) return;
+        const lat = emp.latitude;
+        const lng = emp.longitude;
+        const style = getDelegateMarkerStyle(emp);
+        const safeAvatar = getSafeAvatarUrl(emp.personal_image, emp.name);
+        const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(emp.name)}&background=0284c7&color=ffffff&bold=true&size=128&rounded=true`;
+
+        const customIcon = L.divIcon({
+          html: buildDelegateMarkerHtml(emp, safeAvatar, fallbackAvatar, style),
+          className: 'custom-delegate-icon',
+          iconSize: [96, 84],
+          iconAnchor: [48, 58],
+          popupAnchor: [0, -58]
+        });
+
+        const marker = L.marker([lat, lng], { icon: customIcon });
+        marker.bindPopup(buildDelegatePopupHtml(emp, lat, lng, safeAvatar, fallbackAvatar, style), {
+          maxWidth: 300,
+          className: 'delegate-leaflet-popup'
+        });
+        marker.on('click', () => {
+          setSelectedEmpId(emp.id);
+          mapInstanceRef.current?.flyTo([lat, lng], 17, { duration: 0.9 });
+        });
+
+        markersByIdRef.current.set(emp.id, marker);
+        group.addLayer(marker);
+      });
+    }
+    void updateMarkers();
+  }, [mapReady, filteredEmployees]);
+
+  // Draw Gathering Zones
   useEffect(() => {
     async function drawGatherings() {
       if (!mapReady || !gatheringsLayerRef.current) return;
@@ -214,7 +273,7 @@ export default function DelegateMap({
     void drawGatherings();
   }, [mapReady, gatherings]);
 
-  // Draw Selected Delegate Shift Route Polyline
+  // Draw Selected Delegate Route Polyline
   useEffect(() => {
     async function drawRoute() {
       if (!mapReady || !routeLayerRef.current || !mapInstanceRef.current) return;
@@ -224,23 +283,17 @@ export default function DelegateMap({
       if (!activeRoute || !activeRoute.data.points?.length) return;
 
       const latlngs = activeRoute.data.points.map((p) => [p.lat, p.lng] as [number, number]);
-      const line = L.polyline(latlngs, {
-        color: '#e15200',
-        weight: 4.5,
-        opacity: 0.88
-      });
+      const line = L.polyline(latlngs, { color: '#e15200', weight: 4.5, opacity: 0.9 });
       layer.addLayer(line);
-
-      const startPt = latlngs[0];
-      const startMarker = L.circleMarker(startPt, {
-        radius: 7,
-        color: '#ffffff',
-        weight: 2,
-        fillColor: '#16a34a',
-        fillOpacity: 1
-      }).bindTooltip('نقطة بداية الشفت', { direction: 'top' });
-      layer.addLayer(startMarker);
-
+      layer.addLayer(
+        L.circleMarker(latlngs[0], {
+          radius: 7,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: '#16a34a',
+          fillOpacity: 1
+        }).bindTooltip('نقطة بداية الشفت', { direction: 'top' })
+      );
       if (latlngs.length > 1) {
         mapInstanceRef.current.fitBounds(line.getBounds(), { padding: [60, 60] });
       }
@@ -248,148 +301,125 @@ export default function DelegateMap({
     void drawRoute();
   }, [mapReady, activeRoute]);
 
-  // Update Markers when filteredEmployees changes
-  useEffect(() => {
-    async function updateMarkers() {
-      if (!mapInstanceRef.current || !markersGroupRef.current) return;
-      const L = (await import('leaflet')).default;
-
-      const markersGroup = markersGroupRef.current;
-      markersGroup.clearLayers();
-
-      const validCoords: [number, number][] = [];
-
-      filteredEmployees.forEach((emp) => {
-        if (!emp.latitude || !emp.longitude) return;
-
-        const lat = emp.latitude;
-        const lng = emp.longitude;
-        validCoords.push([lat, lng]);
-
-        const style = getDelegateMarkerStyle(emp);
-        const safeAvatar = getSafeAvatarUrl(emp.personal_image, emp.name);
-        const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(emp.name)}&background=0284c7&color=ffffff&bold=true&size=128&rounded=true`;
-
-        const customIcon = L.divIcon({
-          html: buildDelegateMarkerHtml(emp, safeAvatar, fallbackAvatar, style),
-          className: 'custom-delegate-icon',
-          iconSize: [96, 84],
-          iconAnchor: [48, 58],
-          popupAnchor: [0, -58]
-        });
-
-        const marker = L.marker([lat, lng], { icon: customIcon });
-        marker.bindPopup(buildDelegatePopupHtml(emp, lat, lng, safeAvatar, fallbackAvatar, style), {
-          maxWidth: 300,
-          className: 'delegate-leaflet-popup'
-        });
-
-        marker.on('click', () => {
-          setSelectedEmpId(emp.id);
-          if (mapInstanceRef.current) {
-            mapInstanceRef.current.flyTo([lat, lng], 18, { duration: 1.0 });
-          }
-        });
-
-        markersGroup.addLayer(marker);
-      });
-
-      if (validCoords.length > 0 && selectedEmpId) {
-        const found = filteredEmployees.find((e) => e.id === selectedEmpId);
-        if (found && found.latitude && found.longitude) {
-          mapInstanceRef.current.flyTo([found.latitude, found.longitude], 16, { duration: 1.2 });
-        }
-      }
-    }
-
-    if (mapReady) {
-      updateMarkers();
-    }
-  }, [mapReady, filteredEmployees, selectedEmpId]);
-
-  const handleCenterOnTaif = () => {
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.flyTo(TAIF_CENTER, DEFAULT_ZOOM, { duration: 1 });
-    }
-  };
-
   const handleSelectDelegate = (emp: EmployeeLocation) => {
     setSelectedEmpId(emp.id);
     if (emp.latitude && emp.longitude && mapInstanceRef.current) {
-      mapInstanceRef.current.flyTo([emp.latitude, emp.longitude], 16, { duration: 1.2 });
+      mapInstanceRef.current.flyTo([emp.latitude, emp.longitude], 17, { duration: 1 });
+      const marker = markersByIdRef.current.get(emp.id);
+      if (marker) {
+        setTimeout(() => marker.openPopup(), 450);
+      }
     }
   };
 
   return (
     <div
-      className='relative w-full h-[calc(100vh-140px)] min-h-[580px] rounded-2xl overflow-hidden border border-border shadow-md bg-card flex flex-col'
+      className='relative flex h-[calc(100vh-140px)] min-h-[580px] w-full overflow-hidden rounded-2xl border border-border bg-card shadow-md'
       dir='rtl'
     >
-      <DelegateMapTopBar
-        search={search}
-        onSearchChange={setSearch}
-        filterShift={filterShift}
-        onFilterShiftChange={setFilterShift}
-        stats={stats}
-        branches={branches}
-        selectedBranchId={selectedBranchId}
-        onSelectBranchId={onSelectBranchId}
-        onCenterOnTaif={handleCenterOnTaif}
-        onRefresh={onRefresh}
-        isLoading={isLoading}
-        autoRefresh={autoRefresh}
-        onToggleAutoRefresh={() => setAutoRefresh((prev) => !prev)}
-        refreshCountdown={refreshCountdown}
-      />
-
-      {/* Main Map Canvas */}
-      <div ref={mapContainerRef} className='w-full flex-1 z-0 relative' />
-
-      {/* Active Route & Gatherings Floating Banner */}
-      {(activeRoute || gatherings.length > 0) && (
-        <div className='absolute top-20 left-3 z-[1000] flex flex-col gap-2 max-w-xs'>
-          {gatherings.length > 0 && (
-            <button
-              type='button'
-              onClick={() => {
-                const z = gatherings[0];
-                if (z && mapInstanceRef.current) {
-                  mapInstanceRef.current.flyTo([z.center_lat, z.center_lng], 17, { duration: 1 });
-                }
-              }}
-              className='flex items-center gap-2 rounded-xl border border-red-300 bg-red-50/95 px-3 py-2 text-xs font-extrabold text-red-700 shadow-lg backdrop-blur-md dark:border-red-800 dark:bg-red-950/90 dark:text-red-300'
-            >
-              <span className='size-2.5 rounded-full bg-red-600 animate-ping' />
-              <span>رصد {gatherings.length} تجمع نشط — اضغط للعرض</span>
-            </button>
-          )}
-          {activeRoute && (
-            <div className='flex items-center justify-between gap-3 rounded-xl border border-orange-300 bg-background/95 px-3.5 py-2 text-xs font-bold shadow-lg backdrop-blur-md'>
-              <div className='min-w-0'>
-                <div className='truncate text-foreground'>خط سير: {activeRoute.empName}</div>
-                <div className='text-[11px] text-orange-600 dark:text-orange-400'>
-                  مسافة GPS: {activeRoute.data.gps_distance_km.toFixed(2)} كم (
-                  {activeRoute.data.points_count} نقطة)
-                </div>
-              </div>
-              <button
-                type='button'
-                onClick={() => setActiveRoute(null)}
-                className='rounded-lg bg-muted px-2 py-1 text-[11px] font-bold hover:bg-muted/80'
-              >
-                إغلاق
-              </button>
-            </div>
-          )}
-        </div>
+      {/* Dedicated Right Delegates Sidebar */}
+      {sidebarOpen && (
+        <DelegateMapSidebar
+          employees={filteredEmployees}
+          gatherings={gatherings}
+          branches={branches}
+          stats={stats}
+          search={search}
+          onSearchChange={setSearch}
+          filterShift={filterShift}
+          onFilterShiftChange={setFilterShift}
+          selectedBranchId={selectedBranchId}
+          onSelectBranchId={onSelectBranchId}
+          selectedEmpId={selectedEmpId}
+          onSelectDelegate={handleSelectDelegate}
+          onShowRoute={(emp) => void loadDelegateRoute(emp)}
+          onFocusGathering={(z) =>
+            mapInstanceRef.current?.flyTo([z.center_lat, z.center_lng], 17, { duration: 1 })
+          }
+          onRefresh={onRefresh}
+          isLoading={isLoading}
+          onCollapse={() => setSidebarOpen(false)}
+        />
       )}
 
-      <DelegateMapBottomStrip
-        stats={stats}
-        filteredEmployees={filteredEmployees}
-        selectedEmpId={selectedEmpId}
-        onSelectDelegate={handleSelectDelegate}
-      />
+      {/* Full Map Area */}
+      <div className='relative flex-1 h-full'>
+        <div ref={mapContainerRef} className='relative z-0 h-full w-full' />
+
+        {/* Floating Top-Right Controls (Open Sidebar + Layer Switcher + Taif Center) */}
+        <div className='absolute top-3 right-3 z-[1000] flex flex-wrap items-center gap-2'>
+          {!sidebarOpen && (
+            <button
+              type='button'
+              onClick={() => setSidebarOpen(true)}
+              className='flex items-center gap-1.5 rounded-xl border border-border bg-background/95 px-3 py-2 text-xs font-extrabold shadow-lg backdrop-blur-md hover:bg-muted'
+            >
+              <PanelRightOpen className='size-4 text-primary' />
+              <span>المناديب ({filteredEmployees.length})</span>
+            </button>
+          )}
+
+          <div className='flex items-center gap-1 rounded-xl border border-border bg-background/95 p-1 shadow-lg backdrop-blur-md'>
+            <Layers className='mx-1.5 size-3.5 text-muted-foreground' />
+            {(Object.keys(TILE_LAYERS) as MapTileMode[]).map((mode) => (
+              <button
+                key={mode}
+                type='button'
+                onClick={() => setTileMode(mode)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                  tileMode === mode
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-muted'
+                }`}
+              >
+                {TILE_LAYERS[mode].label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type='button'
+            onClick={() =>
+              mapInstanceRef.current?.flyTo(TAIF_CENTER, DEFAULT_ZOOM, { duration: 0.9 })
+            }
+            title='العودة لوسط الطائف'
+            className='flex size-9 items-center justify-center rounded-xl border border-border bg-background/95 shadow-lg backdrop-blur-md hover:bg-muted'
+          >
+            <Compass className='size-4 text-primary' />
+          </button>
+
+          {onRefresh && (
+            <button
+              type='button'
+              onClick={onRefresh}
+              title='تحديث'
+              className='flex size-9 items-center justify-center rounded-xl border border-border bg-background/95 shadow-lg backdrop-blur-md hover:bg-muted'
+            >
+              <RefreshCw className={`size-4 ${isLoading ? 'animate-spin text-primary' : ''}`} />
+            </button>
+          )}
+        </div>
+
+        {/* Active Route Distance Banner */}
+        {activeRoute && (
+          <div className='absolute top-3 left-3 z-[1000] flex items-center gap-3 rounded-xl border border-orange-300 bg-background/95 px-3.5 py-2 text-xs font-bold shadow-lg backdrop-blur-md'>
+            <div>
+              <div className='text-foreground'>خط سير: {activeRoute.empName}</div>
+              <div className='text-[11px] text-orange-600 dark:text-orange-400'>
+                مسافة GPS: {activeRoute.data.gps_distance_km.toFixed(2)} كم (
+                {activeRoute.data.points_count} نقطة)
+              </div>
+            </div>
+            <button
+              type='button'
+              onClick={() => setActiveRoute(null)}
+              className='flex size-6 items-center justify-center rounded-lg bg-muted hover:bg-muted/80'
+            >
+              <X className='size-3.5' />
+            </button>
+          </div>
+        )}
+      </div>
 
       <style jsx global>{`
         .leaflet-div-icon.custom-delegate-icon {
