@@ -21,7 +21,7 @@ import { DelegateMapSidebar } from '@/components/aams/delegate-map-sidebar';
 
 export { getSafeAvatarUrl };
 
-type MapTileMode = 'streets' | 'hybrid' | 'dark';
+type MapTileMode = 'streets' | 'hybrid';
 
 const TILE_LAYERS: Record<MapTileMode, { url: string; label: string; attribution: string }> = {
   streets: {
@@ -33,11 +33,6 @@ const TILE_LAYERS: Record<MapTileMode, { url: string; label: string; attribution
     url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&hl=ar',
     label: 'قمر صناعي',
     attribution: '&copy; Google Satellite'
-  },
-  dark: {
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    label: 'داكن',
-    attribution: '&copy; CARTO'
   }
 };
 
@@ -68,6 +63,8 @@ export default function DelegateMap({
   const markersByIdRef = useRef<Map<string, any>>(new Map());
   const routeLayerRef = useRef<any>(null);
   const gatheringsLayerRef = useRef<any>(null);
+  const hasAutoFocusedRef = useRef(false);
+  const userCoordsRef = useRef<[number, number] | null>(null);
 
   const [search, setSearch] = useState('');
   const [filterShift, setFilterShift] = useState<DelegateShiftFilter>('ALL');
@@ -148,6 +145,21 @@ export default function DelegateMap({
       gatheringsLayerRef.current = L.layerGroup().addTo(map);
       mapInstanceRef.current = map;
       setMapReady(true);
+
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+            userCoordsRef.current = coords;
+            if (!hasAutoFocusedRef.current && mapInstanceRef.current) {
+              hasAutoFocusedRef.current = true;
+              mapInstanceRef.current.flyTo(coords, 14, { duration: 0.9 });
+            }
+          },
+          () => {},
+          { enableHighAccuracy: false, timeout: 5000 }
+        );
+      }
     }
     void initMap();
     return () => {
@@ -218,10 +230,13 @@ export default function DelegateMap({
       group.clearLayers();
       markersByIdRef.current.clear();
 
+      const validCoords: [number, number][] = [];
+
       filteredEmployees.forEach((emp) => {
         if (!emp.latitude || !emp.longitude) return;
         const lat = emp.latitude;
         const lng = emp.longitude;
+        validCoords.push([lat, lng]);
         const style = getDelegateMarkerStyle(emp);
         const safeAvatar = getSafeAvatarUrl(emp.personal_image, emp.name);
         const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(emp.name)}&background=0284c7&color=ffffff&bold=true&size=128&rounded=true`;
@@ -247,6 +262,16 @@ export default function DelegateMap({
         markersByIdRef.current.set(emp.id, marker);
         group.addLayer(marker);
       });
+
+      if (!hasAutoFocusedRef.current && validCoords.length > 0 && mapInstanceRef.current) {
+        hasAutoFocusedRef.current = true;
+        if (validCoords.length === 1) {
+          mapInstanceRef.current.flyTo(validCoords[0], 15, { duration: 0.9 });
+        } else {
+          const bounds = L.latLngBounds(validCoords);
+          mapInstanceRef.current.fitBounds(bounds, { padding: [70, 70], maxZoom: 15 });
+        }
+      }
     }
     void updateMarkers();
   }, [mapReady, filteredEmployees]);
@@ -312,9 +337,25 @@ export default function DelegateMap({
     }
   };
 
+  const handleFocusCurrentZone = () => {
+    if (!mapInstanceRef.current) return;
+    if (userCoordsRef.current) {
+      mapInstanceRef.current.flyTo(userCoordsRef.current, 14, { duration: 0.9 });
+      return;
+    }
+    const firstWithGps = filteredEmployees.find((e) => e.latitude && e.longitude);
+    if (firstWithGps && firstWithGps.latitude && firstWithGps.longitude) {
+      mapInstanceRef.current.flyTo([firstWithGps.latitude, firstWithGps.longitude], 15, {
+        duration: 0.9
+      });
+      return;
+    }
+    mapInstanceRef.current.flyTo(TAIF_CENTER, DEFAULT_ZOOM, { duration: 0.9 });
+  };
+
   return (
     <div
-      className='relative flex h-[calc(100vh-140px)] min-h-[580px] w-full overflow-hidden rounded-2xl border border-border bg-card shadow-md'
+      className='relative flex h-full w-full overflow-hidden rounded-2xl border border-border bg-card shadow-md'
       dir='rtl'
     >
       {/* Dedicated Right Delegates Sidebar */}
@@ -379,10 +420,8 @@ export default function DelegateMap({
 
           <button
             type='button'
-            onClick={() =>
-              mapInstanceRef.current?.flyTo(TAIF_CENTER, DEFAULT_ZOOM, { duration: 0.9 })
-            }
-            title='العودة لوسط الطائف'
+            onClick={handleFocusCurrentZone}
+            title='التركيز على منطقتي الحالية'
             className='flex size-9 items-center justify-center rounded-xl border border-border bg-background/95 shadow-lg backdrop-blur-md hover:bg-muted'
           >
             <Compass className='size-4 text-primary' />

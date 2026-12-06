@@ -4,14 +4,13 @@ import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
-import PageContainer from '@/components/layout/page-container';
 import { branchApi, employeeApi } from '@/lib/aams/services';
 import type { Branch, EmployeeLocation, GatheringZone } from '@/types/aams';
 
 const DelegateMap = dynamic(() => import('@/components/aams/delegate-map'), {
   ssr: false,
   loading: () => (
-    <div className='flex h-[calc(100vh-140px)] min-h-[580px] w-full flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card'>
+    <div className='flex h-full w-full flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card'>
       <Loader2 className='h-8 w-8 animate-spin text-primary' />
       <p className='text-sm font-medium text-muted-foreground'>جاري تحميل الخريطة المباشرة...</p>
     </div>
@@ -47,10 +46,7 @@ export default function LiveDelegatesMapPage() {
   });
 
   return (
-    <PageContainer
-      pageTitle='خريطة المناديب المباشرة'
-      pageDescription='تتبع فوري لمواقع المناديب النشطين، خط السير، المسافة المقطوعة، والتجمعات'
-    >
+    <div className='h-[calc(100dvh-4.5rem)] w-full overflow-hidden p-2 md:p-3'>
       <DelegateMap
         employees={employees}
         gatherings={gatherings}
@@ -63,6 +59,6 @@ export default function LiveDelegatesMapPage() {
         selectedBranchId={selectedBranchId}
         onSelectBranchId={setSelectedBranchId}
       />
-    </PageContainer>
+    </div>
   );
 }
