@@ -10,7 +10,7 @@ import type { Branch, EmployeeLocation, GatheringZone } from '@/types/aams';
 const DelegateMap = dynamic(() => import('@/components/aams/delegate-map'), {
   ssr: false,
   loading: () => (
-    <div className='flex h-full w-full flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card'>
+    <div className='flex h-full w-full flex-col items-center justify-center gap-3 rounded-[20px] border border-border/80 bg-card shadow-sm'>
       <Loader2 className='h-8 w-8 animate-spin text-primary' />
       <p className='text-sm font-medium text-muted-foreground'>جاري تحميل الخريطة المباشرة...</p>
     </div>
@@ -46,7 +46,7 @@ export default function LiveDelegatesMapPage() {
   });
 
   return (
-    <div className='h-[calc(100dvh-4.5rem)] w-full overflow-hidden p-2 md:p-3'>
+    <div className='h-[calc(100svh-4.5rem)] w-full overflow-hidden px-3 pt-1.5 pb-2.5 sm:px-4 md:px-6'>
       <DelegateMap
         employees={employees}
         gatherings={gatherings}

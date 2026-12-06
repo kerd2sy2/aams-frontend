@@ -355,7 +355,7 @@ export default function DelegateMap({
 
   return (
     <div
-      className='relative flex h-full w-full overflow-hidden rounded-2xl border border-border bg-card shadow-md'
+      className='relative flex h-full w-full overflow-hidden rounded-[20px] border border-border/80 bg-card shadow-sm'
       dir='rtl'
     >
       {/* Dedicated Right Delegates Sidebar */}
