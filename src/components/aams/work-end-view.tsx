@@ -4,40 +4,22 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { differenceInMinutes, differenceInHours } from 'date-fns';
-import { ar } from 'date-fns/locale';
-import { ArrowLeftRight, Square } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { LoadingButton } from '@/components/ui/loading-button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from '@/components/ui/alert-dialog';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { Icons } from '@/components/icons';
-import { SaudiPlate } from '@/components/aams/saudi-plate';
 import { WorkSwapVehicleCard } from '@/components/aams/work-swap-vehicle-card';
+import { WorkEndForm } from '@/components/aams/work-end-form';
+import {
+  WorkEndEmployeeHeader,
+  WorkEndLateNightDialog,
+  WorkEndSearchCard
+} from '@/components/aams/work-end-sections';
 import { employeeApi, vehicleApi, workApi } from '@/lib/aams/services';
 import { targetWebApi } from '@/lib/aams/target-api';
 import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
 import { useOfflineMutation } from '@/hooks/use-offline-mutation';
 import { isNetworkError } from '@/lib/aams/network-utils';
-import { formatRiyadh } from '@/lib/aams/riyadh-time';
 import { toEnglishDigits } from '@/lib/aams/plate-utils';
 import {
-  PLATFORM_LOGOS,
-  getPlatformColor,
   getPlatformLabelAr,
   normalizeAndFilterIdentifiers,
-  normalizePlatformKey,
   parseAssignedAppsMap,
   type DeliveryPlatformKey,
   type NormalizedIdentifier
@@ -45,7 +27,6 @@ import {
 import { BarcodeScannerModal } from '@/components/aams/barcode-scanner-modal';
 import { WorkSkeleton } from '@/components/aams/skeletons';
 import { useLocale } from '@/components/layout/locale-provider';
-import { cn } from '@/lib/utils';
 import type { Employee, WorkSession, PaginatedResponse, Vehicle } from '@/types/aams';
 import type { IdentifierPerformance } from '@/types/target';
 
@@ -62,6 +43,19 @@ function getApiErrorMessage(err: unknown, fallback: string): string {
     fallback
   );
 }
+
+type EndWorkPayload = {
+  employee_id: string;
+  end_km: number;
+  orders_count: number;
+  fuel_cost: number;
+  application_id?: string;
+  application_type?: string;
+  notes?: string;
+  is_reviewed?: boolean;
+  review_notes?: string;
+  record_for_date?: string;
+};
 
 export function WorkEndView({
   initialEmployee,
@@ -268,33 +262,10 @@ export function WorkEndView({
   const [lateNightDialog, setLateNightDialog] = useState<{
     open: boolean;
     yesterdayDate: string;
-    payload: {
-      employee_id: string;
-      end_km: number;
-      orders_count: number;
-      fuel_cost: number;
-      application_id?: string;
-      application_type?: string;
-      notes?: string;
-      is_reviewed?: boolean;
-      review_notes?: string;
-    } | null;
+    payload: EndWorkPayload | null;
   }>({ open: false, yesterdayDate: '', payload: null });
 
-  const executeEndWorkPayload = async (
-    payload: {
-      employee_id: string;
-      end_km: number;
-      orders_count: number;
-      fuel_cost: number;
-      application_id?: string;
-      application_type?: string;
-      notes?: string;
-      is_reviewed?: boolean;
-      review_notes?: string;
-      record_for_date?: string;
-    }
-  ) => {
+  const executeEndWorkPayload = async (payload: EndWorkPayload) => {
     await endMutation.execute(() => workApi.endWork(payload), {
       endpoint: '/work/end',
       method: 'POST',
@@ -317,7 +288,7 @@ export function WorkEndView({
       return;
     }
 
-    const payload = {
+    const payload: EndWorkPayload = {
       employee_id: selectedEmployee.id,
       end_km: endKmVal,
       orders_count: parseInt(toEnglishDigits(ordersCount), 10) || 0,
@@ -334,7 +305,10 @@ export function WorkEndView({
       const nowMs = Date.now();
       const riyadhNow = new Date(nowMs + 3 * 60 * 60 * 1000);
       const riyadhHour = riyadhNow.getUTCHours();
-      const durationMins = Math.max(0, Math.round((nowMs - new Date(activeSession.start_time).getTime()) / 60000));
+      const durationMins = Math.max(
+        0,
+        Math.round((nowMs - new Date(activeSession.start_time).getTime()) / 60000)
+      );
       if (riyadhHour < 6 && durationMins < 30) {
         const yest = new Date(riyadhNow.getTime() - 24 * 60 * 60 * 1000);
         const yDate = `${yest.getUTCFullYear()}-${String(yest.getUTCMonth() + 1).padStart(2, '0')}-${String(yest.getUTCDate()).padStart(2, '0')}`;
@@ -364,7 +338,6 @@ export function WorkEndView({
     durationString = `${hrs} س : ${mins} د`;
   }
 
-  const empImageSrc = selectedEmployee?.personal_image || '';
   const showForm = Boolean(selectedEmployee && activeSession);
 
   if (searching) return <WorkSkeleton />;
@@ -373,117 +346,24 @@ export function WorkEndView({
     <>
       <div className='flex flex-col gap-4' dir={dir}>
         {!showForm && (
-          <Card>
-            <CardHeader>
-              <CardTitle className='flex items-center gap-2.5 text-base font-bold'>
-                <div className='flex size-9 items-center justify-center rounded-xl bg-[#ffe2ce] text-[#212121] dark:bg-[#e15200]/25 dark:text-[#f5f5f5]'>
-                  <Icons.qrCode className='size-4' />
-                </div>
-                {t('مسح / اختيار الموظف')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className='flex flex-col items-stretch gap-3 sm:flex-row sm:items-center'>
-                <form onSubmit={handleSearch} className='relative flex-1'>
-                  <Icons.search className='text-muted-foreground pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 start-3' />
-                  <Input
-                    type='text'
-                    placeholder={t('ابحث بالاسم، رقم الهوية، أو امسح الباركود...')}
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className='h-11 ps-9 pe-24 text-base md:text-sm'
-                  />
-                  <Button
-                    type='submit'
-                    disabled={searching || !searchTerm.trim()}
-                    size='sm'
-                    className='absolute end-2 top-1/2 -translate-y-1/2'
-                  >
-                    {searching ? <Icons.spinner className='size-3.5 animate-spin' /> : t('Search')}
-                  </Button>
-                </form>
-                <Button
-                  type='button'
-                  onClick={() => setScannerOpen(true)}
-                  variant='outline'
-                  className='h-11 gap-2'
-                >
-                  <Icons.qrCode className='size-4' />
-                  <span>{t('مسح كاميرا')}</span>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          <WorkEndSearchCard
+            searchTerm={searchTerm}
+            searching={searching}
+            onSearchTermChange={setSearchTerm}
+            onSearchSubmit={handleSearch}
+            onOpenScanner={() => setScannerOpen(true)}
+            t={t}
+          />
         )}
 
         {showForm && selectedEmployee && activeSession && (
           <div className='flex flex-col gap-4'>
-            {/* Selected Working Employee Summary */}
-            <Card className='rounded-[20px] border-border/80'>
-              <CardContent className='flex flex-wrap items-center justify-between gap-4 p-4'>
-                <div className='flex min-w-0 flex-1 items-center gap-3 sm:gap-4'>
-                  <Avatar className='size-12 shrink-0 rounded-xl border sm:size-14'>
-                    {empImageSrc ? (
-                      <AvatarImage
-                        src={empImageSrc}
-                        alt={selectedEmployee.name}
-                        className='rounded-xl'
-                      />
-                    ) : null}
-                    <AvatarFallback className='rounded-xl'>
-                      <Icons.user className='text-muted-foreground size-6' />
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className='min-w-0'>
-                    <h3 className='truncate text-base font-extrabold text-foreground sm:text-lg'>
-                      {selectedEmployee.name}
-                    </h3>
-                    <div className='mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground'>
-                      <span className='flex items-center gap-1 font-mono'>
-                        <Icons.key className='size-3' />
-                        {selectedEmployee.national_id || '—'}
-                      </span>
-                      <Badge className='rounded-full bg-[#e15200]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#e15200] hover:bg-[#e15200]/15 dark:text-[#ff8d4c]'>
-                        يعمل الآن
-                      </Badge>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Current Bike Saudi Plate */}
-                {activePlate && <SaudiPlate plate={activePlate} size='sm' />}
-              </CardContent>
-            </Card>
-
-            {/* Supervisor Action Switcher: End Shift vs Swap Vehicle mid-shift */}
-            <div className='grid grid-cols-2 gap-2.5'>
-              <button
-                type='button'
-                onClick={() => setWorkingAction('end')}
-                className={cn(
-                  'flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-extrabold transition-all active:scale-[0.99]',
-                  workingAction === 'end'
-                    ? 'border-destructive bg-destructive/10 text-destructive'
-                    : 'border-border bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                )}
-              >
-                <Square className='size-4 fill-current' />
-                <span>إنهاء الشفت</span>
-              </button>
-              <button
-                type='button'
-                onClick={() => setWorkingAction('swap')}
-                className={cn(
-                  'flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-extrabold transition-all active:scale-[0.99]',
-                  workingAction === 'swap'
-                    ? 'border-[#e15200] bg-[#e15200]/10 text-[#e15200] dark:text-[#ff8d4c]'
-                    : 'border-border bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                )}
-              >
-                <ArrowLeftRight className='size-4' />
-                <span>تغيير الدباب</span>
-              </button>
-            </div>
+            <WorkEndEmployeeHeader
+              employee={selectedEmployee}
+              activePlate={activePlate}
+              workingAction={workingAction}
+              onWorkingActionChange={setWorkingAction}
+            />
 
             {workingAction === 'swap' ? (
               <WorkSwapVehicleCard
@@ -496,227 +376,25 @@ export function WorkEndView({
                 }}
               />
             ) : (
-              <form onSubmit={handleEndWork} className='flex flex-col gap-4'>
-                {/* Active Identifier(s) with Photo + Account Name + App Name */}
-                {activeIdentifierCards.length > 0 && (
-                  <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3'>
-                    {activeIdentifierCards.map((card) => (
-                      <div
-                        key={`${card.appKey}-${card.code}`}
-                        className='flex items-center gap-3 rounded-2xl border border-border/80 bg-card p-3'
-                      >
-                        <div className='relative shrink-0'>
-                          {card.imageUrl ? (
-                            <img
-                              src={card.imageUrl}
-                              alt={card.driverName}
-                              className='size-11 rounded-full border border-border object-cover'
-                            />
-                          ) : (
-                            <div className='flex size-11 items-center justify-center rounded-full border border-border bg-muted'>
-                              <img
-                                src={PLATFORM_LOGOS[card.appKey]}
-                                alt={card.appNameAr}
-                                className='size-6 rounded-md object-contain'
-                              />
-                            </div>
-                          )}
-                          {card.imageUrl && (
-                            <img
-                              src={PLATFORM_LOGOS[card.appKey]}
-                              alt={card.appNameAr}
-                              className='absolute -bottom-0.5 -end-0.5 size-4.5 rounded-sm border border-background bg-white object-contain p-0.5'
-                            />
-                          )}
-                        </div>
-                        <div className='min-w-0 flex-1'>
-                          <p className='truncate text-sm font-extrabold text-foreground'>
-                            {card.driverName}
-                          </p>
-                          <div className='mt-0.5 flex items-center gap-1.5 text-xs'>
-                            <span
-                              className='font-bold'
-                              style={{ color: getPlatformColor(card.appKey) }}
-                            >
-                              {card.appNameAr}
-                            </span>
-                            <span className='text-muted-foreground'>·</span>
-                            <span className='font-mono font-semibold text-muted-foreground'>
-                              {card.code}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <Card className='rounded-[20px] border-border/80'>
-                  <CardContent className='flex flex-col gap-5 p-4 sm:p-5'>
-                    {/* Info Cards */}
-                    <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
-                      <div className='flex flex-col items-center gap-1 rounded-xl border bg-muted/50 p-3 text-center'>
-                        <Icons.key className='size-4 text-muted-foreground' />
-                        <span className='text-[10px] font-medium text-muted-foreground'>
-                          {t('رقم المفتاح')}
-                        </span>
-                        <span className='font-mono text-base font-bold text-foreground'>
-                          {selectedEmployee.key_number || '—'}
-                        </span>
-                      </div>
-
-                      <div className='flex flex-col items-center gap-1 rounded-xl border bg-muted/50 p-3 text-center'>
-                        <Icons.clock className='size-4 text-muted-foreground' />
-                        <span className='text-[10px] font-medium text-muted-foreground'>
-                          مدة العمل
-                        </span>
-                        <span className='font-mono text-sm font-bold text-foreground'>
-                          {durationString}
-                        </span>
-                      </div>
-
-                      <div className='flex flex-col items-center gap-1 rounded-xl border bg-muted/50 p-3 text-center'>
-                        <Icons.gauge className='size-4 text-muted-foreground' />
-                        <span className='text-[10px] font-medium text-muted-foreground'>
-                          عداد البداية
-                        </span>
-                        <span className='font-mono text-base font-bold text-foreground'>
-                          {startKmNum.toLocaleString('en-US')}
-                          <span className='ms-0.5 text-[10px] font-medium text-muted-foreground'>
-                            كم
-                          </span>
-                        </span>
-                      </div>
-
-                      <div className='flex flex-col items-center gap-1 rounded-xl border bg-muted/50 p-3 text-center'>
-                        <Icons.clock className='size-4 text-muted-foreground' />
-                        <span className='text-[10px] font-medium text-muted-foreground'>
-                          وقت البداية
-                        </span>
-                        <span className='font-mono text-xs font-bold text-foreground'>
-                          {activeSession.start_time
-                            ? formatRiyadh(new Date(activeSession.start_time), 'hh:mm a', {
-                                locale: ar
-                              })
-                            : '—'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* End KM + Orders + Fuel + Distance Row */}
-                    <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4'>
-                      <div className='flex flex-col gap-2'>
-                        <label className='text-sm font-bold text-foreground'>
-                          قراءة عداد النهاية <span className='text-destructive'>*</span>
-                        </label>
-                        <div className='relative'>
-                          <Input
-                            type='text'
-                            inputMode='decimal'
-                            placeholder={`أكبر من ${activeSession.start_km ?? 0}`}
-                            value={endKm}
-                            onChange={(e) => {
-                              const v = toEnglishDigits(e.target.value).replace(/[^0-9.]/g, '');
-                              if ((v.match(/\./g) || []).length <= 1) setEndKm(v);
-                            }}
-                            required
-                            className='h-12 rounded-xl bg-muted pe-14 ps-4 font-mono text-base font-bold md:text-lg'
-                          />
-                          <span className='absolute top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground end-3'>
-                            كم
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className='flex flex-col gap-2'>
-                        <label className='flex items-center gap-1.5 text-sm font-bold text-foreground'>
-                          <Icons.inventory className='size-4 text-muted-foreground' />
-                          عدد الطلبات
-                        </label>
-                        <Input
-                          type='text'
-                          inputMode='numeric'
-                          value={ordersCount}
-                          onChange={(e) => {
-                            const v = toEnglishDigits(e.target.value).replace(/[^0-9]/g, '');
-                            setOrdersCount(v);
-                          }}
-                          className='h-12 rounded-xl bg-muted font-mono text-base font-bold md:text-lg'
-                        />
-                      </div>
-
-                      <div className='flex flex-col gap-2'>
-                        <label className='flex items-center gap-1.5 text-sm font-bold text-foreground'>
-                          <Icons.fuel className='size-4 text-muted-foreground' />
-                          الوقود (ر.س)
-                        </label>
-                        <Input
-                          type='text'
-                          inputMode='decimal'
-                          value={fuelCost}
-                          onChange={(e) => {
-                            const v = toEnglishDigits(e.target.value).replace(/[^0-9.]/g, '');
-                            if ((v.match(/\./g) || []).length <= 1) setFuelCost(v);
-                          }}
-                          className='h-12 rounded-xl bg-muted font-mono text-base font-bold md:text-lg'
-                        />
-                      </div>
-
-                      <div className='flex flex-col gap-2'>
-                        <label className='flex items-center gap-1.5 text-sm font-bold text-foreground'>
-                          <Icons.route className='size-4 text-muted-foreground' />
-                          المسافة المقطوعة
-                        </label>
-                        <div className='flex h-12 items-center rounded-xl border border-input bg-muted px-4'>
-                          <span className='font-mono text-lg font-bold text-foreground'>
-                            {calculatedDistance.toFixed(2)}
-                            <span className='ms-1 text-sm font-medium text-muted-foreground'>
-                              كم
-                            </span>
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Notes */}
-                    <div className='flex flex-col gap-2'>
-                      <label className='flex items-center gap-1.5 text-sm font-bold text-foreground'>
-                        <Icons.fileText className='size-4 text-muted-foreground' />
-                        ملاحظات الشفت (اختياري)
-                      </label>
-                      <textarea
-                        placeholder='أي ملاحظات إضافية...'
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                        rows={3}
-                        className='min-h-[80px] w-full resize-none rounded-xl border border-input bg-muted px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm'
-                      />
-                    </div>
-
-                    {/* Direct Supervisor Certification Notice */}
-                    <div className='flex items-center gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300'>
-                      <Icons.check className='size-4 shrink-0 text-emerald-600 dark:text-emerald-400' />
-                      <span>
-                        {t(
-                          'مصادقة معتمدة فورياً: إنهاء الدوام من لوحة تحكم المشرف يُعتمد ويُصدّق مباشرة دون الحاجة لمراجعة لاحقة.'
-                        )}
-                      </span>
-                    </div>
-
-                    {/* Submit */}
-                    <LoadingButton
-                      type='submit'
-                      loading={endMutation.isLoading}
-                      loadingLabel={t('جاري إنهاء ومصادقة الشفت...')}
-                      size='lg'
-                      className='h-12 w-full rounded-xl bg-destructive text-base font-extrabold text-white hover:bg-destructive/90'
-                    >
-                      <Icons.check className='size-5' />
-                      {t('تأكيد وإنهاء الشفت (مصادق فورياً)')}
-                    </LoadingButton>
-                  </CardContent>
-                </Card>
-              </form>
+              <WorkEndForm
+                selectedEmployee={selectedEmployee}
+                activeSession={activeSession}
+                activeIdentifierCards={activeIdentifierCards}
+                startKmNum={startKmNum}
+                durationString={durationString}
+                endKm={endKm}
+                onEndKmChange={setEndKm}
+                ordersCount={ordersCount}
+                onOrdersCountChange={setOrdersCount}
+                fuelCost={fuelCost}
+                onFuelCostChange={setFuelCost}
+                calculatedDistance={calculatedDistance}
+                notes={notes}
+                onNotesChange={setNotes}
+                isSubmitting={endMutation.isLoading}
+                onSubmit={handleEndWork}
+                t={t}
+              />
             )}
           </div>
         )}
@@ -731,47 +409,22 @@ export function WorkEndView({
         }}
       />
 
-      <AlertDialog
+      <WorkEndLateNightDialog
         open={lateNightDialog.open}
-        onOpenChange={(open) => {
-          if (!open) setLateNightDialog((prev) => ({ ...prev, open: false }));
+        yesterdayDate={lateNightDialog.yesterdayDate}
+        onClose={() => setLateNightDialog((prev) => ({ ...prev, open: false }))}
+        onRecordYesterday={() => {
+          const p = lateNightDialog.payload;
+          const yDate = lateNightDialog.yesterdayDate;
+          setLateNightDialog({ open: false, yesterdayDate: '', payload: null });
+          if (p) void executeEndWorkPayload({ ...p, record_for_date: yDate });
         }}
-      >
-        <AlertDialogContent dir='rtl'>
-          <AlertDialogHeader>
-            <AlertDialogTitle>هل نسيت فتح الوردية أمس؟</AlertDialogTitle>
-            <AlertDialogDescription>
-              تم فتح وإغلاق هذه الوردية خلال أقل من 30 دقيقة بعد منتصف الليل. هل تريد تسجيل هذه
-              الطلبات في يوم أمس ({lateNightDialog.yesterdayDate})؟
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className='gap-2 sm:justify-start'>
-            <AlertDialogAction
-              onClick={() => {
-                const p = lateNightDialog.payload;
-                const yDate = lateNightDialog.yesterdayDate;
-                setLateNightDialog({ open: false, yesterdayDate: '', payload: null });
-                if (p) {
-                  void executeEndWorkPayload({ ...p, record_for_date: yDate });
-                }
-              }}
-            >
-              نعم، سجلها في يوم {lateNightDialog.yesterdayDate}
-            </AlertDialogAction>
-            <AlertDialogCancel
-              onClick={() => {
-                const p = lateNightDialog.payload;
-                setLateNightDialog({ open: false, yesterdayDate: '', payload: null });
-                if (p) {
-                  void executeEndWorkPayload(p);
-                }
-              }}
-            >
-              لا، سجلها في اليوم الحالي
-            </AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onRecordToday={() => {
+          const p = lateNightDialog.payload;
+          setLateNightDialog({ open: false, yesterdayDate: '', payload: null });
+          if (p) void executeEndWorkPayload(p);
+        }}
+      />
     </>
   );
 }

@@ -3,8 +3,32 @@ import { isKerd2syHost, normalizeRequestHost, setLoginCookies } from '@/lib/serv
 
 export const dynamic = 'force-dynamic';
 
+function isUnsafePathSegment(segment: string): boolean {
+  if (!segment) return false;
+  if (segment === '..' || segment.includes('\\') || /%2e|%5c|%2f/i.test(segment)) {
+    return true;
+  }
+  try {
+    const decoded = decodeURIComponent(segment);
+    if (
+      decoded === '..' ||
+      decoded.includes('..') ||
+      decoded.includes('\\') ||
+      decoded.includes('/')
+    ) {
+      return true;
+    }
+  } catch {
+    return true;
+  }
+  return false;
+}
+
 async function proxyRequest(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
+  if (path.some(isUnsafePathSegment)) {
+    return NextResponse.json({ error: 'مسار الطلب غير صالح' }, { status: 400 });
+  }
   const apiHost = (process.env.API_HOST || 'http://localhost:8081').replace(/\/+$/, '');
   const search = req.nextUrl.search || '';
   const targetUrl = `${apiHost}/api/v1/${path.join('/')}${search}`;
@@ -89,9 +113,9 @@ async function proxyRequest(req: NextRequest, context: { params: Promise<{ path:
       status: upstream.status,
       headers: respHeaders
     });
-  } catch (err: any) {
+  } catch {
     return NextResponse.json(
-      { error: 'تعذر الاتصال بالسيرفر', details: err?.message },
+      { error: 'تعذر الاتصال بالسيرفر، يرجى المحاولة لاحقاً' },
       { status: 502 }
     );
   }

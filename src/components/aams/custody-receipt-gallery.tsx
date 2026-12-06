@@ -32,28 +32,10 @@ export interface CustodyReceiptItem {
   onDelete?: () => void;
 }
 
+import { resolveUploadUrl } from '@/lib/aams/upload-url';
+
 export function resolveCustodyImageUrl(rawUrl?: string, useDirectBackend = false): string {
-  if (!rawUrl) return '';
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return '';
-  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) return trimmed;
-
-  const backendBase = (
-    process.env.NEXT_PUBLIC_BACKEND_URL ||
-    process.env.NEXT_PUBLIC_API_URL?.replace(/\/api\/v1\/?$/, '') ||
-    'https://api.kerd2sy.com'
-  ).replace(/\/+$/, '');
-
-  const uploadsMatch = trimmed.match(/(?:\/api\/v1)?(\/uploads\/[^\s?#]+)/i);
-  if (uploadsMatch && uploadsMatch[1]) {
-    const cleanPath = uploadsMatch[1];
-    return useDirectBackend ? `${backendBase}${cleanPath}` : cleanPath;
-  }
-  if (trimmed.startsWith('uploads/')) {
-    const cleanPath = `/${trimmed}`;
-    return useDirectBackend ? `${backendBase}${cleanPath}` : cleanPath;
-  }
-  return trimmed;
+  return resolveUploadUrl(rawUrl, useDirectBackend, false);
 }
 
 export function CustodyReceiptImage({
@@ -93,9 +75,7 @@ export function CustodyReceiptImage({
 
   return (
     <div className={cn('relative overflow-hidden bg-muted/50', className)}>
-      {!loaded && (
-        <div className='absolute inset-0 animate-pulse bg-muted' />
-      )}
+      {!loaded && <div className='absolute inset-0 animate-pulse bg-muted' />}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={resolved}
@@ -439,11 +419,7 @@ export function CustodyReceiptLightbox({
                           : 'border-transparent opacity-55 hover:opacity-90'
                       )}
                     >
-                      <CustodyReceiptImage
-                        src={item.src}
-                        alt={item.title}
-                        className='size-full'
-                      />
+                      <CustodyReceiptImage src={item.src} alt={item.title} className='size-full' />
                     </button>
                   );
                 })}

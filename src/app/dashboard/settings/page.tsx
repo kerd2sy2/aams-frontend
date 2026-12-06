@@ -3,49 +3,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import {
-  Building2,
-  CheckCircle2,
-  Globe,
-  Image as ImageIcon,
-  Link2,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Save,
-  Smartphone,
-  Trash2,
-  Users
-} from 'lucide-react';
+import { RotateCcw, Save } from 'lucide-react';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from '@/components/ui/alert-dialog';
 import { Icons } from '@/components/icons';
-import { ImageUploader } from '@/components/aams/image-uploader';
 import { getAdminUser } from '@/lib/aams/auth';
 import { hasPermission, isExecutiveAdmin } from '@/lib/aams/permissions';
 import { branchApi, settingsApi } from '@/lib/aams/services';
 import type { AppSettings, Branch } from '@/types/aams';
+import { BrandingSettingsCards } from '@/components/aams/settings/branding-settings-cards';
+import { BranchesSection } from '@/components/aams/settings/branches-section';
+import { BranchDialogs } from '@/components/aams/settings/branch-dialogs';
 
 const DEFAULT_SETTINGS: AppSettings = {
   site_name: 'نظام إدارة التوصيل AAMS',
@@ -186,7 +155,6 @@ export default function SettingsPage() {
   return (
     <PageContainer isLoading={!mounted}>
       <div className='flex flex-1 flex-col gap-5' dir='rtl'>
-        {/* Clean Minimal Single-Row Header */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
             <h1 className='text-lg font-black tracking-tight text-foreground'>إعدادات النظام</h1>
@@ -247,384 +215,49 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {/* Balanced 50/50 Top Row: Logo & Preview (Right) + Site Info (Left) */}
-        <div className='grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2'>
-          {/* Card 1: Logo & Live Multi-Surface Preview */}
-          <div className='flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
-            <div className='flex items-center justify-between gap-3 border-b border-border/70 px-5 py-4'>
-              <div className='flex items-center gap-2.5'>
-                <div className='flex size-9 items-center justify-center rounded-xl bg-[#e15200]/10 text-[#e15200] dark:text-[#ff8d4c]'>
-                  <ImageIcon className='size-4' />
-                </div>
-                <div>
-                  <h2 className='text-sm font-extrabold text-foreground'>الشعار والهوية البصرية</h2>
-                  <p className='text-[11px] text-muted-foreground'>
-                    يتحدث تلقائياً في الداشبورد والبطاقات والتقارير وتطبيق الموبايل
-                  </p>
-                </div>
-              </div>
-              {logoUrl && (
-                <Badge
-                  variant='outline'
-                  className='gap-1 border-emerald-200 bg-emerald-50 text-[11px] font-bold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
-                >
-                  <CheckCircle2 className='size-3' />
-                  مخصص
-                </Badge>
-              )}
-            </div>
+        <BrandingSettingsCards
+          logoUrl={logoUrl}
+          onLogoUrlChange={setLogoUrl}
+          effectiveLogo={effectiveLogo}
+          siteName={siteName}
+          onSiteNameChange={setSiteName}
+          effectiveName={effectiveName}
+          appDownloadUrl={appDownloadUrl}
+          onAppDownloadUrlChange={setAppDownloadUrl}
+          canManageSettings={canManageSettings}
+        />
 
-            <div className='flex flex-1 flex-col justify-between gap-4 p-5'>
-              <ImageUploader
-                label='رفع شعار جديد (PNG / WEBP بخلفية شفافة)'
-                category='logo'
-                value={logoUrl}
-                onChange={setLogoUrl}
-                description='يُفضّل صورة بخلفية شفافة بوضوح عالٍ.'
-              />
-
-              <div className='grid grid-cols-3 gap-2.5'>
-                <div className='flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-[#212121] p-3 text-white'>
-                  <img
-                    src={effectiveLogo}
-                    alt='Dark preview'
-                    className='h-9 max-w-[90px] object-contain'
-                  />
-                  <span className='text-[10px] text-white/60'>الطباعة والتقارير</span>
-                </div>
-
-                <div className='flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-muted/30 p-3'>
-                  <img
-                    src={effectiveLogo}
-                    alt='Light preview'
-                    className='h-9 max-w-[90px] object-contain'
-                  />
-                  <span className='text-[10px] text-muted-foreground'>صفحة الدخول</span>
-                </div>
-
-                <div className='flex flex-col items-center justify-center gap-1.5 rounded-xl border border-[#e15200]/25 bg-[#e15200]/5 p-3'>
-                  <div className='flex size-9 items-center justify-center rounded-lg bg-white p-1 shadow-xs'>
-                    <img
-                      src={effectiveLogo}
-                      alt='Mobile preview'
-                      className='size-full object-contain'
-                    />
-                  </div>
-                  <span className='inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground'>
-                    <Smartphone className='size-3 text-[#e15200]' />
-                    الموبايل
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 2: General Site Info & App Link */}
-          <div className='flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
-            <div className='flex items-center gap-2.5 border-b border-border/70 px-5 py-4'>
-              <div className='flex size-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400'>
-                <Globe className='size-4' />
-              </div>
-              <div>
-                <h2 className='text-sm font-extrabold text-foreground'>بيانات النظام والرابط</h2>
-                <p className='text-[11px] text-muted-foreground'>
-                  الاسم الرسمي للمؤسسة ورابط تحميل تطبيق المندوب
-                </p>
-              </div>
-            </div>
-
-            <div className='flex flex-1 flex-col justify-between gap-5 p-5'>
-              <div className='space-y-4'>
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-bold text-muted-foreground'>
-                    اسم الموقع / المؤسسة
-                  </Label>
-                  <Input
-                    value={siteName}
-                    onChange={(e) => setSiteName(e.target.value)}
-                    placeholder='مثال: نظام إدارة التوصيل AAMS'
-                    className='h-11 rounded-xl text-sm font-semibold'
-                    disabled={!canManageSettings}
-                  />
-                  <p className='text-[11px] text-muted-foreground'>
-                    يظهر في رأس التقارير، صفحة الدخول، وترويسة المستندات الرسمية.
-                  </p>
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label className='flex items-center gap-1.5 text-xs font-bold text-muted-foreground'>
-                    <Link2 className='size-3.5' />
-                    رابط تحميل تطبيق المندوب (Google Play)
-                  </Label>
-                  <Input
-                    value={appDownloadUrl}
-                    onChange={(e) => setAppDownloadUrl(e.target.value)}
-                    placeholder='https://play.google.com/store/apps/details?id=com.aams.app'
-                    dir='ltr'
-                    className='h-11 rounded-xl text-left font-mono text-xs'
-                    disabled={!canManageSettings}
-                  />
-                  <p className='text-[11px] text-muted-foreground'>
-                    يُستخدم تلقائياً لتوليد باركود QR وزر التحميل في الصفحة الرئيسية للموقع.
-                  </p>
-                </div>
-              </div>
-
-              <div className='rounded-xl border border-border/60 bg-muted/30 px-4 py-3 text-xs text-muted-foreground'>
-                اسم العرض الحالي:{' '}
-                <strong className='font-extrabold text-foreground'>{effectiveName}</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Full-Width Bottom Row: Branches Management Grid */}
-        <div className='flex flex-1 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_3px_rgba(0,0,0,0.03)]'>
-          <div className='flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4'>
-            <div className='flex items-center gap-2.5'>
-              <div className='flex size-9 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'>
-                <Building2 className='size-4' />
-              </div>
-              <div>
-                <div className='flex items-center gap-2'>
-                  <h2 className='text-sm font-extrabold text-foreground'>إدارة الأفرع</h2>
-                  <Badge variant='secondary' className='font-mono text-[11px] font-bold'>
-                    {branches.length}
-                  </Badge>
-                </div>
-                <p className='text-[11px] text-muted-foreground'>
-                  إجمالي الكوادر في كل فرع (مناديب، مشرفين، ميكانيكية، عمال نظافة — بدون الهروب)
-                </p>
-              </div>
-            </div>
-
-            <Button
-              type='button'
-              size='sm'
-              onClick={() => setAddBranchOpen(true)}
-              disabled={!canManageSettings}
-              className='h-9 gap-1.5 rounded-xl bg-[#212121] px-3.5 text-xs font-bold text-white hover:bg-[#e15200] dark:bg-muted dark:text-foreground dark:hover:bg-[#e15200] dark:hover:text-white'
-            >
-              <Plus className='size-3.5' />
-              إضافة فرع جديد
-            </Button>
-          </div>
-
-          <div className='p-5'>
-            {branchesLoading ? (
-              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'>
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className='h-20 animate-pulse rounded-xl bg-muted' />
-                ))}
-              </div>
-            ) : branches.length === 0 ? (
-              <div className='flex flex-col items-center justify-center gap-2 py-10 text-center'>
-                <Building2 className='size-9 text-muted-foreground/35' />
-                <p className='text-sm font-bold text-foreground'>لا توجد أفرع مسجلة</p>
-                <Button
-                  size='sm'
-                  variant='outline'
-                  onClick={() => setAddBranchOpen(true)}
-                  disabled={!canManageSettings}
-                  className='mt-1 h-8 gap-1 rounded-xl text-xs font-bold'
-                >
-                  <Plus className='size-3.5' />
-                  إضافة أول فرع
-                </Button>
-              </div>
-            ) : (
-              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'>
-                {branches.map((branch, idx) => (
-                  <div
-                    key={branch.id}
-                    className='flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/20 p-4 transition-all hover:border-[#e15200]/40 hover:bg-muted/35'
-                  >
-                    <div className='flex min-w-0 items-center gap-3'>
-                      <span className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-card font-mono text-sm font-black text-foreground shadow-xs ring-1 ring-border/70'>
-                        {idx + 1}
-                      </span>
-                      <div className='min-w-0'>
-                        <p className='truncate text-sm font-extrabold text-foreground'>
-                          {branch.name}
-                        </p>
-                        <div className='mt-1 inline-flex items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60'>
-                          <Users className='size-3 text-[#e15200]' />
-                          <span className='font-mono text-foreground'>
-                            {branch.employee_count ?? 0}
-                          </span>
-                          <span>موظف</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className='flex shrink-0 items-center gap-1'>
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='icon'
-                        onClick={() => {
-                          setEditingBranch({ ...branch });
-                          setEditBranchOpen(true);
-                        }}
-                        disabled={!canManageSettings}
-                        className='size-8 rounded-lg text-muted-foreground hover:bg-card hover:text-foreground'
-                        title='تعديل اسم الفرع'
-                      >
-                        <Pencil className='size-3.5' />
-                      </Button>
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='icon'
-                        onClick={() => setDeletingBranch(branch)}
-                        disabled={!canManageSettings}
-                        className='size-8 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30'
-                        title='حذف الفرع'
-                      >
-                        <Trash2 className='size-3.5' />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        <BranchesSection
+          branches={branches}
+          branchesLoading={branchesLoading}
+          canManageSettings={canManageSettings}
+          onAddBranch={() => setAddBranchOpen(true)}
+          onEditBranch={(branch) => {
+            setEditingBranch({ ...branch });
+            setEditBranchOpen(true);
+          }}
+          onDeleteBranch={setDeletingBranch}
+        />
       </div>
 
-      {/* Add Branch Dialog */}
-      <Dialog
-        open={addBranchOpen}
-        onOpenChange={(o) => !o && !createBranchMutation.isPending && setAddBranchOpen(o)}
-      >
-        <DialogContent dir='rtl'>
-          <DialogHeader>
-            <DialogTitle>إضافة فرع جديد</DialogTitle>
-            <DialogDescription>أدخل اسم الفرع الذي تريد إضافته للنظام.</DialogDescription>
-          </DialogHeader>
-          <div className='space-y-2 py-2'>
-            <Label className='text-xs font-bold text-muted-foreground'>اسم الفرع</Label>
-            <Input
-              value={newBranchName}
-              onChange={(e) => setNewBranchName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !createBranchMutation.isPending && newBranchName.trim()) {
-                  createBranchMutation.mutate(newBranchName.trim());
-                }
-              }}
-              placeholder='مثال: فرع الخبر الشمالي'
-              className='h-10 rounded-xl text-sm'
-              autoFocus
-            />
-          </div>
-          <DialogFooter className='gap-2'>
-            <Button
-              variant='outline'
-              onClick={() => {
-                setAddBranchOpen(false);
-                setNewBranchName('');
-              }}
-              disabled={createBranchMutation.isPending}
-            >
-              إلغاء
-            </Button>
-            <Button
-              onClick={() => newBranchName.trim() && createBranchMutation.mutate(newBranchName.trim())}
-              disabled={createBranchMutation.isPending || !newBranchName.trim()}
-              className='bg-[#e15200] text-white hover:bg-[#c84800]'
-            >
-              {createBranchMutation.isPending ? 'جارٍ الإنشاء...' : 'حفظ الفرع'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Branch Dialog */}
-      <Dialog
-        open={editBranchOpen}
-        onOpenChange={(o) => !o && !updateBranchMutation.isPending && setEditBranchOpen(o)}
-      >
-        <DialogContent dir='rtl'>
-          <DialogHeader>
-            <DialogTitle>تعديل اسم الفرع</DialogTitle>
-            <DialogDescription>قم بتعديل اسم الفرع الحالي.</DialogDescription>
-          </DialogHeader>
-          <div className='space-y-2 py-2'>
-            <Label className='text-xs font-bold text-muted-foreground'>اسم الفرع</Label>
-            <Input
-              value={editingBranch?.name || ''}
-              onChange={(e) =>
-                setEditingBranch((prev) => (prev ? { ...prev, name: e.target.value } : prev))
-              }
-              onKeyDown={(e) => {
-                if (
-                  e.key === 'Enter' &&
-                  !updateBranchMutation.isPending &&
-                  editingBranch?.name?.trim()
-                ) {
-                  updateBranchMutation.mutate({
-                    id: editingBranch.id,
-                    name: editingBranch.name.trim()
-                  });
-                }
-              }}
-              className='h-10 rounded-xl text-sm'
-              autoFocus
-            />
-          </div>
-          <DialogFooter className='gap-2'>
-            <Button
-              variant='outline'
-              onClick={() => {
-                setEditBranchOpen(false);
-                setEditingBranch(null);
-              }}
-              disabled={updateBranchMutation.isPending}
-            >
-              إلغاء
-            </Button>
-            <Button
-              onClick={() =>
-                editingBranch?.name?.trim() &&
-                updateBranchMutation.mutate({
-                  id: editingBranch.id,
-                  name: editingBranch.name.trim()
-                })
-              }
-              disabled={updateBranchMutation.isPending || !editingBranch?.name?.trim()}
-              className='bg-[#e15200] text-white hover:bg-[#c84800]'
-            >
-              {updateBranchMutation.isPending ? 'جارٍ الحفظ...' : 'حفظ التعديلات'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Branch AlertDialog */}
-      <AlertDialog
-        open={Boolean(deletingBranch)}
-        onOpenChange={(o) => !o && !deleteBranchMutation.isPending && setDeletingBranch(null)}
-      >
-        <AlertDialogContent dir='rtl'>
-          <AlertDialogHeader>
-            <AlertDialogTitle>حذف فرع &quot;{deletingBranch?.name}&quot;؟</AlertDialogTitle>
-            <AlertDialogDescription>
-              سيتم إزالة الفرع من القائمة. أي موظف مرتبط به سيبقى بياناته محفوظة بدون فرع حتى يتم
-              إسناده لفرع آخر.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className='gap-2 sm:justify-start'>
-            <AlertDialogAction
-              disabled={deleteBranchMutation.isPending}
-              onClick={() => deletingBranch && deleteBranchMutation.mutate(deletingBranch.id)}
-              className='bg-rose-600 text-white hover:bg-rose-700'
-            >
-              {deleteBranchMutation.isPending ? 'جارٍ الحذف...' : 'نعم، احذف الفرع'}
-            </AlertDialogAction>
-            <AlertDialogCancel>تراجع</AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <BranchDialogs
+        addBranchOpen={addBranchOpen}
+        onAddBranchOpenChange={setAddBranchOpen}
+        newBranchName={newBranchName}
+        onNewBranchNameChange={setNewBranchName}
+        isCreating={createBranchMutation.isPending}
+        onCreateBranch={(name) => createBranchMutation.mutate(name)}
+        editBranchOpen={editBranchOpen}
+        onEditBranchOpenChange={setEditBranchOpen}
+        editingBranch={editingBranch}
+        onEditingBranchChange={setEditingBranch}
+        isUpdating={updateBranchMutation.isPending}
+        onUpdateBranch={(payload) => updateBranchMutation.mutate(payload)}
+        deletingBranch={deletingBranch}
+        onDeletingBranchChange={setDeletingBranch}
+        isDeleting={deleteBranchMutation.isPending}
+        onDeleteBranch={(id) => deleteBranchMutation.mutate(id)}
+      />
     </PageContainer>
   );
 }

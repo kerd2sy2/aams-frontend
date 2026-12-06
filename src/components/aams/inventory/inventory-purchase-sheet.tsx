@@ -5,13 +5,6 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog';
-import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -22,8 +15,11 @@ import {
 import { NativeSelect } from '@/components/ui/native-select';
 import { cn } from '@/lib/utils';
 import { formatRiyadh } from '@/lib/aams/riyadh-time';
-import type { Branch, InventoryItem, PurchaseInvoice } from '@/types/aams';
-import { FileText, Plus, Receipt, Trash2 } from 'lucide-react';
+import type { Branch, InventoryItem } from '@/types/aams';
+import { Plus, Receipt, Trash2 } from 'lucide-react';
+import { formatSar, InvoicePreviewDialog } from './inventory-invoice-preview-dialog';
+
+export { InvoicePreviewDialog };
 
 interface PurchaseRow {
   rowId: string;
@@ -31,13 +27,6 @@ interface PurchaseRow {
   quantity: string;
   unit_price: string;
   notes: string;
-}
-
-function formatSar(val: number): string {
-  return Number(val || 0).toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
 }
 
 export interface InventoryPurchaseSheetProps {
@@ -83,7 +72,9 @@ export function InventoryPurchaseSheet({
   useEffect(() => {
     if (!open) return;
     setSupplierName('');
-    setInvoiceNumber(`INV-${formatRiyadh(new Date(), 'yyyyMMdd')}-${Math.floor(100 + Math.random() * 900)}`);
+    setInvoiceNumber(
+      `INV-${formatRiyadh(new Date(), 'yyyyMMdd')}-${Math.floor(100 + Math.random() * 900)}`
+    );
     setInvoiceDate(formatRiyadh(new Date(), 'yyyy-MM-dd'));
     setBranchId(defaultBranchId || branches[0]?.id || '');
     setDiscountType('fixed');
@@ -120,7 +111,13 @@ export function InventoryPurchaseSheet({
   const addRow = () => {
     setRows((prev) => [
       ...prev,
-      { rowId: `r-${Date.now()}-${prev.length}`, item_id: '', quantity: '1', unit_price: '', notes: '' }
+      {
+        rowId: `r-${Date.now()}-${prev.length}`,
+        item_id: '',
+        quantity: '1',
+        unit_price: '',
+        notes: ''
+      }
     ]);
   };
 
@@ -183,7 +180,8 @@ export function InventoryPurchaseSheet({
             تسجيل فاتورة مشتريات جديدة
           </SheetTitle>
           <SheetDescription className='text-xs'>
-            أدخل بيانات الفاتورة والأصناف — تُضاف الكميات تلقائياً إلى رصيد المخزن وتُعكس تلقائياً عند الحذف
+            أدخل بيانات الفاتورة والأصناف — تُضاف الكميات تلقائياً إلى رصيد المخزن وتُعكس تلقائياً عند
+            الحذف
           </SheetDescription>
         </SheetHeader>
 
@@ -257,8 +255,8 @@ export function InventoryPurchaseSheet({
               <div className='space-y-2.5'>
                 {rows.map((row, idx) => {
                   const lineTotal =
-                    (Math.max(0, parseInt(row.quantity, 10) || 0)) *
-                    (Math.max(0, parseFloat(row.unit_price) || 0));
+                    Math.max(0, parseInt(row.quantity, 10) || 0) *
+                    Math.max(0, parseFloat(row.unit_price) || 0);
 
                   return (
                     <div
@@ -454,88 +452,5 @@ export function InventoryPurchaseSheet({
         </form>
       </SheetContent>
     </Sheet>
-  );
-}
-
-export function InvoicePreviewDialog({
-  invoice,
-  onClose
-}: {
-  invoice: PurchaseInvoice | null;
-  onClose: () => void;
-}) {
-  return (
-    <Dialog open={Boolean(invoice)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='max-h-[88vh] overflow-y-auto sm:max-w-xl' dir='rtl'>
-        <DialogHeader>
-          <DialogTitle className='flex items-center gap-2 text-base font-extrabold'>
-            <FileText className='size-5 text-[#e15200]' />
-            فاتورة مشتريات #{invoice?.invoice_number}
-          </DialogTitle>
-        </DialogHeader>
-
-        {invoice && (
-          <div className='space-y-4 text-xs'>
-            <div className='grid grid-cols-2 gap-3 rounded-2xl border bg-muted/30 p-4'>
-              <div>
-                <span className='block text-muted-foreground'>المورد</span>
-                <span className='font-extrabold text-foreground'>{invoice.supplier_name}</span>
-              </div>
-              <div>
-                <span className='block text-muted-foreground'>التاريخ</span>
-                <span className='font-mono font-bold text-foreground'>
-                  {invoice.invoice_date
-                    ? formatRiyadh(new Date(invoice.invoice_date), 'yyyy-MM-dd')
-                    : '—'}
-                </span>
-              </div>
-              <div>
-                <span className='block text-muted-foreground'>بواسطة</span>
-                <span className='font-bold text-foreground'>{invoice.created_by_name || '—'}</span>
-              </div>
-              <div>
-                <span className='block text-muted-foreground'>الإجمالي</span>
-                <span className='font-mono text-sm font-black text-[#e15200]'>
-                  {formatSar(invoice.total_amount)} ر.س
-                </span>
-              </div>
-            </div>
-
-            <div className='overflow-hidden rounded-2xl border'>
-              <table className='w-full border-collapse text-right'>
-                <thead>
-                  <tr className='border-b bg-muted/40 text-[11px] font-bold text-muted-foreground'>
-                    <th className='px-3 py-2'>الصنف</th>
-                    <th className='px-3 py-2 text-center'>الكمية</th>
-                    <th className='px-3 py-2 text-left'>السعر</th>
-                    <th className='px-3 py-2 text-left'>الإجمالي</th>
-                  </tr>
-                </thead>
-                <tbody className='divide-y'>
-                  {(invoice.items ?? []).map((li) => (
-                    <tr key={li.id}>
-                      <td className='px-3 py-2 font-bold text-foreground'>
-                        {li.item?.name || 'صنف'}
-                      </td>
-                      <td className='px-3 py-2 text-center font-mono font-bold'>{li.quantity}</td>
-                      <td className='px-3 py-2 text-left font-mono'>{formatSar(li.unit_price)}</td>
-                      <td className='px-3 py-2 text-left font-mono font-bold'>
-                        {formatSar(li.total_price)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        <DialogFooter>
-          <Button type='button' variant='outline' className='rounded-full' onClick={onClose}>
-            إغلاق
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

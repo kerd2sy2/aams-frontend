@@ -25,8 +25,7 @@ export default function DashboardError({
       </div>
       <h2 className='text-xl font-bold tracking-tight'>حدث خطأ أثناء عرض هذه الصفحة</h2>
       <p className='text-muted-foreground mt-2 max-w-md text-sm leading-relaxed'>
-        {error?.message ||
-          'حدث خطأ في تحميل بيانات الصفحة، يرجى المحاولة مرة أخرى أو تحديث الصفحة.'}
+        حدث خطأ غير متوقع أثناء تحميل بيانات الصفحة، يرجى المحاولة مرة أخرى أو تحديث الصفحة.
       </p>
       {error?.digest && (
         <code className='bg-muted text-muted-foreground mt-3 rounded px-2 py-1 font-mono text-xs'>

@@ -4,107 +4,36 @@ import React, { useEffect, useState } from 'react';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { smartMatch } from '@/lib/aams/smart-search';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter
-} from '@/components/ui/dialog';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter
-} from '@/components/ui/sheet';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/components/ui/table';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Icons } from '@/components/icons';
 import { toast } from 'sonner';
 import { violationApi, employeeApi } from '@/lib/aams/services';
 import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import type { TrafficViolation, Employee } from '@/types/aams';
-import { formatRiyadhDate, getTodayRiyadh } from '@/lib/aams/riyadh-time';
-import { EmployeeSearchSelect } from '@/components/aams/employee-search-select';
-
-const STATUS_LABELS: Record<
-  string,
-  {
-    label: string;
-    variant: 'default' | 'secondary' | 'destructive' | 'outline';
-    className?: string;
-  }
-> = {
-  RECORDED: { label: 'مسجل', variant: 'secondary' },
-  PARTIAL: {
-    label: 'مخصوم جزئياً',
-    variant: 'outline',
-    className: 'border-amber-500 text-amber-700 bg-amber-50 dark:bg-amber-950/30 font-semibold'
-  },
-  DEDUCTED: { label: 'تم الخصم بالكامل', variant: 'default' },
-  DISPUTED: { label: 'معترض عليه', variant: 'outline' },
-  PAID: { label: 'مسدد بالكامل', variant: 'default' }
-};
-
-const PENALTY_REASONS = [
-  'تأخير عن الدوام',
-  'غياب بدون إذن',
-  'عدم الالتزام بالزي الرسمي',
-  'تلف أو فقدان عهدة',
-  'إهمال في العمل أو تسليم الطلبات',
-  'مخالفة تعليمات المشرف',
-  'سوء التعامل مع العميل',
-  'جزاء إداري عام',
-  'خصم مالي مباشر',
-  'جزاء آخر'
-];
+import { getTodayRiyadh } from '@/lib/aams/riyadh-time';
+import { PenaltiesTable } from '@/components/aams/penalties/penalties-table';
+import { PenaltyPaymentDialog } from '@/components/aams/penalties/penalty-payment-dialog';
+import { PenaltyFormSheet } from '@/components/aams/penalties/penalty-form-sheet';
 
 export default function PenaltiesPage() {
   const [penalties, setPenalties] = useState<TrafficViolation[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Filters
   const [activeTab, setActiveTab] = useState('ALL');
   const [search] = usePageSearch('ابحث في الجزاءات باسم الموظف أو رقم الجزاء...');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [startDate] = useState('');
+  const [endDate] = useState('');
 
-  // Main Create/Edit Sheet
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPenalty, setEditingPenalty] = useState<TrafficViolation | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Partial Payment Modal
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [payingPenalty, setPayingPenalty] = useState<TrafficViolation | null>(null);
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
 
-  // Form fields
   const [penaltyNumber, setPenaltyNumber] = useState('');
   const [employeeId, setEmployeeId] = useState('');
   const [amount, setAmount] = useState('');
@@ -125,9 +54,8 @@ export default function PenaltiesPage() {
         end_date: endDate,
         limit: 300
       });
-
       setPenalties(res.data || []);
-    } catch (err: any) {
+    } catch {
       toast.error('فشل في جلب قائمة الجزاءات');
     } finally {
       setLoading(false);
@@ -189,9 +117,7 @@ export default function PenaltiesPage() {
 
     setPaymentSubmitting(true);
     try {
-      await violationApi.update(payingPenalty.id, {
-        add_payment: payVal
-      });
+      await violationApi.update(payingPenalty.id, { add_payment: payVal });
       toast.success(`تم تسجيل خصم دفعة بقيمة ${payVal.toLocaleString('ar-SA')} ر.س بنجاح`);
       setPaymentModalOpen(false);
       fetchPenalties();
@@ -258,19 +184,21 @@ export default function PenaltiesPage() {
       await violationApi.delete(id);
       toast.success('تم حذف الجزاء بنجاح');
       fetchPenalties();
-    } catch (err: any) {
+    } catch {
       toast.error('فشل في حذف الجزاء');
     }
   };
 
   const filteredPenalties = penalties.filter((p) => {
     if (!search.trim()) return true;
-    return smartMatch(search, p.violation_number, p.reason, p.employee?.name, p.employee?.key_number);
+    return smartMatch(
+      search,
+      p.violation_number,
+      p.reason,
+      p.employee?.name,
+      p.employee?.key_number
+    );
   });
-
-  const totalAmount = filteredPenalties.reduce((sum, p) => sum + (p.amount || 0), 0);
-  const deductedAmount = filteredPenalties.reduce((sum, p) => sum + (p.paid_amount || 0), 0);
-  const pendingAmount = Math.max(0, totalAmount - deductedAmount);
 
   return (
     <PageContainer
@@ -287,7 +215,6 @@ export default function PenaltiesPage() {
       }
     >
       <div className='flex flex-1 flex-col gap-4' dir='rtl'>
-        {/* Compact Status Filter (Search is in Header) */}
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <select
             aria-label='حالة الجزاء'
@@ -306,414 +233,48 @@ export default function PenaltiesPage() {
           </Button>
         </div>
 
-        {/* Data Table */}
-        <Card className='flex-1 py-0'>
-          <CardContent className='p-0'>
-            <div className='overflow-x-auto'>
-              <Table>
-                <TableHeader>
-                  <TableRow className='bg-slate-50/75 dark:bg-slate-900/50'>
-                    <TableHead className='text-right'>رقم الجزاء</TableHead>
-                    <TableHead className='text-right'>التاريخ</TableHead>
-                    <TableHead className='text-right'>نوع الجزاء / السبب</TableHead>
-                    <TableHead className='text-right'>الموظف / المندوب</TableHead>
-                    <TableHead className='text-right'>المبلغ الكلي</TableHead>
-                    <TableHead className='text-right'>المخصوم / المتبقي</TableHead>
-                    <TableHead className='text-right'>الحالة</TableHead>
-                    <TableHead className='text-center'>تجزئة / خصم دفعة</TableHead>
-                    <TableHead className='text-center'>إجراءات</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loading ? (
-                    <TableRow>
-                      <TableCell colSpan={9} className='h-32 text-center text-slate-500'>
-                        <Icons.spinner className='h-6 w-6 animate-spin mx-auto mb-2 text-amber-600' />
-                        جارٍ تحميل الجزاءات...
-                      </TableCell>
-                    </TableRow>
-                  ) : filteredPenalties.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={9} className='h-32 text-center text-slate-500'>
-                        لا توجد جزاءات مسجلة
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    filteredPenalties.map((p) => {
-                      const st = STATUS_LABELS[p.status] || { label: p.status, variant: 'outline' };
-                      const totalAmt = p.amount || 0;
-                      const paidAmt = p.paid_amount || 0;
-                      const remAmt = Math.max(0, totalAmt - paidAmt);
-                      const percent =
-                        totalAmt > 0 ? Math.min(100, Math.round((paidAmt / totalAmt) * 100)) : 0;
+        <PenaltiesTable
+          loading={loading}
+          penalties={filteredPenalties}
+          onOpenPayment={handleOpenPayment}
+          onOpenEdit={handleOpenEdit}
+          onDelete={handleDelete}
+        />
 
-                      return (
-                        <TableRow
-                          key={p.id}
-                          className='hover:bg-slate-50/50 dark:hover:bg-slate-900/50'
-                        >
-                          <TableCell className='font-mono font-bold text-slate-900 dark:text-slate-100'>
-                            {p.violation_number || '-'}
-                          </TableCell>
-                          <TableCell className='whitespace-nowrap'>
-                            {formatRiyadhDate(p.violation_date)}
-                          </TableCell>
-                          <TableCell>
-                            <span className='font-semibold text-slate-800 dark:text-slate-200'>
-                              {p.reason}
-                            </span>
-                            {p.notes && (
-                              <span className='text-xs text-slate-400 block max-w-xs truncate'>
-                                {p.notes}
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {p.employee ? (
-                              <div className='flex items-center gap-2'>
-                                <span className='font-semibold'>{p.employee.name}</span>
-                                {p.employee.key_number && (
-                                  <Badge variant='outline' className='text-xs font-mono'>
-                                    #{p.employee.key_number}
-                                  </Badge>
-                                )}
-                              </div>
-                            ) : (
-                              <span className='text-slate-400'>-</span>
-                            )}
-                          </TableCell>
-                          <TableCell className='font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap'>
-                            {totalAmt.toLocaleString('ar-SA')} ر.س
-                          </TableCell>
-                          <TableCell className='min-w-[140px]'>
-                            <div className='flex flex-col gap-1 text-xs'>
-                              <div className='flex justify-between'>
-                                <span className='text-emerald-600 font-semibold'>
-                                  مخصوم: {paidAmt.toLocaleString('ar-SA')}
-                                </span>
-                                <span className='text-amber-600 font-semibold'>
-                                  متبقي: {remAmt.toLocaleString('ar-SA')}
-                                </span>
-                              </div>
-                              <div className='h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden'>
-                                <div
-                                  className='h-full bg-emerald-500 rounded-full transition-all'
-                                  style={{ width: `${percent}%` }}
-                                />
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={st.variant} className={st.className}>
-                              {st.label}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className='text-center'>
-                            {remAmt > 0 ? (
-                              <Button
-                                size='sm'
-                                variant='outline'
-                                onClick={() => handleOpenPayment(p)}
-                                className='h-7 text-xs font-bold text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/30'
-                              >
-                                خصم دفعة ({remAmt} ر.س)
-                              </Button>
-                            ) : (
-                              <span className='text-xs text-emerald-600 font-semibold'>
-                                ✓ تم الخصم بالكامل
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell className='text-center'>
-                            <div className='flex items-center justify-center gap-1'>
-                              <Button
-                                variant='ghost'
-                                size='icon'
-                                onClick={() => handleOpenEdit(p)}
-                                className='h-8 w-8 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30'
-                              >
-                                <Icons.edit className='h-4 w-4' />
-                              </Button>
-                              <Button
-                                variant='ghost'
-                                size='icon'
-                                onClick={() => handleDelete(p.id)}
-                                className='h-8 w-8 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30'
-                              >
-                                <Icons.trash className='h-4 w-4' />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
+        <PenaltyPaymentDialog
+          open={paymentModalOpen}
+          onOpenChange={setPaymentModalOpen}
+          payingPenalty={payingPenalty}
+          paymentAmount={paymentAmount}
+          onPaymentAmountChange={setPaymentAmount}
+          submitting={paymentSubmitting}
+          onSubmit={handlePaymentSubmit}
+        />
 
-        {/* Partial Payment Dialog */}
-        <Dialog open={paymentModalOpen} onOpenChange={setPaymentModalOpen}>
-          <DialogContent className='sm:max-w-md' dir='rtl'>
-            <DialogHeader>
-              <DialogTitle className='flex items-center gap-2 text-emerald-600'>
-                <Icons.check className='h-5 w-5' />
-                تسجيل دفعة / تجزئة خصم الجزاء
-              </DialogTitle>
-              <DialogDescription>يمكنك خصم جزء من مبلغ الجزاء أو تسويته بالكامل.</DialogDescription>
-            </DialogHeader>
-
-            {payingPenalty && (
-              <form onSubmit={handlePaymentSubmit} className='space-y-4 py-2'>
-                <div className='rounded-lg bg-slate-50 dark:bg-slate-900/60 p-3 space-y-2 border text-sm'>
-                  <div className='flex justify-between'>
-                    <span className='text-slate-500'>رقم الجزاء:</span>
-                    <span className='font-mono font-bold'>
-                      {payingPenalty.violation_number || '-'}
-                    </span>
-                  </div>
-                  <div className='flex justify-between'>
-                    <span className='text-slate-500'>الموظف / المندوب:</span>
-                    <span className='font-semibold'>{payingPenalty.employee?.name || '-'}</span>
-                  </div>
-                  <div className='flex justify-between'>
-                    <span className='text-slate-500'>إجمالي المبلغ:</span>
-                    <span className='font-bold text-rose-600'>{payingPenalty.amount} ر.س</span>
-                  </div>
-                  <div className='flex justify-between border-t pt-1'>
-                    <span className='text-slate-500'>المخصوم سابقاً:</span>
-                    <span className='font-bold text-emerald-600'>
-                      {payingPenalty.paid_amount || 0} ر.س
-                    </span>
-                  </div>
-                  <div className='flex justify-between font-bold'>
-                    <span className='text-slate-700 dark:text-slate-300'>المتبقي حالياً:</span>
-                    <span className='text-amber-600'>
-                      {Math.max(0, (payingPenalty.amount || 0) - (payingPenalty.paid_amount || 0))}{' '}
-                      ر.س
-                    </span>
-                  </div>
-                </div>
-
-                <div className='space-y-2'>
-                  <Label className='text-xs font-semibold'>
-                    المبلغ المراد خصمه الآن (ر.س) <span className='text-destructive'>*</span>
-                  </Label>
-                  <Input
-                    type='number'
-                    step='0.01'
-                    placeholder='أدخل المبلغ...'
-                    value={paymentAmount}
-                    onChange={(e) => setPaymentAmount(e.target.value)}
-                    required
-                    className='font-mono font-bold text-lg text-start'
-                  />
-                  <div className='flex gap-2 pt-1'>
-                    {[25, 50, 100].map((quickVal) => (
-                      <Button
-                        key={quickVal}
-                        type='button'
-                        size='sm'
-                        variant='outline'
-                        onClick={() => setPaymentAmount(quickVal.toString())}
-                        className='text-xs h-7'
-                      >
-                        +{quickVal} ر.س
-                      </Button>
-                    ))}
-                    <Button
-                      type='button'
-                      size='sm'
-                      variant='outline'
-                      onClick={() => {
-                        const rem = Math.max(
-                          0,
-                          (payingPenalty.amount || 0) - (payingPenalty.paid_amount || 0)
-                        );
-                        setPaymentAmount(rem.toString());
-                      }}
-                      className='text-xs h-7 text-emerald-600 border-emerald-300 hover:bg-emerald-50'
-                    >
-                      كامل المتبقي
-                    </Button>
-                  </div>
-                </div>
-
-                <DialogFooter className='gap-2 sm:gap-0 pt-2'>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    onClick={() => setPaymentModalOpen(false)}
-                  >
-                    إلغاء
-                  </Button>
-                  <Button
-                    type='submit'
-                    disabled={paymentSubmitting}
-                    className='bg-emerald-600 hover:bg-emerald-700 text-white font-bold'
-                  >
-                    {paymentSubmitting ? 'جارٍ الحفظ...' : 'تأكيد الخصم'}
-                  </Button>
-                </DialogFooter>
-              </form>
-            )}
-          </DialogContent>
-        </Dialog>
-
-        {/* Create / Edit Sheet */}
-        <Sheet open={modalOpen} onOpenChange={setModalOpen}>
-          <SheetContent className='sm:max-w-lg w-full p-0 flex flex-col'>
-            <SheetHeader>
-              <div className='flex items-center gap-3'>
-                <div className='size-10 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0'>
-                  <Icons.warning className='size-5' />
-                </div>
-                <div className='min-w-0 flex-1'>
-                  <SheetTitle>
-                    {editingPenalty ? 'تعديل بيانات الجزاء الإداري' : 'تسجيل جزاء إداري / مالي جديد'}
-                  </SheetTitle>
-                  <SheetDescription>
-                    حدد الموظف ونوع الجزاء والمبلغ المطلوب خصمه وتفاصيل الواقعة
-                  </SheetDescription>
-                </div>
-              </div>
-            </SheetHeader>
-
-            <form onSubmit={handleSubmit} className='flex-1 flex flex-col min-h-0'>
-              <div className='flex-1 overflow-y-auto px-6 py-5 space-y-4'>
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-semibold'>
-                    الموظف / المندوب المعني <span className='text-destructive'>*</span>
-                  </Label>
-                  <EmployeeSearchSelect
-                    employees={employees}
-                    value={employeeId}
-                    onChange={(val) => setEmployeeId(val || '')}
-                    placeholder='اختر الموظف / المندوب (اكتب أول حرفين)...'
-                  />
-                </div>
-
-                <div className='grid grid-cols-2 gap-4'>
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-semibold'>
-                      نوع الجزاء / السبب <span className='text-destructive'>*</span>
-                    </Label>
-                    <Select value={reason} onValueChange={(val) => setReason(val || '')}>
-                      <SelectTrigger className='h-10'>
-                        <SelectValue placeholder='اختر السبب' />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {PENALTY_REASONS.map((r) => (
-                          <SelectItem key={r} value={r}>
-                            {r}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-semibold'>
-                      المبلغ الإجمالي للجزاء (ر.س) <span className='text-destructive'>*</span>
-                    </Label>
-                    <Input
-                      type='number'
-                      step='0.01'
-                      placeholder='مثال: 50'
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      required
-                      className='h-10 text-start font-mono font-bold'
-                    />
-                  </div>
-                </div>
-
-                <div className='grid grid-cols-2 gap-4'>
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-semibold'>المبلغ المخصوم حالياً (ر.س)</Label>
-                    <Input
-                      type='number'
-                      step='0.01'
-                      placeholder='0.00'
-                      value={paidAmount}
-                      onChange={(e) => setPaidAmount(e.target.value)}
-                      className='h-10 text-start font-mono text-emerald-600 font-bold'
-                    />
-                  </div>
-
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-semibold'>حالة الجزاء</Label>
-                    <Select value={status} onValueChange={(val) => setStatus(val || '')}>
-                      <SelectTrigger className='h-10'>
-                        <SelectValue placeholder='الحالة' />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value='RECORDED'>مسجل (جديد)</SelectItem>
-                        <SelectItem value='PARTIAL'>مخصوم جزئياً</SelectItem>
-                        <SelectItem value='DEDUCTED'>تم الخصم بالكامل</SelectItem>
-                        <SelectItem value='DISPUTED'>معترض عليه</SelectItem>
-                        <SelectItem value='PAID'>مسدد بالكامل</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className='grid grid-cols-2 gap-4'>
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-semibold'>رقم الإشعار / الجزاء (اختياري)</Label>
-                    <Input
-                      placeholder='مثال: PEN-1049'
-                      value={penaltyNumber}
-                      onChange={(e) => setPenaltyNumber(e.target.value)}
-                      className='h-10 text-start font-mono'
-                    />
-                  </div>
-
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-semibold'>تاريخ الجزاء</Label>
-                    <Input
-                      type='date'
-                      value={penaltyDate}
-                      onChange={(e) => setPenaltyDate(e.target.value)}
-                      className='h-10'
-                    />
-                  </div>
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-semibold'>ملاحظات وتفاصيل الواقعة</Label>
-                  <Textarea
-                    placeholder='أي تفاصيل أو مبررات إدارية...'
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    rows={3}
-                    className='resize-none rounded-lg'
-                  />
-                </div>
-              </div>
-
-              <SheetFooter>
-                <Button
-                  type='button'
-                  variant='outline'
-                  onClick={() => setModalOpen(false)}
-                  className='h-10 px-5 font-medium'
-                >
-                  إلغاء
-                </Button>
-                <Button
-                  type='submit'
-                  disabled={submitting}
-                  className='h-10 px-6 font-bold shadow-xs bg-amber-600 hover:bg-amber-700 text-white'
-                >
-                  {submitting ? 'جارٍ الحفظ...' : editingPenalty ? 'حفظ التعديلات' : 'تسجيل الجزاء'}
-                </Button>
-              </SheetFooter>
-            </form>
-          </SheetContent>
-        </Sheet>
+        <PenaltyFormSheet
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          editingPenalty={editingPenalty}
+          employees={employees}
+          employeeId={employeeId}
+          onEmployeeIdChange={setEmployeeId}
+          reason={reason}
+          onReasonChange={setReason}
+          amount={amount}
+          onAmountChange={setAmount}
+          paidAmount={paidAmount}
+          onPaidAmountChange={setPaidAmount}
+          status={status}
+          onStatusChange={setStatus}
+          penaltyNumber={penaltyNumber}
+          onPenaltyNumberChange={setPenaltyNumber}
+          penaltyDate={penaltyDate}
+          onPenaltyDateChange={setPenaltyDate}
+          notes={notes}
+          onNotesChange={setNotes}
+          submitting={submitting}
+          onSubmit={handleSubmit}
+        />
       </div>
     </PageContainer>
   );

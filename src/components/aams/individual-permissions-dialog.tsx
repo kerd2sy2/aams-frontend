@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -14,53 +13,25 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Switch } from '@/components/ui/switch';
 import { Icons } from '@/components/icons';
-import {
-  PERMISSION_GROUPS,
-  SUPER_ADMIN_PERMISSION_GROUP
-} from '@/lib/aams/permissions';
-import type {
-  Admin,
-  PermissionGroup,
-  PermissionItem,
-  PermissionLevel,
-  PermissionScope,
-  PermissionSection
-} from '@/types/aams';
+import type { Admin } from '@/types/aams';
 import { cn } from '@/lib/utils';
 import {
-  AlertTriangle,
-  BarChart3,
   Building2,
-  Car,
-  CheckCircle2,
   CheckSquare,
-  Clock,
   Crown,
   Eye,
-  FileCheck2,
-  FileText,
   Globe,
-  Info,
-  Landmark,
-  Layers,
-  LifeBuoy,
-  Monitor,
-  Package,
   RotateCcw,
   Search,
-  Settings,
   Shield,
-  ShieldCheck,
-  Smartphone,
   Square,
-  Store,
-  Users,
-  Wallet,
-  Wrench,
   X
 } from 'lucide-react';
+import type { StatusFilter } from './permissions/permissions-diff-utils';
+import { useIndividualPermissions } from './permissions/use-individual-permissions';
+import { PermissionGroupSection } from './permissions/permission-group-section';
+import { PermissionsSidebar } from './permissions/permissions-sidebar';
 
 interface IndividualPermissionsDialogProps {
   user: Admin | null;
@@ -72,111 +43,6 @@ interface IndividualPermissionsDialogProps {
   isSaving: boolean;
 }
 
-type StatusFilter = 'all' | 'enabled' | 'disabled';
-
-const ALL_GROUPS: PermissionGroup[] = [SUPER_ADMIN_PERMISSION_GROUP, ...PERMISSION_GROUPS];
-
-const SECTION_LABELS: Record<PermissionSection, string> = {
-  core: 'التحكم الشامل والفروع',
-  operations: 'التشغيل والميدان والعهدة',
-  hr_finance: 'الموارد البشرية والمالية',
-  system: 'الإدارة والنظام'
-};
-
-const SECTION_ORDER: PermissionSection[] = ['core', 'operations', 'hr_finance', 'system'];
-
-const GROUP_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  super_admin: Crown,
-  guards: ShieldCheck,
-  branches: Building2,
-  employees: Users,
-  work: Clock,
-  custody: Wallet,
-  fleet: Car,
-  maintenance: Wrench,
-  inventory: Package,
-  investigations: FileCheck2,
-  hr_documents: FileText,
-  finance_violations: Landmark,
-  tickets: LifeBuoy,
-  reports: BarChart3,
-  partners: Store,
-  admin: Settings
-};
-
-const LEVEL_META: Record<
-  PermissionLevel,
-  { label: string; className: string }
-> = {
-  super: {
-    label: 'شامل',
-    className:
-      'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-300/60 dark:border-purple-800'
-  },
-  guard: {
-    label: 'جارد',
-    className:
-      'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-300/60 dark:border-indigo-800'
-  },
-  scope: {
-    label: 'نطاق',
-    className:
-      'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-300/60 dark:border-teal-800'
-  },
-  view: {
-    label: 'عرض',
-    className:
-      'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300/60 dark:border-emerald-800'
-  },
-  create: {
-    label: 'إنشاء / إضافة',
-    className:
-      'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-300/60 dark:border-sky-800'
-  },
-  manage: {
-    label: 'إدارة وتعديل',
-    className:
-      'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300/60 dark:border-amber-800'
-  },
-  approve: {
-    label: 'اعتماد قرار',
-    className:
-      'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-300/60 dark:border-violet-800'
-  },
-  export: {
-    label: 'تصدير / طباعة',
-    className:
-      'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-300/60 dark:border-cyan-800'
-  },
-  delete: {
-    label: 'حذف',
-    className:
-      'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-300/60 dark:border-rose-800'
-  }
-};
-
-const SCOPE_META: Record<
-  PermissionScope,
-  { label: string; icon: React.ComponentType<{ className?: string }> }
-> = {
-  app: { label: 'التطبيق الموحد', icon: Smartphone },
-  dashboard: { label: 'لوحة التحكم', icon: Monitor },
-  both: { label: 'التطبيق + الداشبورد', icon: Globe }
-};
-
-function parseRolePermissions(rolePerms: unknown): string[] {
-  if (Array.isArray(rolePerms)) return rolePerms.filter((p): p is string => typeof p === 'string');
-  if (typeof rolePerms === 'string' && rolePerms.trim() !== '') {
-    try {
-      const parsed = JSON.parse(rolePerms);
-      if (Array.isArray(parsed)) return parsed.filter((p): p is string => typeof p === 'string');
-    } catch {
-      return [];
-    }
-  }
-  return [];
-}
-
 export function IndividualPermissionsDialog({
   user,
   open,
@@ -186,183 +52,35 @@ export function IndividualPermissionsDialog({
   onSave,
   isSaving
 }: IndividualPermissionsDialogProps) {
-  const [activeModuleId, setActiveModuleId] = useState<string>('branches');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [initialPerms, setInitialPerms] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (open && user) {
-      setActiveModuleId('branches');
-      setSearchTerm('');
-      setStatusFilter('all');
-      setInitialPerms(Array.isArray(selectedPerms) ? [...selectedPerms] : []);
-    }
-    // Capture initial snapshot only when dialog opens for a user
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, user?.id]);
-
-  const safeSelected = useMemo(
-    () => (Array.isArray(selectedPerms) ? selectedPerms : []),
-    [selectedPerms]
-  );
-
-  const isWildcard = safeSelected.includes('*');
-
-  const allGranularKeys = useMemo(
-    () => PERMISSION_GROUPS.flatMap((g) => g.permissions.map((p) => p.key)),
-    []
-  );
-
-  const allViewKeys = useMemo(
-    () =>
-      PERMISSION_GROUPS.flatMap((g) =>
-        g.permissions.filter((p) => p.level === 'view').map((p) => p.key)
-      ),
-    []
-  );
-
-  const roleDefaultPerms = useMemo(
-    () => parseRolePermissions(user?.role_obj?.permissions),
-    [user?.role_obj?.permissions]
-  );
-
-  // Diff vs initial snapshot
-  const diffStats = useMemo(() => {
-    const initialSet = new Set(initialPerms);
-    const currentSet = new Set(safeSelected);
-    let added = 0;
-    let removed = 0;
-    currentSet.forEach((k) => {
-      if (!initialSet.has(k)) added++;
-    });
-    initialSet.forEach((k) => {
-      if (!currentSet.has(k)) removed++;
-    });
-    return { added, removed, hasChanges: added > 0 || removed > 0 };
-  }, [initialPerms, safeSelected]);
-
-  // Toggle a single permission
-  const togglePerm = (key: string) => {
-    if (key === '*') {
-      onSelectedPermsChange(isWildcard ? [] : ['*']);
-      return;
-    }
-    if (safeSelected.includes(key)) {
-      onSelectedPermsChange(safeSelected.filter((k) => k !== key && k !== '*'));
-    } else {
-      onSelectedPermsChange([...safeSelected.filter((k) => k !== '*'), key]);
-    }
-  };
-
-  // Toggle all permissions in a group
-  const toggleGroup = (group: PermissionGroup) => {
-    if (group.group === 'super_admin') {
-      togglePerm('*');
-      return;
-    }
-    const keys = group.permissions.map((p) => p.key);
-    const allChecked = keys.every((k) => safeSelected.includes(k));
-    if (allChecked) {
-      onSelectedPermsChange(safeSelected.filter((k) => !keys.includes(k) && k !== '*'));
-    } else {
-      onSelectedPermsChange(
-        Array.from(new Set([...safeSelected.filter((k) => k !== '*'), ...keys]))
-      );
-    }
-  };
-
-  // Select only view permissions inside a group
-  const selectGroupViewOnly = (group: PermissionGroup) => {
-    const groupKeys = group.permissions.map((p) => p.key);
-    const viewKeys = group.permissions.filter((p) => p.level === 'view').map((p) => p.key);
-    const others = safeSelected.filter((k) => !groupKeys.includes(k) && k !== '*');
-    onSelectedPermsChange(Array.from(new Set([...others, ...viewKeys])));
-  };
-
-  const selectAllGranular = () => {
-    onSelectedPermsChange(Array.from(new Set(allGranularKeys)));
-  };
-
-  const selectReadOnlyPreset = () => {
-    onSelectedPermsChange(Array.from(new Set(allViewKeys)));
-  };
-
-  const clearAll = () => {
-    onSelectedPermsChange([]);
-  };
-
-  const restoreRoleDefaults = () => {
-    if (roleDefaultPerms.length > 0) {
-      onSelectedPermsChange([...roleDefaultPerms]);
-    }
-  };
-
-  // Filter helper for a permission item
-  const matchesFilter = (perm: PermissionItem, group: PermissionGroup) => {
-    const isChecked = isWildcard || safeSelected.includes(perm.key);
-    if (statusFilter === 'enabled' && !isChecked) return false;
-    if (statusFilter === 'disabled' && isChecked) return false;
-
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      perm.label.toLowerCase().includes(q) ||
-      perm.description.toLowerCase().includes(q) ||
-      perm.key.toLowerCase().includes(q) ||
-      (perm.note && perm.note.toLowerCase().includes(q)) ||
-      group.label.toLowerCase().includes(q)
-    );
-  };
-
-  // Compute per-module stats (enabled count & filtered count)
-  const moduleStats = useMemo(() => {
-    const map = new Map<
-      string,
-      { enabled: number; total: number; matching: number }
-    >();
-    ALL_GROUPS.forEach((g) => {
-      const total = g.permissions.length;
-      const enabled =
-        g.group === 'super_admin'
-          ? isWildcard
-            ? 1
-            : 0
-          : g.permissions.filter((p) => isWildcard || safeSelected.includes(p.key)).length;
-      const matching = g.permissions.filter((p) => matchesFilter(p, g)).length;
-      map.set(g.group, { enabled, total, matching });
-    });
-    return map;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [safeSelected, isWildcard, searchTerm, statusFilter]);
-
-  const activeGroupsToRender = useMemo(() => {
-    if (activeModuleId === '__all__' || searchTerm.trim() !== '') {
-      return ALL_GROUPS.map((g) => ({
-        group: g,
-        permissions: g.permissions.filter((p) => matchesFilter(p, g))
-      })).filter((entry) => entry.permissions.length > 0);
-    }
-    const found = ALL_GROUPS.find((g) => g.group === activeModuleId) ?? ALL_GROUPS[1];
-    return [
-      {
-        group: found,
-        permissions: found.permissions.filter((p) => matchesFilter(p, found))
-      }
-    ];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeModuleId, searchTerm, statusFilter, safeSelected, isWildcard]);
-
-  const activeModulesCount = useMemo(() => {
-    if (isWildcard) return PERMISSION_GROUPS.length;
-    return PERMISSION_GROUPS.filter((g) =>
-      g.permissions.some((p) => safeSelected.includes(p.key))
-    ).length;
-  }, [isWildcard, safeSelected]);
-
-  const enabledGranularCount = isWildcard
-    ? allGranularKeys.length
-    : safeSelected.filter((k) => k !== '*').length;
+  const {
+    activeModuleId,
+    setActiveModuleId,
+    searchTerm,
+    setSearchTerm,
+    statusFilter,
+    setStatusFilter,
+    safeSelected,
+    isWildcard,
+    allGranularKeys,
+    roleDefaultPerms,
+    diffStats,
+    togglePerm,
+    toggleGroup,
+    selectGroupViewOnly,
+    selectAllGranular,
+    selectReadOnlyPreset,
+    clearAll,
+    restoreRoleDefaults,
+    moduleStats,
+    activeGroupsToRender,
+    activeModulesCount,
+    enabledGranularCount
+  } = useIndividualPermissions({
+    user,
+    open,
+    selectedPerms,
+    onSelectedPermsChange
+  });
 
   const userInitials = (user?.name || 'U')
     .split(' ')
@@ -534,14 +252,11 @@ export function IndividualPermissionsDialog({
           </div>
         </div>
 
-        {/* Main Master-Detail Body:
-            In dir="rtl", flex-row renders the FIRST child on the RIGHT (details)
-            and the SECOND child on the LEFT (modules sidebar — "فى الشمال"). */}
+        {/* Main Master-Detail Body */}
         <div className='flex-1 flex flex-col-reverse md:flex-row min-h-0 overflow-hidden'>
           {/* RIGHT PANE: Detailed Permission Cards */}
           <ScrollArea className='flex-1 min-w-0 min-h-0 bg-background'>
             <div className='p-5 space-y-5'>
-              {/* Wildcard active notice banner */}
               {isWildcard && (
                 <div className='rounded-xl border border-purple-300/70 dark:border-purple-800 bg-purple-50/80 dark:bg-purple-950/30 p-3.5 flex flex-wrap items-center justify-between gap-3'>
                   <div className='flex items-start gap-2.5'>
@@ -577,379 +292,45 @@ export function IndividualPermissionsDialog({
                   </p>
                 </div>
               ) : (
-                activeGroupsToRender.map(({ group, permissions }) => {
-                  const IconComp = GROUP_ICONS[group.group] || Shield;
-                  const stats = moduleStats.get(group.group) || {
-                    enabled: 0,
-                    total: group.permissions.length,
-                    matching: permissions.length
-                  };
-                  const groupScope = group.scope ? SCOPE_META[group.scope] : null;
-                  const GroupScopeIcon = groupScope?.icon;
-                  const allGroupChecked =
-                    group.group === 'super_admin'
-                      ? isWildcard
-                      : group.permissions.every((p) => safeSelected.includes(p.key));
-                  const hasViewAndWrite =
-                    group.group !== 'super_admin' &&
-                    group.permissions.some((p) => p.level === 'view') &&
-                    group.permissions.some((p) => p.level !== 'view');
-                  const pct =
-                    stats.total > 0 ? Math.round((stats.enabled / stats.total) * 100) : 0;
-
-                  return (
-                    <section key={group.group} className='space-y-3'>
-                      {/* Module Header Card */}
-                      <div className='rounded-xl border bg-card p-4 shadow-2xs space-y-3'>
-                        <div className='flex flex-wrap items-start justify-between gap-3'>
-                          <div className='flex items-start gap-3 min-w-0'>
-                            <div
-                              className={cn(
-                                'size-10 rounded-xl flex items-center justify-center shrink-0 border',
-                                group.group === 'super_admin'
-                                  ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-900'
-                                  : group.group === 'guards'
-                                    ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-900'
-                                    : 'bg-primary/10 text-primary border-primary/20'
-                              )}
-                            >
-                              <IconComp className='size-5' />
-                            </div>
-                            <div className='space-y-1 min-w-0'>
-                              <div className='flex items-center gap-2 flex-wrap'>
-                                <h3 className='text-sm font-bold text-foreground'>
-                                  {group.label}
-                                </h3>
-                                {groupScope && GroupScopeIcon && (
-                                  <Badge
-                                    variant='outline'
-                                    className='text-[10px] h-5 gap-1 font-medium text-muted-foreground'
-                                  >
-                                    <GroupScopeIcon className='size-3' />
-                                    <span>{groupScope.label}</span>
-                                  </Badge>
-                                )}
-                                <Badge
-                                  variant={stats.enabled > 0 ? 'default' : 'secondary'}
-                                  className='text-[10px] h-5 font-mono'
-                                >
-                                  {stats.enabled} / {stats.total} مفعّلة
-                                </Badge>
-                              </div>
-                              {group.description && (
-                                <p className='text-xs text-muted-foreground leading-relaxed'>
-                                  {group.description}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className='flex items-center gap-1.5 shrink-0'>
-                            {hasViewAndWrite && (
-                              <Button
-                                type='button'
-                                variant='outline'
-                                size='sm'
-                                onClick={() => selectGroupViewOnly(group)}
-                                className='h-7 text-[11px] gap-1'
-                              >
-                                <Eye className='size-3 text-emerald-600' />
-                                <span>عرض فقط</span>
-                              </Button>
-                            )}
-                            <Button
-                              type='button'
-                              variant={allGroupChecked ? 'secondary' : 'outline'}
-                              size='sm'
-                              onClick={() => toggleGroup(group)}
-                              className='h-7 text-[11px] gap-1'
-                            >
-                              {allGroupChecked ? 'إلغاء القسم' : 'تحديد كل القسم'}
-                            </Button>
-                          </div>
-                        </div>
-
-                        {/* Subtle progress bar */}
-                        <div className='h-1.5 w-full rounded-full bg-muted overflow-hidden'>
-                          <div
-                            className={cn(
-                              'h-full rounded-full transition-all duration-300',
-                              group.group === 'super_admin'
-                                ? 'bg-purple-500'
-                                : pct === 100
-                                  ? 'bg-emerald-500'
-                                  : 'bg-primary'
-                            )}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Permission Cards Grid */}
-                      <div className='grid grid-cols-1 gap-2.5'>
-                        {permissions.map((perm) => {
-                          const explicitChecked = safeSelected.includes(perm.key);
-                          const effectiveChecked =
-                            perm.key === '*' ? isWildcard : isWildcard || explicitChecked;
-                          const levelInfo = perm.level ? LEVEL_META[perm.level] : null;
-                          const scopeInfo = perm.scope ? SCOPE_META[perm.scope] : null;
-                          const ScopeIcon = scopeInfo?.icon;
-                          const isDestructive = perm.level === 'delete';
-
-                          return (
-                            <div
-                              key={perm.key}
-                              role='button'
-                              tabIndex={0}
-                              onClick={() => togglePerm(perm.key)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  togglePerm(perm.key);
-                                }
-                              }}
-                              className={cn(
-                                'group rounded-xl border p-3.5 transition-all cursor-pointer text-right select-none',
-                                effectiveChecked
-                                  ? perm.key === '*'
-                                    ? 'bg-purple-500/8 border-purple-400/60 dark:border-purple-700 shadow-2xs'
-                                    : isDestructive
-                                      ? 'bg-rose-500/5 border-rose-300/70 dark:border-rose-800 shadow-2xs'
-                                      : 'bg-primary/[0.04] border-primary/45 dark:bg-primary/10 shadow-2xs'
-                                  : 'bg-card border-border/70 hover:border-border hover:bg-muted/30'
-                              )}
-                            >
-                              <div className='flex items-start justify-between gap-3'>
-                                <div className='space-y-1.5 min-w-0 flex-1'>
-                                  {/* Title + Level + Scope Badges */}
-                                  <div className='flex items-center gap-1.5 flex-wrap'>
-                                    <span className='text-xs sm:text-[13px] font-bold text-foreground'>
-                                      {perm.label}
-                                    </span>
-                                    {levelInfo && (
-                                      <span
-                                        className={cn(
-                                          'inline-flex items-center px-1.5 py-0.5 rounded-md border text-[10px] font-semibold leading-none',
-                                          levelInfo.className
-                                        )}
-                                      >
-                                        {levelInfo.label}
-                                      </span>
-                                    )}
-                                    {scopeInfo && ScopeIcon && (
-                                      <span className='inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground text-[10px] leading-none'>
-                                        <ScopeIcon className='size-2.5' />
-                                        <span>{scopeInfo.label}</span>
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  {/* Full Multi-line Explanation */}
-                                  <p className='text-xs text-muted-foreground leading-relaxed'>
-                                    {perm.description}
-                                  </p>
-
-                                  {/* Optional Note / Warning + Technical Key */}
-                                  <div className='flex items-center justify-between gap-2 flex-wrap pt-0.5'>
-                                    {perm.note ? (
-                                      <p
-                                        className={cn(
-                                          'text-[11px] flex items-center gap-1',
-                                          isDestructive || perm.key === '*'
-                                            ? 'text-amber-700 dark:text-amber-400'
-                                            : 'text-muted-foreground/90'
-                                        )}
-                                      >
-                                        {isDestructive || perm.key === '*' ? (
-                                          <AlertTriangle className='size-3 shrink-0' />
-                                        ) : (
-                                          <Info className='size-3 shrink-0 text-primary/70' />
-                                        )}
-                                        <span>{perm.note}</span>
-                                      </p>
-                                    ) : (
-                                      <span />
-                                    )}
-
-                                    <code
-                                      dir='ltr'
-                                      className='text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted/80 text-muted-foreground border border-border/50'
-                                    >
-                                      {perm.key}
-                                    </code>
-                                  </div>
-
-                                  {isWildcard && perm.key !== '*' && (
-                                    <p className='text-[10px] text-purple-600 dark:text-purple-400 flex items-center gap-1 pt-0.5'>
-                                      <CheckCircle2 className='size-3' />
-                                      <span>مفعّلة تلقائياً عبر صلاحية المشرف العام (*)</span>
-                                    </p>
-                                  )}
-                                </div>
-
-                                {/* Switch wrapped in dir="ltr" so thumb translation aligns cleanly in RTL */}
-                                <div
-                                  dir='ltr'
-                                  className='pt-0.5 shrink-0'
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <Switch
-                                    checked={effectiveChecked}
-                                    onCheckedChange={() => togglePerm(perm.key)}
-                                    aria-label={perm.label}
-                                  />
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  );
-                })
+                activeGroupsToRender.map(({ group, permissions }) => (
+                  <PermissionGroupSection
+                    key={group.group}
+                    group={group}
+                    permissions={permissions}
+                    stats={
+                      moduleStats.get(group.group) || {
+                        enabled: 0,
+                        total: group.permissions.length,
+                        matching: permissions.length
+                      }
+                    }
+                    safeSelected={safeSelected}
+                    isWildcard={isWildcard}
+                    onTogglePerm={togglePerm}
+                    onToggleGroup={toggleGroup}
+                    onSelectGroupViewOnly={selectGroupViewOnly}
+                  />
+                ))
               )}
             </div>
           </ScrollArea>
 
-          {/* LEFT PANE ("فى الشمال"): Modules & Guards Navigation Sidebar */}
-          <aside className='w-full md:w-72 lg:w-80 shrink-0 border-b md:border-b-0 md:border-r bg-muted/25 flex flex-col min-h-0 max-h-48 md:max-h-none'>
-            <div className='px-4 py-3 border-b bg-muted/40 flex items-center justify-between shrink-0'>
-              <div className='flex items-center gap-2'>
-                <Layers className='size-4 text-primary' />
-                <span className='text-xs font-bold text-foreground'>الموديولات والأقسام</span>
-              </div>
-              <Badge variant='outline' className='text-[10px] font-mono h-5 bg-background'>
-                {activeModulesCount} / {PERMISSION_GROUPS.length} نشط
-              </Badge>
-            </div>
-
-            <ScrollArea className='flex-1 min-h-0'>
-              <div className='p-2.5 space-y-3'>
-                {/* View All Modules button */}
-                <button
-                  type='button'
-                  onClick={() => {
-                    setActiveModuleId('__all__');
-                    setSearchTerm('');
-                  }}
-                  className={cn(
-                    'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all text-right border',
-                    activeModuleId === '__all__' && !searchTerm
-                      ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
-                      : 'bg-background/80 text-foreground border-border/60 hover:bg-accent'
-                  )}
-                >
-                  <span className='flex items-center gap-2'>
-                    <Layers className='size-3.5 shrink-0' />
-                    <span>عرض جميع الموديولات</span>
-                  </span>
-                  <span
-                    className={cn(
-                      'font-mono text-[10px] px-1.5 py-0.5 rounded',
-                      activeModuleId === '__all__' && !searchTerm
-                        ? 'bg-primary-foreground/20 text-primary-foreground'
-                        : 'bg-muted text-muted-foreground'
-                    )}
-                  >
-                    {allGranularKeys.length}
-                  </span>
-                </button>
-
-                {/* Grouped Modules List */}
-                {SECTION_ORDER.map((sectionKey) => {
-                  const sectionGroups = ALL_GROUPS.filter((g) => g.section === sectionKey);
-                  if (sectionGroups.length === 0) return null;
-
-                  return (
-                    <div key={sectionKey} className='space-y-1'>
-                      <p className='px-2.5 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground'>
-                        {SECTION_LABELS[sectionKey]}
-                      </p>
-                      {sectionGroups.map((group) => {
-                        const IconComp = GROUP_ICONS[group.group] || Shield;
-                        const stats = moduleStats.get(group.group) || {
-                          enabled: 0,
-                          total: group.permissions.length,
-                          matching: group.permissions.length
-                        };
-                        const isSelected = activeModuleId === group.group && !searchTerm;
-                        const isFullyEnabled = stats.total > 0 && stats.enabled === stats.total;
-                        const isPartiallyEnabled = stats.enabled > 0 && stats.enabled < stats.total;
-                        const isDimmedBySearch = searchTerm.trim() !== '' && stats.matching === 0;
-
-                        return (
-                          <button
-                            key={group.group}
-                            type='button'
-                            onClick={() => {
-                              setActiveModuleId(group.group);
-                              if (searchTerm) setSearchTerm('');
-                            }}
-                            className={cn(
-                              'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-right transition-all border',
-                              isSelected
-                                ? 'bg-background border-primary/60 shadow-xs ring-1 ring-primary/20'
-                                : 'border-transparent hover:bg-background/70 hover:border-border/60',
-                              isDimmedBySearch && 'opacity-45'
-                            )}
-                          >
-                            <div className='flex items-center gap-2.5 min-w-0'>
-                              <div
-                                className={cn(
-                                  'size-7 rounded-lg flex items-center justify-center shrink-0 transition-colors',
-                                  isSelected
-                                    ? 'bg-primary text-primary-foreground'
-                                    : stats.enabled > 0
-                                      ? group.group === 'super_admin'
-                                        ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
-                                        : 'bg-primary/12 text-primary'
-                                      : 'bg-muted text-muted-foreground'
-                                )}
-                              >
-                                <IconComp className='size-3.5' />
-                              </div>
-                              <div className='min-w-0'>
-                                <p
-                                  className={cn(
-                                    'text-xs font-semibold truncate',
-                                    isSelected ? 'text-primary' : 'text-foreground'
-                                  )}
-                                >
-                                  {group.shortLabel || group.label}
-                                </p>
-                                {group.badge && (
-                                  <span className='text-[10px] text-muted-foreground block leading-tight'>
-                                    {group.badge}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className='flex items-center gap-1.5 shrink-0'>
-                              <span
-                                className={cn(
-                                  'font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md border',
-                                  isFullyEnabled
-                                    ? group.group === 'super_admin'
-                                      ? 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-300/60 dark:border-purple-800'
-                                      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300/60 dark:border-emerald-800'
-                                    : isPartiallyEnabled
-                                      ? 'bg-primary/10 text-primary border-primary/30'
-                                      : 'bg-muted/70 text-muted-foreground border-transparent'
-                                )}
-                              >
-                                {stats.enabled}/{stats.total}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </div>
-            </ScrollArea>
-          </aside>
+          {/* LEFT PANE: Modules & Guards Navigation Sidebar */}
+          <PermissionsSidebar
+            activeModuleId={activeModuleId}
+            searchTerm={searchTerm}
+            activeModulesCount={activeModulesCount}
+            totalGranularCount={allGranularKeys.length}
+            moduleStats={moduleStats}
+            onSelectAllModules={() => {
+              setActiveModuleId('__all__');
+              setSearchTerm('');
+            }}
+            onSelectModule={(groupId) => {
+              setActiveModuleId(groupId);
+              if (searchTerm) setSearchTerm('');
+            }}
+          />
         </div>
 
         {/* Sticky Footer with Diff Indicator */}

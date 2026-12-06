@@ -2,35 +2,32 @@
 
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'motion/react';
-import { Fuel, Gauge, Package, Route, UserX, Users } from 'lucide-react';
+import { Gauge, Users } from 'lucide-react';
 import PageContainer from '@/components/layout/page-container';
 import { attendanceApi, dashboardApi, reportApi } from '@/lib/aams/services';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { useLocale } from '@/components/layout/locale-provider';
 import { getTodayRiyadh } from '@/lib/aams/riyadh-time';
 import type { DashboardResponse, WorkSessionDetail } from '@/types/aams';
 import { TopEmployeesCard } from '@/components/aams/top-employees-card';
-import {
-  DailyPerformanceChartSkeleton,
-  DashboardSkeleton
-} from '@/components/aams/dashboard-skeleton';
+import { DashboardSkeleton } from '@/components/aams/dashboard-skeleton';
 import {
   CORBEL_STYLE,
-  CorbelCount,
   CorbelDonut,
-  CorbelGauge,
-  CorbelLensBarChart
-} from '@/components/ui/corbel-sales-dashboard';
+  CorbelGauge
+} from '@/components/aams/corbel/corbel-sales-dashboard';
+import { DashboardAbsentDialog } from '@/components/aams/dashboard-absent-dialog';
+import {
+  DashboardDailyPerformanceSection,
+  type DashboardChartRange,
+  type DashboardFocusedSeries
+} from '@/components/aams/dashboard-daily-performance-section';
 
 export function DashboardView() {
   const { locale, dir } = useLocale();
   const isAr = locale !== 'en';
-  const [chartRange, setChartRange] = useState<'week' | 'twoWeeks' | 'month' | 'prevMonth'>(
-    'month'
-  );
-  const [focusedSeries, setFocusedSeries] = useState<'all' | 'orders' | 'distance' | 'fuel'>('all');
+  const [chartRange, setChartRange] = useState<DashboardChartRange>('month');
+  const [focusedSeries, setFocusedSeries] = useState<DashboardFocusedSeries>('all');
   const [statHoverIdx, setStatHoverIdx] = useState<number | null>(null);
   const [absentDialogOpen, setAbsentDialogOpen] = useState(false);
 
@@ -256,37 +253,6 @@ export function DashboardView() {
     };
   }, [chartData, focusedSeries, isAr]);
 
-  const seriesVisual = useMemo(() => {
-    if (focusedSeries === 'distance') {
-      return {
-        Icon: Route,
-        iconBg: 'bg-[#f3e8ff] text-[#7c3aed] dark:bg-purple-500/25 dark:text-purple-300',
-        lineColor: '#7c3aed'
-      };
-    }
-    if (focusedSeries === 'fuel') {
-      return {
-        Icon: Fuel,
-        iconBg: 'bg-[#fef3c7] text-[#d97706] dark:bg-amber-500/25 dark:text-amber-300',
-        lineColor: '#d97706'
-      };
-    }
-    if (focusedSeries === 'orders') {
-      return {
-        Icon: Package,
-        iconBg: 'bg-[#ffe2ce] text-[#e15200] dark:bg-[#e15200]/25 dark:text-[#ff8d4c]',
-        lineColor: '#e15200'
-      };
-    }
-    return {
-      Icon: Package,
-      iconBg: 'bg-[#dcfce7] text-[#212121] dark:bg-emerald-500/20 dark:text-[#f5f5f5]',
-      lineColor: '#e15200'
-    };
-  }, [focusedSeries]);
-
-  const SeriesIcon = seriesVisual.Icon;
-
   const fleetAttendanceScore = useMemo(() => {
     if (totalEmployees > 0) {
       return Math.min(100, Math.round((todayEmployees / totalEmployees) * 100));
@@ -410,259 +376,31 @@ export function DashboardView() {
         </div>
 
         {/* Page 2: Exact viewport fit ending flush with floating sidebar bottom */}
-        <section
-          className='cb flex scroll-mt-[84px] flex-col justify-between rounded-[22px] border border-border bg-card p-4 shadow-[0_2px_10px_-4px_rgba(33,33,33,0.06)] dark:shadow-none sm:p-5 md:h-[calc(100svh-6.125rem)]'
-          style={
-            {
-              '--cb-text': 'var(--foreground)',
-              '--cb-muted': 'var(--muted-foreground)',
-              '--cb-faint': 'var(--muted-foreground)',
-              '--cb-surface': 'var(--card)',
-              '--cb-well': 'var(--muted)',
-              '--cb-line': 'var(--border)',
-              '--cb-line-2': 'var(--border)',
-              '--cb-primary': '#212121',
-              '--cb-primary-2': '#ff8d4c',
-              '--cb-primary-ink': seriesVisual.lineColor,
-              '--cb-c4': seriesVisual.lineColor,
-              '--cb-pill': '#212121',
-              '--cb-on-pill': '#ffffff',
-              '--cb-sea': '#212121',
-              '--cb-sea-soft': '#ffe2ce'
-            } as React.CSSProperties
-          }
-        >
-          <div className='mb-3 flex flex-wrap items-center justify-between gap-3'>
-            <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5'>
-              <div className='flex items-center gap-2.5'>
-                <div
-                  className={`flex size-9 items-center justify-center overflow-hidden rounded-xl transition-colors duration-200 ${seriesVisual.iconBg}`}
-                >
-                  <AnimatePresence mode='wait' initial={false}>
-                    <motion.span
-                      key={focusedSeries}
-                      initial={{ scale: 0.72, opacity: 0, rotate: -12 }}
-                      animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                      exit={{ scale: 0.72, opacity: 0, rotate: 12 }}
-                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                      className='flex items-center justify-center'
-                    >
-                      <SeriesIcon className='size-4' strokeWidth={2.2} />
-                    </motion.span>
-                  </AnimatePresence>
-                </div>
-                <h2 className='text-[15px] font-extrabold text-foreground'>
-                  {isAr ? 'مؤشر الأداء اليومي' : 'Daily Performance'}
-                </h2>
-              </div>
-
-              {/* Interactive Inline High / Avg / Low Line — Hover/Tap highlights that day on the chart */}
-              <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted-foreground'>
-                <button
-                  type='button'
-                  onMouseEnter={() => setStatHoverIdx(chartStats.maxIdx)}
-                  onMouseLeave={() => setStatHoverIdx(null)}
-                  onClick={() =>
-                    setStatHoverIdx((prev) =>
-                      prev === chartStats.maxIdx ? null : chartStats.maxIdx
-                    )
-                  }
-                  className='cursor-pointer rounded-md px-1 py-0.5 transition-colors hover:bg-muted/70'
-                >
-                  {isAr ? 'الأعلى' : 'High'}{' '}
-                  <strong className='font-mono font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400'>
-                    <CorbelCount value={chartStats.maxVal} duration={0.45} />
-                  </strong>{' '}
-                  <span className='text-[10.5px] opacity-75'>{chartStats.unit}</span>
-                </button>
-                <span className='text-border'>|</span>
-                <button
-                  type='button'
-                  onMouseEnter={() => setStatHoverIdx(chartStats.avgIdx)}
-                  onMouseLeave={() => setStatHoverIdx(null)}
-                  onClick={() =>
-                    setStatHoverIdx((prev) =>
-                      prev === chartStats.avgIdx ? null : chartStats.avgIdx
-                    )
-                  }
-                  className='cursor-pointer rounded-md px-1 py-0.5 transition-colors hover:bg-muted/70'
-                >
-                  {isAr ? 'المتوسط' : 'Avg'}{' '}
-                  <strong className='font-mono font-extrabold tabular-nums text-[#e15200] dark:text-[#ff8d4c]'>
-                    <CorbelCount value={chartStats.avgVal} duration={0.45} />
-                  </strong>{' '}
-                  <span className='text-[10.5px] opacity-75'>{chartStats.unit}</span>
-                </button>
-                <span className='text-border'>|</span>
-                <button
-                  type='button'
-                  onMouseEnter={() => setStatHoverIdx(chartStats.minIdx)}
-                  onMouseLeave={() => setStatHoverIdx(null)}
-                  onClick={() =>
-                    setStatHoverIdx((prev) =>
-                      prev === chartStats.minIdx ? null : chartStats.minIdx
-                    )
-                  }
-                  className='cursor-pointer rounded-md px-1 py-0.5 transition-colors hover:bg-muted/70'
-                >
-                  {isAr ? 'الأدنى' : 'Low'}{' '}
-                  <strong className='font-mono font-extrabold tabular-nums text-foreground'>
-                    <CorbelCount value={chartStats.minVal} duration={0.45} />
-                  </strong>{' '}
-                  <span className='text-[10.5px] opacity-75'>{chartStats.unit}</span>
-                </button>
-              </div>
-            </div>
-
-            <div className='inline-flex flex-wrap items-center gap-0.5 rounded-full bg-muted p-1'>
-              {(
-                [
-                  {
-                    id: 'week',
-                    label: isAr ? `الأسبوع (${weekRangeLabel})` : `Week (${weekRangeLabel})`
-                  },
-                  { id: 'twoWeeks', label: isAr ? '14 يوماً' : '14D' },
-                  { id: 'month', label: isAr ? 'الشهر الحالي' : 'This Month' },
-                  { id: 'prevMonth', label: isAr ? 'الشهر الماضي' : 'Last Month' }
-                ] as const
-              ).map((opt) => {
-                const active = chartRange === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type='button'
-                    onClick={() => setChartRange(opt.id)}
-                    className={`relative min-h-8 cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition-colors active:scale-95 ${
-                      active
-                        ? 'text-white dark:text-[#141416]'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId='daily-perf-range-pill'
-                        transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                        className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
-                      />
-                    )}
-                    <span className='relative z-10'>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {isLoading || (chartRange === 'prevMonth' && isLoadingPrevMonth) ? (
-            <DailyPerformanceChartSkeleton />
-          ) : (
-            <CorbelLensBarChart
-              data={chartData}
-              unitLabel={isAr ? 'طلب' : 'orders'}
-              distanceUnit={isAr ? 'كم' : 'km'}
-              fuelUnit={isAr ? 'ر.س' : 'SAR'}
-              avgLabel={isAr ? 'المتوسط' : 'Avg'}
-              externalActiveIndex={statHoverIdx}
-              focusedSeries={focusedSeries}
-              onFocusedSeriesChange={(s) => {
-                setFocusedSeries(s);
-                setStatHoverIdx(null);
-              }}
-            />
-          )}
-        </section>
+        <DashboardDailyPerformanceSection
+          isAr={isAr}
+          chartRange={chartRange}
+          onChartRangeChange={setChartRange}
+          weekRangeLabel={weekRangeLabel}
+          focusedSeries={focusedSeries}
+          onFocusedSeriesChange={setFocusedSeries}
+          statHoverIdx={statHoverIdx}
+          onStatHoverIdxChange={setStatHoverIdx}
+          chartData={chartData}
+          chartStats={chartStats}
+          isLoadingChart={isLoading || (chartRange === 'prevMonth' && isLoadingPrevMonth)}
+        />
       </div>
 
-      <Dialog open={absentDialogOpen} onOpenChange={setAbsentDialogOpen}>
-        <DialogContent
-          dir={dir}
-          showCloseButton={false}
-          className='flex max-h-[85dvh] flex-col gap-4 overflow-hidden sm:max-w-lg'
-        >
-          <DialogHeader className='flex-row items-center justify-between gap-3 space-y-0'>
-            <div className='flex items-center gap-2.5'>
-              <div className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-500/15 text-foreground dark:bg-slate-400/20'>
-                <UserX className='size-4' strokeWidth={2.2} />
-              </div>
-              <div className='min-w-0'>
-                <DialogTitle className='text-[15px] font-extrabold text-foreground'>
-                  {isAr ? 'المناديب الغائبون اليوم' : 'Absent Drivers Today'}
-                </DialogTitle>
-                {attendanceRes?.date ? (
-                  <p className='mt-0.5 font-mono text-[11px] font-semibold text-muted-foreground tabular-nums'>
-                    {attendanceRes.date}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-
-            <span className='inline-flex shrink-0 items-center gap-1 rounded-full border border-border/70 bg-muted/60 px-3 py-1 font-mono text-xs font-extrabold text-foreground tabular-nums'>
-              {isLoadingAttendance ? absentOrNotStarted : absentDrivers.length}
-            </span>
-          </DialogHeader>
-
-          <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain pe-0.5'>
-            {isLoadingAttendance ? (
-              <div className='grid gap-2'>
-                {Array.from({ length: 4 }, (_, idx) => (
-                  <div
-                    key={idx}
-                    className='h-14 animate-pulse rounded-xl border border-border/50 bg-muted/40'
-                  />
-                ))}
-              </div>
-            ) : absentDrivers.length === 0 ? (
-              <div className='flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-muted/20 py-10 text-center'>
-                <p className='text-sm font-bold text-foreground'>
-                  {isAr ? 'لا يوجد غياب اليوم' : 'No absent drivers today'}
-                </p>
-              </div>
-            ) : (
-              <ul className='m-0 grid list-none gap-2 p-0'>
-                {absentDrivers.map((emp, idx) => (
-                  <li
-                    key={emp.employee_id}
-                    className='flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5'
-                  >
-                    <div className='flex min-w-0 items-center gap-3'>
-                      <span className='flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted font-mono text-xs font-extrabold text-muted-foreground tabular-nums'>
-                        {idx + 1}
-                      </span>
-                      <div className='min-w-0'>
-                        <p className='truncate text-[13.5px] font-bold text-foreground'>
-                          {emp.employee_name}
-                        </p>
-                        <div className='mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-muted-foreground'>
-                          {emp.branch_name ? <span>{emp.branch_name}</span> : null}
-                          {emp.key_number ? (
-                            <span className='font-mono tabular-nums'>#{emp.key_number}</span>
-                          ) : null}
-                          {emp.note ? (
-                            <span className='truncate text-amber-700 dark:text-amber-300'>
-                              {emp.note}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
-
-                    <span className='shrink-0 rounded-full bg-slate-500/15 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-slate-400/20 dark:text-slate-200'>
-                      {isAr ? 'غياب' : 'Absent'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <button
-            type='button'
-            onClick={() => setAbsentDialogOpen(false)}
-            className='min-h-11 w-full cursor-pointer touch-manipulation rounded-xl bg-muted px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-muted/80 active:scale-[0.99]'
-          >
-            {isAr ? 'إغلاق' : 'Close'}
-          </button>
-        </DialogContent>
-      </Dialog>
+      <DashboardAbsentDialog
+        open={absentDialogOpen}
+        onOpenChange={setAbsentDialogOpen}
+        dir={dir}
+        isAr={isAr}
+        attendanceDate={attendanceRes?.date}
+        isLoadingAttendance={isLoadingAttendance}
+        absentOrNotStarted={absentOrNotStarted}
+        absentDrivers={absentDrivers}
+      />
     </PageContainer>
   );
 }

@@ -194,7 +194,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (err: any) {
     console.error('Failed to save keeta report batch:', err);
-    return NextResponse.json({ error: err.message || 'فشل في حفظ تقرير كيتا' }, { status: 500 });
+    return NextResponse.json({ error: 'فشل في حفظ تقرير كيتا' }, { status: 500 });
   }
 }
 

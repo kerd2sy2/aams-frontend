@@ -53,6 +53,7 @@ export function clearAuth(): void {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   localStorage.removeItem(ADMIN_USER_KEY);
+  localStorage.removeItem('aams_error_log');
   setSessionCookie(false);
 }
 

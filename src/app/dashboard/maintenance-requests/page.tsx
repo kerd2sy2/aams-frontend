@@ -4,13 +4,9 @@ import React, { useEffect, useState } from 'react';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { smartMatch } from '@/lib/aams/smart-search';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import {
   Table,
   TableBody,
@@ -19,29 +15,13 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter
-} from '@/components/ui/sheet';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Icons } from '@/components/icons';
 import { toast } from 'sonner';
-import { EmployeeSearchSelect } from '@/components/aams/employee-search-select';
 import { maintenanceRequestApi, employeeApi, vehicleApi } from '@/lib/aams/services';
 import type { MaintenanceRequest, Employee, Vehicle } from '@/types/aams';
 import { formatRiyadhDate } from '@/lib/aams/riyadh-time';
 import { useLocale } from '@/components/layout/locale-provider';
+import { MaintenanceRequestSheet } from './_components/maintenance-request-sheet';
 
 const PRIORITY_LABELS: Record<string, { label: string; color: string }> = {
   LOW: {
@@ -78,7 +58,7 @@ export default function MaintenanceRequestsPage() {
 
   // Filters
   const [activeTab, setActiveTab] = useState('ALL');
-  const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [priorityFilter] = useState('ALL');
   const [search] = usePageSearch('ابحث في الصيانة باللوحة أو وصف العطل...');
 
   // Sheet Modal
@@ -240,15 +220,18 @@ export default function MaintenanceRequestsPage() {
             aria-label='حالة الطلب'
             value={activeTab}
             onChange={(e) => setActiveTab(e.target.value)}
-            className='h-11 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground outline-none focus:border-ring md:h-9 md:rounded-lg md:text-xs'
+            className='border-input bg-card text-foreground focus:border-ring h-11 rounded-xl border px-3 text-sm font-semibold outline-none md:h-9 md:rounded-lg md:text-xs'
           >
             <option value='ALL'>كل الطلبات ({requests.length})</option>
             <option value='OPEN'>مفتوح ({openCount})</option>
             <option value='IN_PROGRESS'>قيد الإصلاح ({inProgressCount})</option>
             <option value='RESOLVED'>تم الحل ({resolvedCount})</option>
           </select>
-          <span className='text-xs font-bold text-muted-foreground'>
-            <span className='font-mono tabular-nums text-foreground'>{filteredRequests.length}</span> طلب
+          <span className='text-muted-foreground text-xs font-bold'>
+            <span className='text-foreground font-mono tabular-nums'>
+              {filteredRequests.length}
+            </span>{' '}
+            طلب
           </span>
         </div>
 
@@ -274,7 +257,7 @@ export default function MaintenanceRequestsPage() {
                   {loading ? (
                     <TableRow>
                       <TableCell colSpan={9} className='h-32 text-center text-slate-500'>
-                        <Icons.spinner className='h-6 w-6 animate-spin mx-auto mb-2 text-indigo-600' />
+                        <Icons.spinner className='mx-auto mb-2 h-6 w-6 animate-spin text-indigo-600' />
                         جارٍ تحميل طلبات الصيانة...
                       </TableCell>
                     </TableRow>
@@ -299,7 +282,7 @@ export default function MaintenanceRequestsPage() {
                           key={r.id}
                           className='hover:bg-slate-50/50 dark:hover:bg-slate-900/50'
                         >
-                          <TableCell className='whitespace-nowrap font-mono text-xs'>
+                          <TableCell className='font-mono text-xs whitespace-nowrap'>
                             {formatRiyadhDate(r.created_at)}
                           </TableCell>
                           <TableCell>
@@ -318,7 +301,7 @@ export default function MaintenanceRequestsPage() {
                           </TableCell>
                           <TableCell className='max-w-[240px]'>
                             <span
-                              className='font-medium text-slate-800 dark:text-slate-200 block truncate'
+                              className='block truncate font-medium text-slate-800 dark:text-slate-200'
                               title={r.issue_description}
                             >
                               {r.issue_description}
@@ -326,19 +309,19 @@ export default function MaintenanceRequestsPage() {
                           </TableCell>
                           <TableCell>
                             <span
-                              className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${pri.color}`}
+                              className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${pri.color}`}
                             >
                               {pri.label}
                             </span>
                           </TableCell>
                           <TableCell>
                             <span
-                              className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${st.color}`}
+                              className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${st.color}`}
                             >
                               {st.label}
                             </span>
                           </TableCell>
-                          <TableCell className='text-muted-foreground text-xs max-w-[150px] truncate'>
+                          <TableCell className='text-muted-foreground max-w-[150px] truncate text-xs'>
                             {r.notes || '—'}
                           </TableCell>
                           <TableCell className='text-center'>
@@ -347,7 +330,7 @@ export default function MaintenanceRequestsPage() {
                                 size='sm'
                                 variant='outline'
                                 onClick={() => handleStatusChange(r.id, 'IN_PROGRESS')}
-                                className='h-7 text-xs text-amber-600 border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 font-bold'
+                                className='h-7 border-amber-300 text-xs font-bold text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30'
                               >
                                 تحويل للورشة
                               </Button>
@@ -357,13 +340,13 @@ export default function MaintenanceRequestsPage() {
                                 size='sm'
                                 variant='outline'
                                 onClick={() => handleStatusChange(r.id, 'RESOLVED')}
-                                className='h-7 text-xs text-emerald-600 border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-bold'
+                                className='h-7 border-emerald-300 text-xs font-bold text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
                               >
                                 تأكيد الإصلاح
                               </Button>
                             )}
                             {(r.status === 'RESOLVED' || r.status === 'CLOSED') && (
-                              <span className='text-xs text-emerald-600 font-bold'>
+                              <span className='text-xs font-bold text-emerald-600'>
                                 ✓ جاهز للعمل
                               </span>
                             )}
@@ -401,144 +384,27 @@ export default function MaintenanceRequestsPage() {
         </Card>
 
         {/* Slide-over Sheet Modal */}
-        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-          <SheetContent className='sm:max-w-lg w-full p-0 flex flex-col'>
-            <SheetHeader className='p-6'>
-              <SheetTitle className='flex items-center gap-2 text-indigo-600'>
-                <Icons.tool className='h-5 w-5' />
-                {editingReq ? 'تعديل طلب الصيانة' : 'إنشاء طلب صيانة جديد'}
-              </SheetTitle>
-              <SheetDescription>
-                أدخل تفاصيل العطل، حدد رقم اللوحة والمندوب المُبلغ ومستوى الأولوية.
-              </SheetDescription>
-            </SheetHeader>
-
-            <form onSubmit={handleSubmit} className='flex-1 flex flex-col min-h-0'>
-              <div className='flex-1 overflow-y-auto px-6 py-5 space-y-4'>
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>
-                    رقم اللوحة / الدباب *
-                  </Label>
-                  <div className='flex gap-2'>
-                    <Input
-                      placeholder='مثال: 2565'
-                      value={vehiclePlate}
-                      onChange={(e) => setVehiclePlate(e.target.value)}
-                      required
-                      className='h-10 font-mono flex-1'
-                    />
-                    {vehicles.length > 0 && (
-                      <Select
-                        value={vehiclePlate}
-                        onValueChange={(val) => setVehiclePlate(val || '')}
-                      >
-                        <SelectTrigger className='w-[120px] h-10 font-mono'>
-                          <SelectValue placeholder='الأسطول' />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {vehicles.map((v) => (
-                            <SelectItem key={v.id} value={v.plate_number}>
-                              {v.plate_number}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </div>
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>
-                    المندوب المُبلغ (اختياري)
-                  </Label>
-                  <EmployeeSearchSelect
-                    employees={employees}
-                    value={employeeId}
-                    onChange={(val) => setEmployeeId(val || '')}
-                    placeholder='اختر المندوب (اكتب أول حرفين للبحث)...'
-                  />
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>
-                    وصف العطل / المشكلة *
-                  </Label>
-                  <Textarea
-                    placeholder='مثال: مشكلة في الفرامل الخلفية وصوت في المحرك...'
-                    value={issueDescription}
-                    onChange={(e) => setIssueDescription(e.target.value)}
-                    required
-                    rows={3}
-                    className='resize-none'
-                  />
-                </div>
-
-                <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-medium text-muted-foreground'>
-                      مستوى الأولوية
-                    </Label>
-                    <Select value={priority} onValueChange={(val) => setPriority(val || 'MEDIUM')}>
-                      <SelectTrigger className='h-10 w-full'>
-                        <SelectValue placeholder='الأولوية' />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value='LOW'>منخفض</SelectItem>
-                        <SelectItem value='MEDIUM'>متوسط</SelectItem>
-                        <SelectItem value='HIGH'>عالي</SelectItem>
-                        <SelectItem value='URGENT'>حرج / عاجل</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-medium text-muted-foreground'>حالة الطلب</Label>
-                    <Select value={status} onValueChange={(val) => setStatus(val || 'OPEN')}>
-                      <SelectTrigger className='h-10 w-full'>
-                        <SelectValue placeholder='الحالة' />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value='OPEN'>مفتوح (جديد)</SelectItem>
-                        <SelectItem value='IN_PROGRESS'>قيد الإصلاح</SelectItem>
-                        <SelectItem value='RESOLVED'>تم الإصلاح</SelectItem>
-                        <SelectItem value='CLOSED'>مغلق</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>ملاحظات إضافية</Label>
-                  <Textarea
-                    placeholder='ملاحظات إضافية عن البلاغ...'
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    rows={3}
-                    className='resize-none'
-                  />
-                </div>
-              </div>
-
-              <SheetFooter className='p-4 border-t bg-muted/20 flex items-center justify-end gap-2'>
-                <Button type='button' variant='outline' onClick={() => setSheetOpen(false)}>
-                  إلغاء
-                </Button>
-                <Button
-                  type='submit'
-                  disabled={submitting}
-                  className='bg-indigo-600 hover:bg-indigo-700 text-white font-medium gap-2'
-                >
-                  {submitting ? (
-                    <Icons.spinner className='h-4 w-4 animate-spin' />
-                  ) : (
-                    <Icons.save className='h-4 w-4' />
-                  )}
-                  {editingReq ? 'حفظ التعديلات' : 'إنشاء الطلب'}
-                </Button>
-              </SheetFooter>
-            </form>
-          </SheetContent>
-        </Sheet>
+        <MaintenanceRequestSheet
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          editingReq={editingReq}
+          submitting={submitting}
+          employees={employees}
+          vehicles={vehicles}
+          vehiclePlate={vehiclePlate}
+          onVehiclePlateChange={setVehiclePlate}
+          employeeId={employeeId}
+          onEmployeeIdChange={setEmployeeId}
+          issueDescription={issueDescription}
+          onIssueDescriptionChange={setIssueDescription}
+          priority={priority}
+          onPriorityChange={setPriority}
+          status={status}
+          onStatusChange={setStatus}
+          notes={notes}
+          onNotesChange={setNotes}
+          onSubmit={handleSubmit}
+        />
       </div>
     </PageContainer>
   );

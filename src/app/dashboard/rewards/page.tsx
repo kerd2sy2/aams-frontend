@@ -2,57 +2,22 @@
 
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CheckCircle2, Gift, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { useLocale } from '@/components/layout/locale-provider';
 import { Button } from '@/components/ui/button';
-import { LoadingButton } from '@/components/ui/loading-button';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { rewardsApi, type ScratchReward, type ScratchRewardStatus } from '@/lib/aams/rewards-api';
 import { employeeApi } from '@/lib/aams/services';
 import { smartMatch } from '@/lib/aams/smart-search';
 import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
-import { formatRiyadh } from '@/lib/aams/riyadh-time';
 import { toEnglishDigits } from '@/lib/aams/plate-utils';
-import { cn } from '@/lib/utils';
 import type { Employee } from '@/types/aams';
-
-const BANKNOTE_DENOMINATIONS = [5, 10, 20, 100, 200, 500] as const;
-
-function getBanknoteSrc(val: number): string | null {
-  const rounded = Math.round(Number(val || 0));
-  if ((BANKNOTE_DENOMINATIONS as readonly number[]).includes(rounded)) {
-    return `/banknote/${rounded}.png`;
-  }
-  return null;
-}
-
-const STATUS_META: Record<
-  ScratchRewardStatus,
-  { label: string; badgeClass: string }
-> = {
-  PENDING: {
-    label: 'بانتظار الخربشة',
-    badgeClass:
-      'bg-amber-500/15 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300'
-  },
-  SCRATCHED: {
-    label: 'تم الكشف — جاهز للصرف',
-    badgeClass:
-      'bg-[#e15200]/15 text-[#e15200] hover:bg-[#e15200]/15 dark:text-[#ff8d4c]'
-  },
-  PAID: {
-    label: 'تم الصرف',
-    badgeClass:
-      'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300'
-  }
-};
+import { RewardsList } from '@/components/aams/rewards/rewards-list';
+import { CreateRewardDialog } from '@/components/aams/rewards/create-reward-dialog';
+import { ConfirmPayoutDialog } from '@/components/aams/rewards/confirm-payout-dialog';
 
 export default function RewardsPage() {
   const { dir } = useLocale();
@@ -63,7 +28,6 @@ export default function RewardsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState<ScratchReward | null>(null);
 
-  // Create form state
   const [empSearch, setEmpSearch] = useState('');
   const [selectedEmpIds, setSelectedEmpIds] = useState<string[]>([]);
   const [amount, setAmount] = useState('100');
@@ -72,8 +36,7 @@ export default function RewardsPage() {
 
   const { data: rewardsRes, isLoading } = useQuery({
     queryKey: ['scratch-rewards', statusFilter],
-    queryFn: () =>
-      rewardsApi.list({ status: statusFilter === 'ALL' ? undefined : statusFilter }),
+    queryFn: () => rewardsApi.list({ status: statusFilter === 'ALL' ? undefined : statusFilter }),
     staleTime: 1000 * 15
   });
 
@@ -169,9 +132,7 @@ export default function RewardsPage() {
   });
 
   const toggleEmployee = (id: string) => {
-    setSelectedEmpIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    setSelectedEmpIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
   const handleSubmitCreate = (e: React.FormEvent) => {
@@ -191,12 +152,9 @@ export default function RewardsPage() {
   return (
     <PageContainer>
       <div className='flex flex-1 flex-col gap-4' dir={dir}>
-        {/* Single-Row Header & Toolbar */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-2.5'>
-            <h1 className='text-xl font-black tracking-tight text-foreground'>
-              المكافآت الفورية
-            </h1>
+            <h1 className='text-xl font-black tracking-tight text-foreground'>المكافآت الفورية</h1>
             <Badge
               variant='secondary'
               className='rounded-full text-[11px] font-bold text-muted-foreground'
@@ -228,7 +186,6 @@ export default function RewardsPage() {
           </div>
         </div>
 
-        {/* Compact Single-Line Summary Bar */}
         <div className='flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-border/80 bg-card px-4 py-3 text-xs font-bold'>
           <span className='text-muted-foreground'>
             الإجمالي: <strong className='font-mono text-foreground'>{summary.total}</strong>
@@ -245,431 +202,41 @@ export default function RewardsPage() {
           </span>
         </div>
 
-        {/* Rewards List: Desktop Table + Mobile Card View */}
-        {isLoading ? (
-          <Card className='flex-1 rounded-2xl'>
-            <CardContent className='py-12 text-center text-sm text-muted-foreground'>
-              جاري تحميل المكافآت...
-            </CardContent>
-          </Card>
-        ) : filteredRewards.length === 0 ? (
-          <Card className='flex-1 rounded-2xl border-dashed'>
-            <CardContent className='flex flex-col items-center justify-center gap-2 py-12 text-center'>
-              <Gift className='size-8 text-muted-foreground/60' />
-              <p className='text-sm font-bold text-muted-foreground'>
-                لا توجد مكافآت خربشة مطابقة حالياً
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          <>
-            {/* Desktop Table */}
-            <div className='hidden flex-1 overflow-x-auto rounded-2xl border border-border/80 bg-card md:block'>
-              <table className='w-full text-sm'>
-                <thead>
-                  <tr className='border-b border-border bg-muted/40 text-xs font-bold text-muted-foreground'>
-                    <th className='px-4 py-3 text-start'>الموظف</th>
-                    <th className='px-4 py-3 text-start'>المبلغ</th>
-                    <th className='px-4 py-3 text-start'>السبب / الملاحظة</th>
-                    <th className='px-4 py-3 text-start'>الحالة</th>
-                    <th className='px-4 py-3 text-start'>التاريخ</th>
-                    <th className='px-4 py-3 text-end'>الإجراء</th>
-                  </tr>
-                </thead>
-                <tbody className='divide-y divide-border/70'>
-                  {filteredRewards.map((item) => {
-                    const meta = STATUS_META[item.status] || STATUS_META.PENDING;
-                    return (
-                      <tr key={item.id} className='transition-colors hover:bg-muted/30'>
-                        <td className='px-4 py-3 font-bold text-foreground'>
-                          <div>{item.employee_name}</div>
-                          {item.employee?.key_number && (
-                            <span className='font-mono text-[11px] font-medium text-muted-foreground'>
-                              مفتاح {item.employee.key_number}
-                            </span>
-                          )}
-                        </td>
-                        <td className='px-4 py-3'>
-                          {getBanknoteSrc(item.amount) ? (
-                            <div className='inline-flex items-center gap-2'>
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={getBanknoteSrc(item.amount)!}
-                                alt={`${item.amount} ر.س`}
-                                className='h-10 w-[88px] rounded-md border border-border/60 object-cover shadow-2xs'
-                              />
-                            </div>
-                          ) : (
-                            <span className='font-mono text-base font-black text-[#e15200] dark:text-[#ff8d4c]'>
-                              {Number(item.amount).toLocaleString('en-US')} ر.س
-                            </span>
-                          )}
-                        </td>
-                        <td className='max-w-[240px] truncate px-4 py-3 text-xs text-muted-foreground'>
-                          {item.note || item.title || '—'}
-                        </td>
-                        <td className='px-4 py-3'>
-                          <Badge className={cn('rounded-full px-2.5 py-0.5 text-[11px] font-bold', meta.badgeClass)}>
-                            {meta.label}
-                          </Badge>
-                          {item.status === 'PAID' && item.paid_by_name && (
-                            <p className='mt-1 text-[10px] text-muted-foreground'>
-                              بواسطة: {item.paid_by_name}
-                            </p>
-                          )}
-                        </td>
-                        <td className='px-4 py-3 font-mono text-xs text-muted-foreground'>
-                          {formatRiyadh(new Date(item.created_at), 'yyyy-MM-dd HH:mm')}
-                        </td>
-                        <td className='px-4 py-3 text-end'>
-                          <div className='inline-flex items-center justify-end gap-2'>
-                            {item.status !== 'PAID' ? (
-                              <>
-                                <Button
-                                  type='button'
-                                  size='sm'
-                                  onClick={() => setConfirmTarget(item)}
-                                  className='min-h-9 gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700'
-                                >
-                                  <CheckCircle2 className='size-3.5' />
-                                  <span>تأكيد الصرف</span>
-                                </Button>
-                                <Button
-                                  type='button'
-                                  size='icon'
-                                  variant='ghost'
-                                  onClick={() => deleteMutation.mutate(item.id)}
-                                  className='size-9 rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive'
-                                  aria-label='حذف'
-                                >
-                                  <Trash2 className='size-4' />
-                                </Button>
-                              </>
-                            ) : (
-                              <span className='inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400'>
-                                <Check className='size-3.5' />
-                                <span>تم التأكيد</span>
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile Card View */}
-            <div className='flex flex-col gap-2.5 md:hidden'>
-              {filteredRewards.map((item) => {
-                const meta = STATUS_META[item.status] || STATUS_META.PENDING;
-                return (
-                  <Card key={item.id} className='rounded-2xl border-border/80'>
-                    <CardContent className='flex flex-col gap-3 p-4'>
-                      <div className='flex items-start justify-between gap-2'>
-                        <div className='min-w-0'>
-                          <p className='truncate text-sm font-extrabold text-foreground'>
-                            {item.employee_name}
-                          </p>
-                          <p className='text-xs text-muted-foreground'>
-                            {item.note || item.title || 'مكافأة خاصة'}
-                          </p>
-                        </div>
-                        {getBanknoteSrc(item.amount) ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={getBanknoteSrc(item.amount)!}
-                            alt={`${item.amount} ر.س`}
-                            className='h-10 w-[88px] shrink-0 rounded-md border border-border/60 object-cover'
-                          />
-                        ) : (
-                          <span className='shrink-0 font-mono text-lg font-black text-[#e15200] dark:text-[#ff8d4c]'>
-                            {Number(item.amount).toLocaleString('en-US')} ر.س
-                          </span>
-                        )}
-                      </div>
-
-                      <div className='flex flex-wrap items-center justify-between gap-2'>
-                        <Badge className={cn('rounded-full px-2.5 py-0.5 text-[11px] font-bold', meta.badgeClass)}>
-                          {meta.label}
-                        </Badge>
-                        <span className='font-mono text-[11px] text-muted-foreground'>
-                          {formatRiyadh(new Date(item.created_at), 'yyyy-MM-dd HH:mm')}
-                        </span>
-                      </div>
-
-                      {item.status !== 'PAID' && (
-                        <div className='flex items-center gap-2 pt-1'>
-                          <Button
-                            type='button'
-                            onClick={() => setConfirmTarget(item)}
-                            className='h-11 flex-1 gap-1.5 rounded-xl bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700'
-                          >
-                            <CheckCircle2 className='size-4' />
-                            <span>تأكيد صرف المكافأة</span>
-                          </Button>
-                          <Button
-                            type='button'
-                            variant='outline'
-                            onClick={() => deleteMutation.mutate(item.id)}
-                            className='size-11 shrink-0 rounded-xl text-destructive hover:bg-destructive/10'
-                            aria-label='حذف'
-                          >
-                            <Trash2 className='size-4' />
-                          </Button>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          </>
-        )}
+        <RewardsList
+          isLoading={isLoading}
+          rewards={filteredRewards}
+          onConfirmPayout={setConfirmTarget}
+          onDelete={(id) => deleteMutation.mutate(id)}
+        />
       </div>
 
-      {/* Create Scratch Reward Modal */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent
-          dir={dir}
-          showCloseButton={false}
-          className='flex max-h-[90dvh] flex-col gap-4 p-4 sm:max-w-lg sm:p-5'
-        >
-          <DialogHeader>
-            <DialogTitle className='flex items-center gap-2 text-base font-extrabold'>
-              <Sparkles className='size-5 text-[#e15200]' />
-              <span>إصدار كرت مكافأة (خربشة) لموظفين محددين</span>
-            </DialogTitle>
-          </DialogHeader>
+      <CreateRewardDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        dir={dir}
+        amount={amount}
+        onAmountChange={setAmount}
+        title={title}
+        onTitleChange={setTitle}
+        note={note}
+        onNoteChange={setNote}
+        empSearch={empSearch}
+        onEmpSearchChange={setEmpSearch}
+        filteredEmployees={filteredEmployees}
+        selectedEmpIds={selectedEmpIds}
+        onToggleEmployee={toggleEmployee}
+        onClearSelection={() => setSelectedEmpIds([])}
+        isPending={createMutation.isPending}
+        onSubmit={handleSubmitCreate}
+      />
 
-          <form onSubmit={handleSubmitCreate} className='flex flex-col gap-4'>
-            {/* Visual Banknote Denomination Picker */}
-            <div className='flex flex-col gap-2'>
-              <label className='text-xs font-bold text-foreground'>
-                اختر فئة المكافأة <span className='text-destructive'>*</span>
-              </label>
-              <div className='grid grid-cols-3 gap-2'>
-                {BANKNOTE_DENOMINATIONS.map((denom) => {
-                  const selected = Number(toEnglishDigits(amount)) === denom;
-                  return (
-                    <button
-                      key={denom}
-                      type='button'
-                      onClick={() => setAmount(String(denom))}
-                      className={cn(
-                        'relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 p-1.5 transition-all',
-                        selected
-                          ? 'border-[#e15200] bg-[#e15200]/10 ring-2 ring-[#e15200]/25'
-                          : 'border-border/70 bg-muted/20 hover:border-foreground/30'
-                      )}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={`/banknote/${denom}.png`}
-                        alt={`${denom} ر.س`}
-                        className='aspect-[2.22/1] w-full rounded-lg object-cover'
-                      />
-                      {selected && (
-                        <span className='absolute top-1.5 left-1.5 flex size-5 items-center justify-center rounded-full bg-[#e15200] text-white shadow-xs'>
-                          <Check className='size-3' />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-              <div className='flex flex-col gap-1.5'>
-                <label className='text-xs font-bold text-foreground'>عنوان الكرت</label>
-                <Input
-                  type='text'
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder='مكافأة خاصة'
-                  className='h-11 rounded-xl text-base md:text-sm'
-                />
-              </div>
-              <div className='flex flex-col gap-1.5'>
-                <label className='text-xs font-bold text-foreground'>ملاحظة / سبب (اختياري)</label>
-                <Input
-                  type='text'
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder='مثال: تميّز في الأداء هذا الأسبوع'
-                  className='h-11 rounded-xl text-base md:text-sm'
-                />
-              </div>
-            </div>
-
-            {/* Multi-Select Employees */}
-            <div className='flex flex-col gap-2'>
-              <div className='flex items-center justify-between'>
-                <label className='text-xs font-bold text-foreground'>
-                  اختر الموظفين ({selectedEmpIds.length} محدد)
-                </label>
-                {selectedEmpIds.length > 0 && (
-                  <button
-                    type='button'
-                    onClick={() => setSelectedEmpIds([])}
-                    className='cursor-pointer text-xs font-bold text-destructive'
-                  >
-                    مسح التحديد
-                  </button>
-                )}
-              </div>
-
-              <div className='relative'>
-                <Search className='pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted-foreground start-3' />
-                <Input
-                  type='text'
-                  value={empSearch}
-                  onChange={(e) => setEmpSearch(e.target.value)}
-                  placeholder='ابحث بالاسم أو رقم المفتاح...'
-                  className='h-11 rounded-xl ps-9 text-base md:text-sm'
-                />
-              </div>
-
-              <div className='flex max-h-[30dvh] flex-col gap-1.5 overflow-y-auto overscroll-contain rounded-xl border border-border p-2'>
-                {filteredEmployees.map((emp: Employee) => {
-                  const selected = selectedEmpIds.includes(emp.id);
-                  return (
-                    <button
-                      key={emp.id}
-                      type='button'
-                      onClick={() => toggleEmployee(emp.id)}
-                      className={cn(
-                        'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-start transition-colors',
-                        selected
-                          ? 'border-[#e15200] bg-[#e15200]/10'
-                          : 'border-transparent hover:bg-muted/60'
-                      )}
-                    >
-                      <div className='flex min-w-0 items-center gap-2.5'>
-                        <Avatar className='size-8 shrink-0'>
-                          {emp.personal_image ? (
-                            <AvatarImage src={emp.personal_image} alt={emp.name} />
-                          ) : null}
-                          <AvatarFallback className='text-xs font-bold'>
-                            {emp.name.charAt(0)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className='min-w-0'>
-                          <p className='truncate text-xs font-bold text-foreground'>{emp.name}</p>
-                          {emp.key_number && (
-                            <p className='font-mono text-[10px] text-muted-foreground'>
-                              مفتاح {emp.key_number}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <div
-                        className={cn(
-                          'flex size-5 shrink-0 items-center justify-center rounded-md border',
-                          selected
-                            ? 'border-[#e15200] bg-[#e15200] text-white'
-                            : 'border-border bg-background'
-                        )}
-                      >
-                        {selected && <Check className='size-3.5' />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className='rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300'>
-              ملاحظة: هذه المكافأة مستقلة تماماً ولا تُضاف أو تُخصم من تفاصيل الراتب.
-            </div>
-
-            <div className='flex items-center justify-end gap-2'>
-              <Button
-                type='button'
-                variant='outline'
-                onClick={() => setCreateOpen(false)}
-                className='h-11 rounded-xl px-5 font-bold'
-              >
-                إلغاء
-              </Button>
-              <LoadingButton
-                type='submit'
-                loading={createMutation.isPending}
-                loadingLabel='جاري الإصدار...'
-                className='h-11 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-5 font-extrabold text-white'
-              >
-                إصدار الكرت ({selectedEmpIds.length})
-              </LoadingButton>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Supervisor Confirm Payout Dialog */}
-      <Dialog
-        open={Boolean(confirmTarget)}
-        onOpenChange={(open) => {
-          if (!open) setConfirmTarget(null);
-        }}
-      >
-        <DialogContent dir={dir} showCloseButton={false} className='p-5 sm:max-w-md'>
-          <DialogHeader>
-            <DialogTitle className='text-base font-extrabold'>
-              تأكيد صرف المكافأة للموظف
-            </DialogTitle>
-          </DialogHeader>
-
-          {confirmTarget && (
-            <div className='flex flex-col gap-4'>
-              <div className='flex flex-col items-center gap-2.5 rounded-2xl border border-border bg-muted/40 p-4 text-center'>
-                <p className='text-sm font-bold text-foreground'>{confirmTarget.employee_name}</p>
-                {getBanknoteSrc(confirmTarget.amount) ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={getBanknoteSrc(confirmTarget.amount)!}
-                    alt={`${confirmTarget.amount} ر.س`}
-                    className='h-24 w-[214px] rounded-xl border border-border/60 object-cover shadow-xs'
-                  />
-                ) : (
-                  <p className='mt-1 font-mono text-2xl font-black text-[#e15200] dark:text-[#ff8d4c]'>
-                    {Number(confirmTarget.amount).toLocaleString('en-US')} ر.س
-                  </p>
-                )}
-                {confirmTarget.note && (
-                  <p className='mt-1 text-xs text-muted-foreground'>{confirmTarget.note}</p>
-                )}
-              </div>
-
-              <p className='text-xs leading-relaxed text-muted-foreground'>
-                بتأكيدك لصرف هذه المكافأة، سيتم تسجيل الصرف باسمك وستختفي بطاقة المكافأة فوراً من
-                حساب الموظف في التطبيق (ولا تؤثر على تفاصيل الراتب).
-              </p>
-
-              <div className='flex items-center justify-end gap-2'>
-                <Button
-                  type='button'
-                  variant='outline'
-                  onClick={() => setConfirmTarget(null)}
-                  className='h-11 rounded-xl px-4 font-bold'
-                >
-                  إلغاء
-                </Button>
-                <LoadingButton
-                  type='button'
-                  loading={confirmPayoutMutation.isPending}
-                  loadingLabel='جاري التأكيد...'
-                  onClick={() => confirmPayoutMutation.mutate(confirmTarget.id)}
-                  className='h-11 rounded-xl bg-emerald-600 px-5 font-extrabold text-white hover:bg-emerald-700'
-                >
-                  تأكيد الصرف وإخفاء الكرت
-                </LoadingButton>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <ConfirmPayoutDialog
+        target={confirmTarget}
+        onClose={() => setConfirmTarget(null)}
+        dir={dir}
+        isPending={confirmPayoutMutation.isPending}
+        onConfirm={(id) => confirmPayoutMutation.mutate(id)}
+      />
     </PageContainer>
   );
 }

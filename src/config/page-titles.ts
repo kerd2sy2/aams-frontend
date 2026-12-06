@@ -23,10 +23,14 @@ export const PAGE_TITLES: Record<string, PageTitleEntry> = {
   // 1. التشغيل
   '/dashboard': { ar: 'لوحة التحكم', en: 'Dashboard' },
   '/dashboard/work': { ar: 'إدارة الورديات', en: 'Shift Operations' },
+  '/dashboard/map': { ar: 'خريطة المناديب المباشرة', en: 'Live Delegates Map' },
   '/dashboard/work/start': { ar: 'بدء الوردية', en: 'Start Shift' },
   '/dashboard/work/end': { ar: 'إنهاء الوردية', en: 'End Shift' },
   '/dashboard/work/manual-entry': { ar: 'الإدخال اليدوي للطلبات', en: 'Manual Orders Entry' },
-  '/dashboard/odometer-audits': { ar: 'الموافقات وتدقيق العدادات', en: 'Approvals & Odometer Audits' },
+  '/dashboard/odometer-audits': {
+    ar: 'الموافقات وتدقيق العدادات',
+    en: 'Approvals & Odometer Audits'
+  },
   '/dashboard/identifiers': { ar: 'معرفات التطبيقات', en: 'App Identifiers' },
 
   // 2. التقارير
@@ -127,9 +131,7 @@ export function getPageTitle(pathname: string, locale: Locale = 'ar', isOpsHost 
   const exact = PAGE_TITLES[cleanPath] ?? PAGE_TITLES[`/dashboard${cleanPath}`];
   if (exact) return exact[locale];
 
-  const normalized = cleanPath.startsWith('/dashboard/')
-    ? cleanPath
-    : `/dashboard${cleanPath}`;
+  const normalized = cleanPath.startsWith('/dashboard/') ? cleanPath : `/dashboard${cleanPath}`;
 
   if (/^\/dashboard\/employees\/[^/]+\/edit$/.test(normalized)) {
     return locale === 'en' ? 'Edit Employee' : 'تعديل بيانات الموظف';
@@ -159,11 +161,7 @@ export function getPageTitle(pathname: string, locale: Locale = 'ar', isOpsHost 
   return '';
 }
 
-export function getNavItemTitle(
-  url: string,
-  fallbackTitle: string,
-  locale: Locale = 'ar'
-): string {
+export function getNavItemTitle(url: string, fallbackTitle: string, locale: Locale = 'ar'): string {
   if (url && url !== '#') {
     const byRoute = PAGE_TITLES[url];
     if (byRoute) return byRoute[locale];

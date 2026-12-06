@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearAuth } from './auth';
 import { logError } from './error-logger';
 
 export const apiClient = axios.create({
@@ -116,9 +117,11 @@ apiClient.interceptors.response.use(
 
       if (!refreshToken) {
         isRefreshing = false;
-        if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
-          localStorage.removeItem('access_token');
-          window.location.href = '/login';
+        if (typeof window !== 'undefined') {
+          clearAuth();
+          if (!window.location.pathname.includes('/login')) {
+            window.location.href = '/login';
+          }
         }
         return Promise.reject(error);
       }
@@ -140,8 +143,7 @@ apiClient.interceptors.response.use(
         processQueue(refreshErr, null);
         isRefreshing = false;
         if (typeof window !== 'undefined') {
-          localStorage.removeItem('access_token');
-          localStorage.removeItem('refresh_token');
+          clearAuth();
           if (!window.location.pathname.includes('/login')) {
             window.location.href = '/login';
           }

@@ -8,7 +8,7 @@ import { Crown, Package, Route, Trophy } from 'lucide-react';
 import { employeeApi, reportApi } from '@/lib/aams/services';
 import type { Employee, WorkSessionDetail } from '@/types/aams';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { CorbelCount } from '@/components/ui/corbel-sales-dashboard';
+import { CorbelCount } from '@/components/aams/corbel/corbel-sales-dashboard';
 import { TopEmployeesCardsSkeleton } from '@/components/aams/dashboard-skeleton';
 import { useLocale } from '@/components/layout/locale-provider';
 import { getTodayRiyadh } from '@/lib/aams/riyadh-time';
@@ -245,8 +245,7 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
                       style={
                         isFirst
                           ? {
-                              backgroundImage:
-                                'linear-gradient(135deg, #ff8d4c 0%, #e15200 100%)'
+                              backgroundImage: 'linear-gradient(135deg, #ff8d4c 0%, #e15200 100%)'
                             }
                           : undefined
                       }
@@ -282,7 +281,11 @@ export function TopEmployeesCard({ className }: { className?: string } = {}) {
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${pct}%` }}
-                        transition={{ duration: 0.75, delay: 0.1 + idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                        transition={{
+                          duration: 0.75,
+                          delay: 0.1 + idx * 0.06,
+                          ease: [0.22, 1, 0.36, 1]
+                        }}
                         className='h-full rounded-full'
                         style={{
                           background: isFirst

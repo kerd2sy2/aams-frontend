@@ -7,21 +7,13 @@ import {
   Check,
   CheckCircle2,
   ExternalLink,
-  Lock,
-  MessageSquare,
   Paperclip,
   Phone,
   RotateCcw,
-  Send,
   Trash2,
   User
 } from 'lucide-react';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle
-} from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,9 +27,8 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { ticketApi } from '@/lib/aams/services';
-import { formatRiyadh, formatRiyadhDate } from '@/lib/aams/riyadh-time';
+import { formatRiyadhDate } from '@/lib/aams/riyadh-time';
 import { cn } from '@/lib/utils';
 import type { SupportTicket } from '@/types/aams';
 import {
@@ -49,12 +40,8 @@ import {
   parseTicketAttachments,
   parseTicketHistory
 } from './ticket-meta';
-
-const QUICK_REPLIES = [
-  'تم استلام شكواك وجاري المراجعة الآن',
-  'تم التواصل معك ومتابعة الموضوع',
-  'تم حل المشكلة، نرجو التأكيد من جانبك'
-];
+import { TicketConversationThread } from './ticket-conversation-thread';
+import { TicketReplyComposer } from './ticket-reply-composer';
 
 interface TicketWorkspaceSheetProps {
   ticket: SupportTicket | null;
@@ -133,7 +120,9 @@ export function TicketWorkspaceSheet({
       const updated = await ticketApi.update(ticket.id, payload);
       setReplyText('');
       toast.success(
-        alsoResolve ? 'تم إرسال الرد وتأكيد حل التذكرة وإشعار المندوب' : 'تم إرسال الرد وإشعار المندوب'
+        alsoResolve
+          ? 'تم إرسال الرد وتأكيد حل التذكرة وإشعار المندوب'
+          : 'تم إرسال الرد وإشعار المندوب'
       );
       onUpdated(updated);
       setTimeout(() => {
@@ -164,30 +153,36 @@ export function TicketWorkspaceSheet({
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent
-          className='flex w-full flex-col gap-0 p-0 sm:max-w-2xl'
-          dir='rtl'
-        >
+        <SheetContent className='flex w-full flex-col gap-0 p-0 sm:max-w-2xl' dir='rtl'>
           {/* Top Header */}
-          <SheetHeader className='border-b border-border bg-card px-5 py-4'>
+          <SheetHeader className='border-border bg-card border-b px-5 py-4'>
             <div className='flex flex-wrap items-start justify-between gap-2 pe-7'>
               <div className='min-w-0 space-y-1'>
                 <div className='flex flex-wrap items-center gap-2'>
-                  <span className='rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-black text-foreground'>
+                  <span className='bg-muted text-foreground rounded-md px-2 py-0.5 font-mono text-xs font-black'>
                     {ticket.ticket_number}
                   </span>
-                  <Badge variant='outline' className={cn('text-[11px] font-bold', statusMeta.badgeClass)}>
+                  <Badge
+                    variant='outline'
+                    className={cn('text-[11px] font-bold', statusMeta.badgeClass)}
+                  >
                     <span className={cn('me-1.5 size-1.5 rounded-full', statusMeta.dotClass)} />
                     {statusMeta.label}
                   </Badge>
-                  <Badge variant='outline' className={cn('text-[11px] font-semibold', priorityMeta.badgeClass)}>
+                  <Badge
+                    variant='outline'
+                    className={cn('text-[11px] font-semibold', priorityMeta.badgeClass)}
+                  >
                     {priorityMeta.label}
                   </Badge>
-                  <Badge variant='outline' className={cn('text-[11px] font-semibold', categoryMeta.badgeClass)}>
+                  <Badge
+                    variant='outline'
+                    className={cn('text-[11px] font-semibold', categoryMeta.badgeClass)}
+                  >
                     {categoryMeta.label}
                   </Badge>
                 </div>
-                <SheetTitle className='text-base font-extrabold leading-snug text-foreground'>
+                <SheetTitle className='text-foreground text-base leading-snug font-extrabold'>
                   {ticket.subject}
                 </SheetTitle>
               </div>
@@ -206,37 +201,41 @@ export function TicketWorkspaceSheet({
           </SheetHeader>
 
           {/* Scrollable Body */}
-          <div className='flex-1 space-y-4 overflow-y-auto bg-muted/20 px-5 py-4'>
+          <div className='bg-muted/20 flex-1 space-y-4 overflow-y-auto px-5 py-4'>
             {/* 1. Driver Profile Strip */}
-            <div className='flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5'>
+            <div className='border-border bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5'>
               <div className='flex items-center gap-3'>
-                <Avatar className='size-11 border border-border'>
+                <Avatar className='border-border size-11 border'>
                   {ticket.employee?.personal_image ? (
                     <AvatarImage src={ticket.employee.personal_image} alt={empName} />
                   ) : null}
                   <AvatarFallback className='bg-[#ffe2ce] text-xs font-extrabold text-[#212121] dark:bg-[#e15200]/25 dark:text-[#ff8d4c]'>
-                    {ticket.employee?.name ? ticket.employee.name.slice(0, 2) : <User className='size-4' />}
+                    {ticket.employee?.name ? (
+                      ticket.employee.name.slice(0, 2)
+                    ) : (
+                      <User className='size-4' />
+                    )}
                   </AvatarFallback>
                 </Avatar>
                 <div className='min-w-0'>
                   <div className='flex flex-wrap items-center gap-2'>
-                    <p className='text-sm font-extrabold text-foreground'>{empName}</p>
+                    <p className='text-foreground text-sm font-extrabold'>{empName}</p>
                     {ticket.employee?.key_number && (
                       <Badge variant='secondary' className='font-mono text-[11px]'>
                         مفتاح #{ticket.employee.key_number}
                       </Badge>
                     )}
                     {ticket.employee?.branch_name && (
-                      <span className='text-xs text-muted-foreground'>
+                      <span className='text-muted-foreground text-xs'>
                         · {ticket.employee.branch_name}
                       </span>
                     )}
                   </div>
-                  <div className='mt-0.5 flex flex-wrap items-center gap-3 text-xs text-muted-foreground'>
+                  <div className='text-muted-foreground mt-0.5 flex flex-wrap items-center gap-3 text-xs'>
                     {ticket.employee?.phone && (
                       <a
                         href={`tel:${ticket.employee.phone}`}
-                        className='inline-flex items-center gap-1 font-mono hover:text-foreground'
+                        className='hover:text-foreground inline-flex items-center gap-1 font-mono'
                       >
                         <Phone className='size-3' />
                         {ticket.employee.phone}
@@ -250,7 +249,7 @@ export function TicketWorkspaceSheet({
               {ticket.employee_id && (
                 <DashboardLink
                   href={`/dashboard/employees/${ticket.employee_id}`}
-                  className='inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted'
+                  className='border-border bg-background text-foreground hover:bg-muted inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors'
                 >
                   ملف المندوب
                   <ExternalLink className='size-3' />
@@ -259,9 +258,11 @@ export function TicketWorkspaceSheet({
             </div>
 
             {/* 2. Resolution & Closing Stepper */}
-            <div className='rounded-xl border border-border bg-card p-3.5'>
+            <div className='border-border bg-card rounded-xl border p-3.5'>
               <div className='mb-3 flex flex-wrap items-center justify-between gap-2'>
-                <span className='text-xs font-extrabold text-foreground'>مسار معالجة وإغلاق التذكرة</span>
+                <span className='text-foreground text-xs font-extrabold'>
+                  مسار معالجة وإغلاق التذكرة
+                </span>
                 <div className='flex flex-wrap items-center gap-1.5'>
                   {nextAction && (
                     <Button
@@ -324,7 +325,7 @@ export function TicketWorkspaceSheet({
                       >
                         {done ? <Check className='size-3' /> : idx + 1}
                       </span>
-                      <span className='text-[11px] font-bold leading-tight'>{step.label}</span>
+                      <span className='text-[11px] leading-tight font-bold'>{step.label}</span>
                     </button>
                   );
                 })}
@@ -333,16 +334,16 @@ export function TicketWorkspaceSheet({
 
             {/* 3. Attachments (if any) */}
             {attachments.length > 0 && (
-              <div className='rounded-xl border border-border bg-card p-3.5'>
-                <div className='mb-2 flex items-center gap-1.5 text-xs font-extrabold text-foreground'>
-                  <Paperclip className='size-3.5 text-muted-foreground' />
+              <div className='border-border bg-card rounded-xl border p-3.5'>
+                <div className='text-foreground mb-2 flex items-center gap-1.5 text-xs font-extrabold'>
+                  <Paperclip className='text-muted-foreground size-3.5' />
                   <span>مرفقات المندوب ({attachments.length})</span>
                 </div>
                 <div className='grid grid-cols-2 gap-2 sm:grid-cols-3'>
                   {attachments.map((att, idx) => (
                     <div
                       key={`${att.url}-${idx}`}
-                      className='overflow-hidden rounded-lg border border-border bg-muted/30'
+                      className='border-border bg-muted/30 overflow-hidden rounded-lg border'
                     >
                       {att.type === 'video' ? (
                         <video
@@ -358,6 +359,7 @@ export function TicketWorkspaceSheet({
                           rel='noopener noreferrer'
                           className='block'
                         >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={att.url}
                             alt={`مرفق ${idx + 1}`}
@@ -372,179 +374,26 @@ export function TicketWorkspaceSheet({
             )}
 
             {/* 4. Live Conversation Thread */}
-            <div className='rounded-xl border border-border bg-card p-4'>
-              <div className='mb-3 flex items-center gap-1.5 border-b border-border pb-2.5 text-xs font-extrabold text-foreground'>
-                <MessageSquare className='size-4 text-[#e15200]' />
-                <span>المحادثة وسجل الردود مع المندوب</span>
-              </div>
-
-              <div className='space-y-3'>
-                {/* Initial Driver Complaint Bubble */}
-                <div className='flex items-start gap-2.5'>
-                  <Avatar className='mt-0.5 size-7 shrink-0 border border-border'>
-                    {ticket.employee?.personal_image ? (
-                      <AvatarImage src={ticket.employee.personal_image} alt={empName} />
-                    ) : null}
-                    <AvatarFallback className='bg-muted text-[10px] font-bold'>
-                      {empName.slice(0, 2)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className='max-w-[88%] rounded-2xl rounded-tr-sm border border-border bg-muted/50 px-3.5 py-2.5'>
-                    <div className='mb-1 flex items-center justify-between gap-3 text-[11px]'>
-                      <span className='font-extrabold text-foreground'>{empName}</span>
-                      <span className='font-mono text-[10px] text-muted-foreground'>
-                        {formatRiyadh(ticket.created_at, 'yyyy-MM-dd hh:mm a')}
-                      </span>
-                    </div>
-                    <p className='whitespace-pre-wrap text-sm leading-relaxed text-foreground'>
-                      {ticket.description}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Subsequent Replies & Status Events */}
-                {historySteps
-                  .filter((step) => step.type !== 'CREATED')
-                  .map((step, idx) => {
-                    if (step.type === 'STATUS') {
-                      return (
-                        <div key={`st-${idx}-${step.at}`} className='flex justify-center py-0.5'>
-                          <span className='inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-3 py-1 text-[11px] font-medium text-muted-foreground'>
-                            <span>{step.title}</span>
-                            {step.by && <span>· {step.by}</span>}
-                            <span className='font-mono text-[10px] opacity-75'>
-                              {formatRiyadh(step.at, 'yyyy-MM-dd hh:mm a')}
-                            </span>
-                          </span>
-                        </div>
-                      );
-                    }
-
-                    const isDriverMsg = step.type === 'EMPLOYEE_REPLY';
-                    return (
-                      <div
-                        key={`msg-${idx}-${step.at}`}
-                        className={cn(
-                          'flex items-start gap-2.5',
-                          isDriverMsg ? 'justify-start' : 'justify-end'
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            'max-w-[88%] rounded-2xl px-3.5 py-2.5',
-                            isDriverMsg
-                              ? 'rounded-tr-sm border border-border bg-muted/50 text-foreground'
-                              : 'rounded-tl-sm border border-[#e15200]/25 bg-[#e15200]/10 text-foreground dark:bg-[#e15200]/20'
-                          )}
-                        >
-                          <div className='mb-1 flex items-center justify-between gap-3 text-[11px]'>
-                            <span
-                              className={cn(
-                                'font-extrabold',
-                                isDriverMsg ? 'text-foreground' : 'text-[#e15200] dark:text-[#ff8d4c]'
-                              )}
-                            >
-                              {step.by || (isDriverMsg ? empName : 'الإدارة')}
-                            </span>
-                            <span className='font-mono text-[10px] text-muted-foreground'>
-                              {formatRiyadh(step.at, 'yyyy-MM-dd hh:mm a')}
-                            </span>
-                          </div>
-                          <p className='whitespace-pre-wrap text-sm leading-relaxed'>
-                            {step.details || step.title}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                <div ref={messagesEndRef} />
-              </div>
-            </div>
+            <TicketConversationThread
+              ticket={ticket}
+              empName={empName}
+              historySteps={historySteps}
+              messagesEndRef={messagesEndRef}
+            />
           </div>
 
           {/* Sticky Reply Composer */}
-          <div className='border-t border-border bg-card p-4'>
-            {isClosed ? (
-              <div className='flex items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground'>
-                <span className='inline-flex items-center gap-1.5 font-semibold'>
-                  <Lock className='size-3.5' />
-                  التذكرة مغلقة نهائياً — أعد فتحها لإرسال رد جديد للمندوب
-                </span>
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='outline'
-                  disabled={changingStatus}
-                  onClick={() => handleStatusTransition('IN_PROGRESS')}
-                  className='h-7 text-xs font-bold'
-                >
-                  إعادة فتح
-                </Button>
-              </div>
-            ) : (
-              <div className='space-y-2.5'>
-                {/* Quick Reply Chips */}
-                <div className='flex flex-wrap gap-1.5'>
-                  {QUICK_REPLIES.map((qr) => (
-                    <button
-                      key={qr}
-                      type='button'
-                      onClick={() => setReplyText(qr)}
-                      className='cursor-pointer rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-[#e15200]/40 hover:bg-[#e15200]/5 hover:text-foreground'
-                    >
-                      {qr}
-                    </button>
-                  ))}
-                </div>
-
-                <Textarea
-                  value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                      e.preventDefault();
-                      void handleSendReply(false);
-                    }
-                  }}
-                  placeholder={`اكتب ردك لـ ${empName}... (سيصله إشعار فوري على التطبيق)`}
-                  rows={2}
-                  className='min-h-[68px] resize-none text-sm'
-                />
-
-                <div className='flex flex-wrap items-center justify-between gap-2'>
-                  <span className='text-[11px] text-muted-foreground'>
-                    اضغط Ctrl + Enter للإرسال السريع
-                  </span>
-                  <div className='flex items-center gap-2'>
-                    {ticket.status !== 'RESOLVED' && (
-                      <Button
-                        type='button'
-                        variant='outline'
-                        size='sm'
-                        disabled={sending || !replyText.trim()}
-                        onClick={() => void handleSendReply(true)}
-                        className='h-9 gap-1.5 border-emerald-300 text-xs font-bold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:text-emerald-300'
-                      >
-                        <CheckCircle2 className='size-3.5' />
-                        إرسال وتأكيد الحل
-                      </Button>
-                    )}
-                    <Button
-                      type='button'
-                      size='sm'
-                      disabled={sending || !replyText.trim()}
-                      onClick={() => void handleSendReply(false)}
-                      className='h-9 gap-1.5 bg-[#e15200] px-4 text-xs font-extrabold text-white hover:bg-[#c84800]'
-                    >
-                      <Send className='size-3.5' />
-                      {sending ? 'جارٍ الإرسال...' : 'إرسال الرد'}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          <TicketReplyComposer
+            isClosed={isClosed}
+            ticketStatus={ticket.status}
+            empName={empName}
+            replyText={replyText}
+            onReplyTextChange={setReplyText}
+            sending={sending}
+            changingStatus={changingStatus}
+            onSendReply={(alsoResolve) => void handleSendReply(alsoResolve)}
+            onReopen={() => void handleStatusTransition('IN_PROGRESS')}
+          />
         </SheetContent>
       </Sheet>
 

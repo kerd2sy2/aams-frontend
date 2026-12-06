@@ -3,14 +3,18 @@
 import { useState, useRef, useEffect, type FormEvent } from 'react';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { LoadingButton } from '@/components/ui/loading-button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { Icons } from '@/components/icons';
 import { WorkBikeAndAppsCard } from '@/components/aams/work-bike-and-apps-card';
+import {
+  WorkStartEmployeeSummaryCard,
+  WorkStartOdometerCard,
+  WorkStartSearchCard
+} from '@/components/aams/work-start-form-sections';
+import {
+  buildVehicleOilCheck,
+  findMatchingVehicle,
+  getApiErrorMessage,
+  getDefaultOilInterval
+} from '@/components/aams/work-start-utils';
 import { employeeApi, workApi, inventoryApi, vehicleApi } from '@/lib/aams/services';
 import { targetWebApi } from '@/lib/aams/target-api';
 import { useOfflineQuery, clearOfflineMemoryCache } from '@/hooks/use-offline-query';
@@ -30,65 +34,6 @@ import {
 } from '@/lib/aams/work-identifier-utils';
 import type { Employee, OilChangeCheck, PaginatedResponse, Vehicle } from '@/types/aams';
 import type { IdentifierPerformance } from '@/types/target';
-
-function getApiErrorMessage(err: unknown, fallback: string): string {
-  const e = err as {
-    response?: { data?: { error?: string; message?: string }; status?: number };
-    message?: string;
-  };
-  return (
-    e.response?.data?.error ||
-    e.response?.data?.message ||
-    (e.response?.status ? `خطأ في الخادم (${e.response.status})` : '') ||
-    (err instanceof Error ? err.message : '') ||
-    fallback
-  );
-}
-
-function normalizePlate(s: string): string {
-  if (!s) return '';
-  return toEnglishDigits(s)
-    .replace(/[\s\-_/\\,.]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .toLowerCase();
-}
-
-function findMatchingVehicle(vehicles: Vehicle[] | undefined, input: string): Vehicle | undefined {
-  if (!vehicles || !input.trim()) return undefined;
-  const raw = toEnglishDigits(input.trim());
-  const digits = raw.replace(/\D/g, '');
-  const norm = normalizePlate(raw);
-
-  let found = vehicles.find(
-    (v) =>
-      toEnglishDigits(v.plate_number) === raw ||
-      (v.key_number && toEnglishDigits(String(v.key_number).trim()) === raw)
-  );
-  if (found) return found;
-
-  found = vehicles.find((v) => normalizePlate(v.plate_number) === norm);
-  if (found) return found;
-
-  if (digits && digits.length >= 3) {
-    found = vehicles.find((v) => {
-      const vDigits = toEnglishDigits(v.plate_number).replace(/\D/g, '');
-      return vDigits === digits || (v.key_number && String(v.key_number).trim() === digits);
-    });
-    if (found) return found;
-
-    found = vehicles.find((v) => toEnglishDigits(v.plate_number).replace(/\D/g, '').includes(digits));
-    if (found) return found;
-  }
-
-  if (norm.length >= 2) {
-    found = vehicles.find((v) => normalizePlate(v.plate_number).includes(norm));
-    if (found) return found;
-  }
-
-  return undefined;
-}
 
 export function WorkStartView({
   initialEmployee,
@@ -139,41 +84,7 @@ export function WorkStartView({
       setLastEndKm(vehicle.current_km);
       setStartKm(String(vehicle.current_km));
     }
-
-    const vType = String(vehicle.vehicle_type || vehicle.type || '')
-      .trim()
-      .toLowerCase();
-    const interval =
-      vehicle.oil_interval_km || (vType === 'car' || vType === 'سيارة' ? 10000 : 1000);
-    const needsOil =
-      typeof vehicle.needs_oil_change === 'boolean' ? vehicle.needs_oil_change : false;
-
-    const remaining =
-      typeof vehicle.remaining_oil_km === 'number'
-        ? vehicle.remaining_oil_km
-        : needsOil
-          ? 0
-          : interval;
-
-    const drivenSinceOil =
-      vehicle.last_oil_change_km > 0 && vehicle.current_km >= vehicle.last_oil_change_km
-        ? vehicle.current_km - vehicle.last_oil_change_km
-        : Math.max(0, interval - remaining);
-
-    setOilCheck({
-      needs_oil_change: needsOil,
-      total_distance: vehicle.total_distance || vehicle.current_km || 0,
-      distance_since_oil: drivenSinceOil,
-      oil_change_interval: interval,
-      vehicle_type: vehicle.vehicle_type || vehicle.type || 'motorcycle',
-      remaining_distance: remaining,
-      interval,
-      percentage: Math.min(100, Math.round(((interval - remaining) / interval) * 100)),
-      current_distance: vehicle.current_km,
-      last_oil_change_distance: vehicle.last_oil_change_km || 0,
-      has_active_maintenance_req: false,
-      last_oil_change_date: ''
-    });
+    setOilCheck(buildVehicleOilCheck(vehicle));
   };
 
   useEffect(() => {
@@ -208,13 +119,7 @@ export function WorkStartView({
               remaining_distance:
                 prev.oil_change_interval ||
                 prev.interval ||
-                (['car', 'سيارة'].includes(
-                  String(prev.vehicle_type || '')
-                    .trim()
-                    .toLowerCase()
-                )
-                  ? 10000
-                  : 1000)
+                getDefaultOilInterval(prev.vehicle_type)
             }
           : null
       );
@@ -463,7 +368,6 @@ export function WorkStartView({
       return;
     }
 
-    // Build assigned_apps + primary app like Supervisor QuickShiftScreen
     const appsMap: AssignedAppsMap = {};
     selectedApps.forEach((a) => {
       if (a.code.trim()) appsMap[a.appKey] = a.code.trim();
@@ -472,7 +376,6 @@ export function WorkStartView({
     const primaryAppType = primary ? toBackendAppName(primary.appKey) : undefined;
     const primaryAppId = primary ? primary.code.trim() : undefined;
 
-    // Persist supervisor's bike & apps/identifiers assignment on employee profile
     const updatePayload: Partial<Employee> = {
       motorcycle_number: motorcycleNumber.trim(),
       assigned_apps: JSON.stringify(appsMap)
@@ -509,17 +412,10 @@ export function WorkStartView({
     );
   };
 
-  const empImageSrc = selectedEmployee?.personal_image || '';
   const activeOilInterval =
     oilCheck?.oil_change_interval ||
     oilCheck?.interval ||
-    (['car', 'سيارة'].includes(
-      String(oilCheck?.vehicle_type || '')
-        .trim()
-        .toLowerCase()
-    )
-      ? 10000
-      : 1000);
+    getDefaultOilInterval(oilCheck?.vehicle_type);
   const oilWarningThreshold = Math.round(activeOilInterval * 0.85);
   const matchedBike = findMatchingVehicle(allVehicles?.data, motorcycleNumber);
   const displayKeyNumber = matchedBike?.key_number || selectedEmployee?.key_number || '—';
@@ -530,90 +426,20 @@ export function WorkStartView({
     <>
       <div className='flex flex-col gap-4' dir={dir}>
         {!selectedEmployee && (
-          <Card>
-            <CardHeader>
-              <CardTitle className='flex items-center gap-2.5 text-base font-semibold'>
-                <div className='bg-primary/10 text-primary flex size-8 items-center justify-center rounded-lg'>
-                  <Icons.qrCode className='size-4' />
-                </div>
-                {t('مسح / اختيار المندوب')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className='flex flex-col items-stretch gap-3 sm:flex-row sm:items-center'>
-                <form onSubmit={handleSearch} className='relative flex-1'>
-                  <Icons.search className='text-muted-foreground pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 start-3' />
-                  <Input
-                    type='text'
-                    placeholder={t('ابحث بالاسم، رقم الهوية، أو امسح الباركود...')}
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className='h-11 ps-9 pe-24 text-base md:text-sm'
-                    autoFocus
-                  />
-                  <Button
-                    type='submit'
-                    disabled={searching || !searchTerm.trim()}
-                    size='sm'
-                    className='absolute end-2 top-1/2 -translate-y-1/2'
-                  >
-                    {searching ? <Icons.spinner className='size-3.5 animate-spin' /> : t('Search')}
-                  </Button>
-                </form>
-                <Button
-                  type='button'
-                  onClick={() => setScannerOpen(true)}
-                  variant='outline'
-                  className='h-11 gap-2'
-                >
-                  <Icons.qrCode className='size-4' />
-                  <span className='hidden sm:inline'>{t('مسح كاميرا')}</span>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          <WorkStartSearchCard
+            searchTerm={searchTerm}
+            searching={searching}
+            onSearchTermChange={setSearchTerm}
+            onSearchSubmit={handleSearch}
+            onOpenScanner={() => setScannerOpen(true)}
+            t={t}
+          />
         )}
 
         {selectedEmployee && (
           <form onSubmit={handleStartWork} className='flex flex-col gap-4'>
-            {/* Selected Employee Compact Summary Card */}
-            <Card className='rounded-[20px] border-border/80'>
-              <CardContent className='flex items-center justify-between gap-3 p-4'>
-                <div className='flex min-w-0 flex-1 items-center gap-3 sm:gap-4'>
-                  <Avatar className='size-12 shrink-0 rounded-xl border sm:size-14'>
-                    {empImageSrc ? (
-                      <AvatarImage
-                        src={empImageSrc}
-                        alt={selectedEmployee.name}
-                        className='rounded-xl'
-                      />
-                    ) : null}
-                    <AvatarFallback className='rounded-xl'>
-                      <Icons.user className='text-muted-foreground size-6' />
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className='min-w-0'>
-                    <h3 className='truncate text-base font-extrabold text-foreground sm:text-lg'>
-                      {selectedEmployee.name}
-                    </h3>
-                    <div className='mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground'>
-                      <span className='flex items-center gap-1 font-mono'>
-                        <Icons.key className='size-3' />
-                        {selectedEmployee.national_id}
-                      </span>
-                      {selectedEmployee.phone && (
-                        <span className='font-mono'>{selectedEmployee.phone}</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <Badge className='shrink-0 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300'>
-                  متاح — بدء شفت جديد
-                </Badge>
-              </CardContent>
-            </Card>
+            <WorkStartEmployeeSummaryCard employee={selectedEmployee} />
 
-            {/* Full Supervisor Control: Bike Plate + Switcher + Multi-Apps & Identifiers */}
             <WorkBikeAndAppsCard
               motorcycleNumber={motorcycleNumber}
               matchedBike={matchedBike}
@@ -635,82 +461,16 @@ export function WorkStartView({
               dir={dir}
             />
 
-            {/* Odometer + Notes + Submit Card */}
-            <Card className='rounded-[20px] border-border/80'>
-              <CardContent className='flex flex-col gap-4 p-4 sm:p-5'>
-                <div className='grid grid-cols-1 gap-4 md:grid-cols-3'>
-                  {/* Start KM */}
-                  <div className='flex flex-col gap-2'>
-                    <label className='text-sm font-bold text-foreground'>
-                      قراءة عداد البداية <span className='text-destructive'>*</span>
-                    </label>
-                    <div className='relative'>
-                      <Input
-                        type='text'
-                        inputMode='decimal'
-                        placeholder='أدخل قراءة العداد...'
-                        value={startKm}
-                        onChange={(e) => {
-                          const v = toEnglishDigits(e.target.value).replace(/[^0-9.]/g, '');
-                          if ((v.match(/\./g) || []).length <= 1) setStartKm(v);
-                        }}
-                        required
-                        className='h-12 rounded-xl bg-muted pe-14 ps-4 font-mono text-base font-bold md:text-lg'
-                      />
-                      <span className='absolute top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground end-3'>
-                        كم
-                      </span>
-                    </div>
-                    <div className='flex items-center justify-between gap-2 rounded-lg border bg-muted/50 px-3 py-1.5 text-xs'>
-                      <span className='flex items-center gap-1.5 text-muted-foreground'>
-                        <Icons.gauge className='size-3.5' />
-                        آخر عداد:
-                        <span className='font-mono font-bold text-foreground'>
-                          {lastEndKm && lastEndKm > 0 ? lastEndKm.toLocaleString('en-US') : '—'}
-                        </span>
-                      </span>
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='sm'
-                        onClick={() => lastEndKm && lastEndKm > 0 && setStartKm(String(lastEndKm))}
-                        disabled={!lastEndKm || lastEndKm <= 0}
-                        className='h-7 rounded-md px-2 text-[11px] font-bold'
-                      >
-                        تعبئة تلقائية
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Notes */}
-                  <div className='flex flex-col gap-2 md:col-span-2'>
-                    <label className='flex items-center gap-1.5 text-sm font-bold text-foreground'>
-                      <Icons.fileText className='size-4 text-muted-foreground' />
-                      ملاحظات الشفت (اختياري)
-                    </label>
-                    <textarea
-                      placeholder='أي ملاحظات إضافية...'
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      rows={3}
-                      className='min-h-[96px] w-full flex-1 resize-none rounded-xl border border-input bg-muted px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm'
-                    />
-                  </div>
-                </div>
-
-                <LoadingButton
-                  type='submit'
-                  loading={startMutation.isLoading}
-                  loadingLabel={t('جاري بدء الشفت...')}
-                  disabled={!!oilCheck?.needs_oil_change}
-                  size='lg'
-                  className='h-12 w-full rounded-xl bg-emerald-600 text-base font-extrabold text-white hover:bg-emerald-700'
-                >
-                  <Icons.play className='size-5' />
-                  {t('تأكيد وبدء الشفت')}
-                </LoadingButton>
-              </CardContent>
-            </Card>
+            <WorkStartOdometerCard
+              startKm={startKm}
+              onStartKmChange={setStartKm}
+              lastEndKm={lastEndKm}
+              notes={notes}
+              onNotesChange={setNotes}
+              isSubmitting={startMutation.isLoading}
+              needsOilChange={!!oilCheck?.needs_oil_change}
+              t={t}
+            />
           </form>
         )}
       </div>

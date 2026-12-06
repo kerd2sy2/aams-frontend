@@ -28,7 +28,7 @@ export default function KeetaErrorReport({
             <div>
               <h2 className='text-xl font-bold tracking-tight mb-1'>حدث خطأ أثناء تحميل التقرير</h2>
               <p className='text-sm text-muted-foreground'>
-                {error?.message || 'تعذر معالجة بيانات التقرير بشكل صحيح. يرجى إعادة المحاولة.'}
+                تعذر معالجة بيانات التقرير بشكل صحيح. يرجى إعادة المحاولة.
               </p>
             </div>
             <div className='flex gap-2 mt-2'>

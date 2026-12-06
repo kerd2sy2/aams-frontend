@@ -5,20 +5,9 @@ import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { smartMatch } from '@/lib/aams/smart-search';
 import { useLocale } from '@/components/layout/locale-provider';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter
-} from '@/components/ui/sheet';
 import {
   Table,
   TableBody,
@@ -27,30 +16,14 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Icons } from '@/components/icons';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { EmployeeSearchSelect } from '@/components/aams/employee-search-select';
 import { leaveApi, employeeApi } from '@/lib/aams/services';
 import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import type { LeaveRequest, Employee } from '@/types/aams';
-import { formatRiyadhDate, getTodayRiyadh } from '@/lib/aams/riyadh-time';
 import { hasPermission } from '@/lib/aams/permissions';
-
-const LEAVE_TYPES: Record<string, string> = {
-  ANNUAL: 'إجازة سنوية',
-  SICK: 'إجازة مرضية',
-  EMERGENCY: 'إجازة طارئة',
-  UNPAID: 'إجازة بدون راتب'
-};
+import { LEAVE_TYPES, LeaveRequestSheet } from './_components/leave-request-sheet';
 
 const STATUS_LABELS: Record<
   string,
@@ -75,15 +48,6 @@ export default function LeavesPage() {
 
   // Modal
   const [modalOpen, setModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-
-  // Form fields
-  const [employeeId, setEmployeeId] = useState('');
-  const [leaveType, setLeaveType] = useState('ANNUAL');
-  const [startDate, setStartDate] = useState(getTodayRiyadh());
-  const [endDate, setEndDate] = useState(getTodayRiyadh());
-  const [daysCount, setDaysCount] = useState('1');
-  const [reason, setReason] = useState('');
 
   const fetchLeaves = async () => {
     setLoading(true);
@@ -113,63 +77,7 @@ export default function LeavesPage() {
   }, []);
 
   const handleOpenAdd = () => {
-    setEmployeeId('');
-    setLeaveType('ANNUAL');
-    setStartDate(getTodayRiyadh());
-    setEndDate(getTodayRiyadh());
-    setDaysCount('1');
-    setReason('');
     setModalOpen(true);
-  };
-
-  const handleStartDateChange = (val: string) => {
-    setStartDate(val);
-    if (new Date(val) > new Date(endDate)) {
-      setEndDate(val);
-      setDaysCount('1');
-    } else {
-      calcDays(val, endDate);
-    }
-  };
-
-  const handleEndDateChange = (val: string) => {
-    setEndDate(val);
-    calcDays(startDate, val);
-  };
-
-  const calcDays = (start: string, end: string) => {
-    const s = new Date(start);
-    const e = new Date(end);
-    const diffTime = Math.abs(e.getTime() - s.getTime());
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-    setDaysCount(diffDays.toString());
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!employeeId || !startDate || !endDate) {
-      toast.error('يرجى اختيار المندوب وتحديد التواريخ');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      await leaveApi.create({
-        employee_id: employeeId,
-        leave_type: leaveType,
-        start_date: startDate,
-        end_date: endDate,
-        days_count: parseInt(daysCount) || 1,
-        reason
-      });
-      toast.success('تم تقديم طلب الإجازة بنجاح');
-      setModalOpen(false);
-      fetchLeaves();
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'حدث خطأ أثناء تقديم الطلب');
-    } finally {
-      setSubmitting(false);
-    }
   };
 
   const handleStatusChange = async (id: string, newStatus: string) => {
@@ -424,105 +332,12 @@ export default function LeavesPage() {
         </Card>
 
         {/* Modal */}
-        <Sheet open={modalOpen} onOpenChange={setModalOpen}>
-          <SheetContent className='sm:max-w-lg w-full p-0 flex flex-col'>
-            <SheetHeader className='p-6'>
-              <SheetTitle>تقديم طلب إجازة جديد</SheetTitle>
-              <SheetDescription>أدخل تفاصيل الإجازة والمندوب وفترة الإجازة</SheetDescription>
-            </SheetHeader>
-
-            <form onSubmit={handleSubmit} className='flex-1 flex flex-col min-h-0'>
-              <div className='flex-1 overflow-y-auto px-6 py-5 space-y-4'>
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>المندوب *</Label>
-                  <EmployeeSearchSelect
-                    employees={employees}
-                    value={employeeId}
-                    onChange={(val) => setEmployeeId(val || '')}
-                    placeholder='اختر المندوب (اكتب أول حرفين للبحث)...'
-                  />
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>نوع الإجازة *</Label>
-                  <Select value={leaveType} onValueChange={(val) => setLeaveType(val || '')}>
-                    <SelectTrigger className='w-full'>
-                      <SelectValue placeholder='نوع الإجازة'>
-                        {LEAVE_TYPES[leaveType] || 'نوع الإجازة'}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value='ANNUAL'>إجازة سنوية</SelectItem>
-                      <SelectItem value='SICK'>إجازة مرضية</SelectItem>
-                      <SelectItem value='EMERGENCY'>إجازة طارئة</SelectItem>
-                      <SelectItem value='UNPAID'>إجازة بدون راتب</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-medium text-muted-foreground'>من تاريخ *</Label>
-                    <Input
-                      type='date'
-                      value={startDate}
-                      onChange={(e) => handleStartDateChange(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className='space-y-1.5'>
-                    <Label className='text-xs font-medium text-muted-foreground'>إلى تاريخ *</Label>
-                    <Input
-                      type='date'
-                      value={endDate}
-                      onChange={(e) => handleEndDateChange(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>
-                    عدد الأيام المحسوبة
-                  </Label>
-                  <Input
-                    type='number'
-                    value={daysCount}
-                    onChange={(e) => setDaysCount(e.target.value)}
-                    min='1'
-                    required
-                  />
-                </div>
-
-                <div className='space-y-1.5'>
-                  <Label className='text-xs font-medium text-muted-foreground'>
-                    السبب أو الملاحظات
-                  </Label>
-                  <Textarea
-                    placeholder='سبب طلب الإجازة أو الملاحظات...'
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    className='resize-none'
-                    rows={3}
-                  />
-                </div>
-              </div>
-
-              <SheetFooter className='p-4 border-t bg-muted/20 flex items-center justify-end gap-2'>
-                <Button type='button' variant='outline' onClick={() => setModalOpen(false)}>
-                  إلغاء
-                </Button>
-                <Button
-                  type='submit'
-                  disabled={submitting}
-                  className='bg-emerald-600 hover:bg-emerald-700 text-white'
-                >
-                  {submitting ? 'جارٍ التقديم...' : 'تقديم طلب الإجازة'}
-                </Button>
-              </SheetFooter>
-            </form>
-          </SheetContent>
-        </Sheet>
+        <LeaveRequestSheet
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          employees={employees}
+          onCreated={fetchLeaves}
+        />
       </div>
     </PageContainer>
   );

@@ -189,10 +189,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (err: any) {
     console.error('Failed to save ninja report batch:', err);
-    return NextResponse.json(
-      { error: err.message || 'فشل في حفظ التقرير في قاعدة البيانات' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'فشل في حفظ التقرير في قاعدة البيانات' }, { status: 500 });
   }
 }
 
