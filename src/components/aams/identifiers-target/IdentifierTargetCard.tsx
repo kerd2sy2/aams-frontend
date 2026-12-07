@@ -12,6 +12,7 @@ import {
 import { cn } from '@/lib/utils';
 import {
   AlertTriangle,
+  Ban,
   CheckCircle2,
   Flame,
   Phone,
@@ -76,8 +77,10 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
         }
       }}
       className={cn(
-        'group flex w-full cursor-pointer flex-col items-stretch justify-between gap-3.5 rounded-2xl border bg-card p-4 text-right transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e15200]',
-        st.border
+        'group flex w-full cursor-pointer flex-col items-stretch justify-between gap-3.5 rounded-2xl border p-4 text-right transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e15200]',
+        item.is_blocked
+          ? 'border-red-500/60 bg-red-500/[0.06] hover:border-red-500'
+          : cn('bg-card', st.border)
       )}
     >
       {/* Top Row: User Avatar + Platform Logo + Name + Code + Status */}
@@ -125,13 +128,26 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
           </div>
         </div>
 
-        <Badge
-          variant='outline'
-          className={cn('shrink-0 gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold', st.badge)}
-        >
-          {st.icon}
-          {item.status_label}
-        </Badge>
+        {item.is_blocked ? (
+          <Badge
+            variant='outline'
+            className='shrink-0 gap-1 rounded-full border-red-500/50 bg-red-500/15 px-2.5 py-1 text-[11px] font-extrabold text-red-700 dark:text-red-300'
+          >
+            <Ban className='size-3.5' />
+            محظور
+          </Badge>
+        ) : (
+          <Badge
+            variant='outline'
+            className={cn(
+              'shrink-0 gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold',
+              st.badge
+            )}
+          >
+            {st.icon}
+            {item.status_label}
+          </Badge>
+        )}
       </div>
 
       {/* Hero Metrics: حقق كام vs فاضل كام */}

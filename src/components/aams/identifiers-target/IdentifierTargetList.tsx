@@ -10,7 +10,7 @@ import {
 } from '@/lib/aams/api/identifiers-monthly-target';
 import { TARGET_STATUS_STYLES } from './IdentifierTargetCard';
 import { cn } from '@/lib/utils';
-import { ChevronLeft, Sparkles, Users } from 'lucide-react';
+import { Ban, ChevronLeft, Sparkles, Users } from 'lucide-react';
 
 interface IdentifierTargetListProps {
   items: IdentifierMonthlyTargetItem[];
@@ -49,7 +49,12 @@ export function IdentifierTargetList({ items, onSelect }: IdentifierTargetListPr
                 <tr
                   key={item.identifier_id}
                   onClick={() => onSelect(item)}
-                  className='cursor-pointer transition-colors hover:bg-muted/40'
+                  className={cn(
+                    'cursor-pointer transition-colors',
+                    item.is_blocked
+                      ? 'border-r-4 border-r-red-500 bg-red-500/[0.06] hover:bg-red-500/[0.11]'
+                      : 'hover:bg-muted/40'
+                  )}
                 >
                   {/* Identifier Avatar + Name + Code */}
                   <td className='px-4 py-3'>
@@ -212,16 +217,26 @@ export function IdentifierTargetList({ items, onSelect }: IdentifierTargetListPr
                   <td className='px-4 py-3'>
                     <div className='flex items-center justify-between gap-2'>
                       <div className='flex flex-col gap-1'>
-                        <Badge
-                          variant='outline'
-                          className={cn(
-                            'w-fit gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold',
-                            st.badge
-                          )}
-                        >
-                          {st.icon}
-                          {item.status_label}
-                        </Badge>
+                        {item.is_blocked ? (
+                          <Badge
+                            variant='outline'
+                            className='w-fit gap-1 rounded-full border-red-500/50 bg-red-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-red-700 dark:text-red-300'
+                          >
+                            <Ban className='size-3' />
+                            محظور
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant='outline'
+                            className={cn(
+                              'w-fit gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold',
+                              st.badge
+                            )}
+                          >
+                            {st.icon}
+                            {item.status_label}
+                          </Badge>
+                        )}
                         {(item.status === 'NEEDS_DOUBLE' || item.status === 'AT_RISK') &&
                           topPartner && (
                             <span className='inline-flex items-center gap-1 text-[11px] font-semibold text-orange-700 dark:text-orange-300'>

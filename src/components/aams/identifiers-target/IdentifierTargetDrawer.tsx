@@ -64,6 +64,14 @@ export function IdentifierTargetDrawer({
                 <div className='min-w-0 flex-1'>
                   <div className='flex flex-wrap items-center gap-2'>
                     <SheetTitle className='truncate text-lg font-extrabold'>{item.name}</SheetTitle>
+                    {item.is_blocked && (
+                      <Badge
+                        variant='outline'
+                        className='rounded-full border-red-500/50 bg-red-500/15 px-2 py-0.5 text-[11px] font-extrabold text-red-700 dark:text-red-300'
+                      >
+                        محظور
+                      </Badge>
+                    )}
                     {item.code && item.code !== item.name && (
                       <Badge variant='outline' className='font-mono text-xs'>
                         {item.code}
