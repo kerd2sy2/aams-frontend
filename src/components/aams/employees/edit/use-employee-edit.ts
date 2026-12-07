@@ -302,7 +302,7 @@ export function useEmployeeEdit(id: string) {
         vehicle_type: isDriver ? vehicleType : '',
         motorcycle_number: resolvedMotorcycle,
         clear_motorcycle: !resolvedMotorcycle,
-        key_number: isDriver && resolvedMotorcycle ? values.key_number || '' : '',
+        key_number: isDriver ? (values.key_number || '').trim() : '',
         application_type: isDriver ? resolvedAppType : '',
         application_id: isDriver ? resolvedAppId : '',
         assigned_apps: isDriver ? resolvedAssignedApps : '',
