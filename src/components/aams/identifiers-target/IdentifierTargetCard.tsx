@@ -6,60 +6,18 @@ import { Badge } from '@/components/ui/badge';
 import { getAppMeta } from '@/components/aams/identifiers/identifier-types';
 import {
   resolveTargetMediaUrl,
-  type IdentifierMonthlyTargetItem,
-  type IdentifierTargetStatus
+  type IdentifierMonthlyTargetItem
 } from '@/lib/aams/api/identifiers-monthly-target';
 import { cn } from '@/lib/utils';
-import {
-  AlertTriangle,
-  Ban,
-  CheckCircle2,
-  Flame,
-  Phone,
-  Sparkles,
-  TrendingUp,
-  Users
-} from 'lucide-react';
+import { Ban, CheckCircle2, Phone, Users } from 'lucide-react';
 
 interface IdentifierTargetCardProps {
   item: IdentifierMonthlyTargetItem;
   onSelect: (item: IdentifierMonthlyTargetItem) => void;
 }
 
-export const TARGET_STATUS_STYLES: Record<
-  IdentifierTargetStatus,
-  { badge: string; bar: string; border: string; icon: React.ReactNode }
-> = {
-  ACHIEVED: {
-    badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35',
-    bar: 'bg-emerald-500',
-    border: 'border-emerald-500/30 hover:border-emerald-500/60',
-    icon: <CheckCircle2 className='size-3.5' />
-  },
-  ON_TRACK: {
-    badge: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/35',
-    bar: 'bg-sky-500',
-    border: 'border-border/80 hover:border-sky-500/50',
-    icon: <TrendingUp className='size-3.5' />
-  },
-  NEEDS_DOUBLE: {
-    badge: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/45',
-    bar: 'bg-orange-500',
-    border: 'border-orange-500/45 hover:border-orange-500',
-    icon: <Flame className='size-3.5' />
-  },
-  AT_RISK: {
-    badge: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35',
-    bar: 'bg-rose-500',
-    border: 'border-border/80 hover:border-rose-500/45',
-    icon: <AlertTriangle className='size-3.5' />
-  }
-};
-
 export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardProps) {
   const appMeta = getAppMeta(item.app_name);
-  const st = TARGET_STATUS_STYLES[item.status] || TARGET_STATUS_STYLES.ON_TRACK;
-  const topPartner = item.recommended_partners?.[0];
   const avatarSrc = resolveTargetMediaUrl(item.image_url || item.primary_driver_image);
   const displayName = item.name || item.code || 'معرّف';
   const showCode = item.code && item.code !== item.name;
@@ -80,10 +38,12 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
         'group flex w-full cursor-pointer flex-col items-stretch justify-between gap-3.5 rounded-2xl border p-4 text-right transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e15200]',
         item.is_blocked
           ? 'border-red-500/60 bg-red-500/[0.06] hover:border-red-500'
-          : cn('bg-card', st.border)
+          : isAchieved
+            ? 'border-emerald-500/40 bg-card hover:border-emerald-500'
+            : 'border-border/80 bg-card hover:border-[#e15200]/50'
       )}
     >
-      {/* Top Row: User Avatar + Platform Logo + Name + Code + Status */}
+      {/* Top Row: User Avatar + Platform Logo + Name + Code + Blocked/Achieved Badge */}
       <div className='flex w-full items-start justify-between gap-2.5'>
         <div className='flex min-w-0 flex-1 items-center gap-3'>
           <div className='relative shrink-0'>
@@ -103,14 +63,7 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
           </div>
 
           <div className='min-w-0 flex-1'>
-            <div className='flex items-center gap-1.5'>
-              <p className='truncate text-sm font-extrabold text-foreground'>{displayName}</p>
-              {item.is_blocked && (
-                <span className='shrink-0 rounded-full border border-red-500/35 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300'>
-                  محظور
-                </span>
-              )}
-            </div>
+            <p className='truncate text-sm font-extrabold text-foreground'>{displayName}</p>
             <div className='mt-0.5 flex flex-wrap items-center gap-1.5 text-xs'>
               <span className='font-bold' style={{ color: appMeta.color }}>
                 {appMeta.label}
@@ -136,26 +89,21 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
             <Ban className='size-3.5' />
             محظور
           </Badge>
-        ) : (
+        ) : isAchieved ? (
           <Badge
             variant='outline'
-            className={cn(
-              'shrink-0 gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold',
-              st.badge
-            )}
+            className='shrink-0 gap-1 rounded-full border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300'
           >
-            {st.icon}
-            {item.status_label}
+            <CheckCircle2 className='size-3.5' />
+            حقق
           </Badge>
-        )}
+        ) : null}
       </div>
 
       {/* Hero Metrics: حقق كام vs فاضل كام */}
-      <div className='grid grid-cols-2 gap-2'>
-        <div className='rounded-xl border border-border/70 bg-muted/35 px-3 py-2.5'>
-          <span className='block text-[11px] font-semibold text-muted-foreground'>
-            حقق في الشهر
-          </span>
+      <div className='grid w-full grid-cols-2 gap-2'>
+        <div className='rounded-xl border border-border/70 bg-muted/35 px-3 py-2'>
+          <span className='block text-[11px] font-semibold text-muted-foreground'>حقق</span>
           <div className='mt-0.5 flex items-baseline gap-1'>
             <span className='text-2xl font-black tracking-tight text-foreground'>
               {item.total_orders.toLocaleString('en-US')}
@@ -168,56 +116,39 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
 
         <div
           className={cn(
-            'rounded-xl border px-3 py-2.5',
-            isAchieved
-              ? 'border-emerald-500/35 bg-emerald-500/10'
-              : item.status === 'NEEDS_DOUBLE'
-                ? 'border-orange-500/35 bg-orange-500/10'
-                : 'border-border/70 bg-muted/35'
+            'rounded-xl border px-3 py-2',
+            isAchieved ? 'border-emerald-500/35 bg-emerald-500/10' : 'border-border/70 bg-muted/35'
           )}
         >
           <span className='block text-[11px] font-semibold text-muted-foreground'>
-            {isAchieved ? 'تجاوز التارجت' : 'فاضل على التارجت'}
+            {isAchieved ? 'تجاوز التارجت' : 'فاضل'}
           </span>
           <div className='mt-0.5 flex items-baseline gap-1'>
             {isAchieved ? (
               <span className='text-xl font-black text-emerald-600 dark:text-emerald-400'>
-                +{item.total_orders - item.monthly_target} طلب
+                +{item.total_orders - item.monthly_target}
               </span>
             ) : (
-              <>
-                <span
-                  className={cn(
-                    'text-2xl font-black tracking-tight',
-                    item.status === 'NEEDS_DOUBLE'
-                      ? 'text-orange-600 dark:text-orange-400'
-                      : item.status === 'AT_RISK'
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : 'text-foreground'
-                  )}
-                >
-                  {item.remaining_orders.toLocaleString('en-US')}
-                </span>
-                <span className='text-[11px] font-medium text-muted-foreground'>طلب</span>
-              </>
+              <span className='text-2xl font-black tracking-tight text-foreground'>
+                {item.remaining_orders.toLocaleString('en-US')}
+              </span>
             )}
           </div>
         </div>
       </div>
 
-      {/* Progress Bar + Daily Pace */}
-      <div className='space-y-1.5'>
+      {/* Progress Bar */}
+      <div className='space-y-1'>
         <div className='flex items-center justify-between text-[11px] font-bold'>
-          <span className='text-muted-foreground'>
-            {isAchieved
-              ? `معدل يومي ${item.current_daily_avg} طلب`
-              : `مطلوب ${item.required_daily_avg} طلب/يوم (الحالي ${item.current_daily_avg})`}
-          </span>
+          <span className='text-muted-foreground'>معدل يومي {item.current_daily_avg} طلب</span>
           <span className='text-foreground'>{item.progress_pct.toFixed(0)}%</span>
         </div>
         <div className='h-2 w-full overflow-hidden rounded-full bg-muted'>
           <div
-            className={cn('h-full rounded-full transition-all', st.bar)}
+            className={cn(
+              'h-full rounded-full transition-all',
+              isAchieved ? 'bg-emerald-500' : item.is_blocked ? 'bg-red-500' : 'bg-[#e15200]'
+            )}
             style={{ width: `${Math.min(100, item.progress_pct)}%` }}
           />
         </div>
@@ -237,7 +168,7 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
                     ? 'border-orange-500/35 bg-orange-500/10'
                     : wk.is_future
                       ? 'border-border/50 bg-muted/20 opacity-65'
-                      : 'border-rose-500/25 bg-rose-500/5'
+                      : 'border-border/70 bg-muted/30'
               )}
             >
               <span className='text-[10px] font-bold text-muted-foreground'>أ{wk.week}</span>
@@ -246,7 +177,7 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
                   'text-xs font-black',
                   wk.achieved
                     ? 'text-emerald-700 dark:text-emerald-300'
-                    : wk.is_future
+                    : wk.is_future && wk.orders === 0
                       ? 'text-muted-foreground'
                       : 'text-foreground'
                 )}
@@ -260,7 +191,7 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
       )}
 
       {/* Drivers Strip with Avatars */}
-      <div className='flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/25 px-3 py-2'>
+      <div className='flex w-full items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/25 px-3 py-2'>
         <div className='flex min-w-0 items-center gap-2'>
           {item.drivers.length > 0 ? (
             <div className='flex -space-x-2 space-x-reverse'>
@@ -299,17 +230,6 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
               : `${item.drivers_count} مناديب`}
         </span>
       </div>
-
-      {/* Smart Pairing Preview for NEEDS_DOUBLE / AT_RISK */}
-      {(item.status === 'NEEDS_DOUBLE' || item.status === 'AT_RISK') && topPartner && (
-        <div className='flex w-full items-center gap-2 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-xs text-orange-800 dark:text-orange-200'>
-          <Sparkles className='size-3.5 shrink-0 text-orange-500' />
-          <span className='truncate font-bold'>
-            رشّحنا: {topPartner.name} ({topPartner.avg_per_day}/يوم) مع{' '}
-            {item.primary_driver_name || displayName}
-          </span>
-        </div>
-      )}
     </div>
   );
 }

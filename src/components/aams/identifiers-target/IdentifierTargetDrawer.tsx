@@ -16,7 +16,7 @@ import {
   type IdentifierMonthlyTargetItem
 } from '@/lib/aams/api/identifiers-monthly-target';
 import { cn } from '@/lib/utils';
-import { Calendar, Sparkles, TrendingUp, Users, Phone, KeyRound } from 'lucide-react';
+import { Calendar, Users, Phone, KeyRound } from 'lucide-react';
 
 interface IdentifierTargetDrawerProps {
   item: IdentifierMonthlyTargetItem | null;
@@ -82,16 +82,16 @@ export function IdentifierTargetDrawer({
                     <span className='font-bold' style={{ color: appMeta.color }}>
                       {appMeta.label}
                     </span>
-                    {item.branch ? ` • ${item.branch}` : ''} • متبقي {remainingDays} يوم في الشهر
+                    {item.branch ? ` • ${item.branch}` : ''} • متبقي {remainingDays} يوم عمل
                   </SheetDescription>
                 </div>
               </div>
             </SheetHeader>
 
-            {/* KPI Summary Grid: حقق / فاضل / المطلوب يومياً */}
+            {/* KPI Summary Grid: حقق / فاضل / المعدل اليومي */}
             <div className='grid grid-cols-3 gap-2.5'>
               <div className='rounded-xl border bg-muted/40 p-3 text-center'>
-                <p className='text-[11px] font-semibold text-muted-foreground'>حقق في الشهر</p>
+                <p className='text-[11px] font-semibold text-muted-foreground'>حقق</p>
                 <p className='mt-1 text-2xl font-black text-foreground'>
                   {item.total_orders.toLocaleString('en-US')}
                 </p>
@@ -102,18 +102,18 @@ export function IdentifierTargetDrawer({
                   'rounded-xl border p-3 text-center',
                   item.remaining_orders <= 0
                     ? 'border-emerald-500/35 bg-emerald-500/10'
-                    : 'border-orange-500/35 bg-orange-500/10'
+                    : 'bg-muted/40'
                 )}
               >
                 <p className='text-[11px] font-semibold text-muted-foreground'>
-                  {item.remaining_orders <= 0 ? 'تجاوز التارجت' : 'فاضل على التارجت'}
+                  {item.remaining_orders <= 0 ? 'تجاوز التارجت' : 'فاضل'}
                 </p>
                 <p
                   className={cn(
                     'mt-1 text-2xl font-black',
                     item.remaining_orders <= 0
                       ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-orange-600 dark:text-orange-400'
+                      : 'text-foreground'
                   )}
                 >
                   {item.remaining_orders <= 0
@@ -125,32 +125,10 @@ export function IdentifierTargetDrawer({
                 </p>
               </div>
               <div className='rounded-xl border bg-muted/40 p-3 text-center'>
-                <p className='text-[11px] font-semibold text-muted-foreground'>المطلوب يومياً</p>
-                <p className='mt-1 text-2xl font-black text-foreground'>
-                  {item.remaining_orders <= 0 ? '—' : item.required_daily_avg}
-                </p>
-                <p className='text-[10px] text-muted-foreground'>
-                  حالي {item.current_daily_avg}/يوم
-                </p>
+                <p className='text-[11px] font-semibold text-muted-foreground'>المعدل اليومي</p>
+                <p className='mt-1 text-2xl font-black text-foreground'>{item.current_daily_avg}</p>
+                <p className='text-[10px] text-muted-foreground'>طلب/يوم</p>
               </div>
-            </div>
-
-            {/* Operational Advice Box */}
-            <div
-              className={cn(
-                'rounded-xl border p-3.5 text-sm',
-                item.status === 'NEEDS_DOUBLE'
-                  ? 'border-orange-500/40 bg-orange-500/10 text-orange-900 dark:text-orange-100'
-                  : item.status === 'ACHIEVED'
-                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-900 dark:text-emerald-100'
-                    : 'border-border bg-muted/40 text-foreground'
-              )}
-            >
-              <div className='flex items-center gap-2 font-bold'>
-                <TrendingUp className='h-4 w-4 shrink-0' />
-                <span>قرار التشغيل: {item.status_label}</span>
-              </div>
-              <p className='mt-1 text-xs leading-relaxed opacity-90'>{item.action_advice}</p>
             </div>
 
             {/* 4-Week Breakdown Grid */}
@@ -222,7 +200,7 @@ export function IdentifierTargetDrawer({
 
               {item.drivers.length === 0 ? (
                 <div className='rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground'>
-                  لا توجد ورديات مسجلة على هذا المعرّف خلال الشهر المحدد
+                  لا توجد ورديات مسجلة على هذا المعرّف خلال الفترة المحددة
                 </div>
               ) : (
                 <div className='divide-y rounded-xl border bg-card'>
@@ -290,73 +268,6 @@ export function IdentifierTargetDrawer({
                 </div>
               )}
             </section>
-
-            {/* Smart Pairing Recommendations ("مين يطلع مع مين") */}
-            {(item.status === 'NEEDS_DOUBLE' || item.status === 'AT_RISK') && (
-              <section className='space-y-2.5'>
-                <h3 className='flex items-center gap-1.5 text-sm font-bold text-orange-600 dark:text-orange-400'>
-                  <Sparkles className='h-4 w-4' />
-                  ترشيح ذكي: مين يطلع مع {item.primary_driver_name || 'الحساب ده'}؟
-                </h3>
-
-                {!item.recommended_partners || item.recommended_partners.length === 0 ? (
-                  <div className='rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground'>
-                    لا يوجد مناديب متاحين حالياً للترشيح في هذا الفرع (كل المناديب النشطين مرتبطون
-                    بحسابات قريبة من التارجت)
-                  </div>
-                ) : (
-                  <div className='space-y-2.5'>
-                    {item.recommended_partners.map((partner, idx) => {
-                      const pImg = resolveTargetMediaUrl(partner.image_url);
-                      return (
-                        <div
-                          key={partner.employee_id}
-                          className='rounded-xl border border-orange-500/30 bg-orange-500/5 p-3'
-                        >
-                          <div className='flex items-center justify-between gap-2'>
-                            <div className='flex items-center gap-2.5'>
-                              <div className='relative shrink-0'>
-                                <Avatar className='size-9 border border-orange-500/30'>
-                                  {pImg ? <AvatarImage src={pImg} alt={partner.name} /> : null}
-                                  <AvatarFallback className='bg-orange-500/15 text-xs font-extrabold text-orange-700 dark:text-orange-300'>
-                                    {(partner.name || 'م').slice(0, 2)}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <span className='absolute -top-1 -start-1 flex size-4 items-center justify-center rounded-full bg-orange-500 text-[10px] font-black text-white'>
-                                  {idx + 1}
-                                </span>
-                              </div>
-                              <div>
-                                <p className='text-sm font-bold text-foreground'>{partner.name}</p>
-                                <p className='text-[11px] text-muted-foreground'>
-                                  {partner.source_reason_label}
-                                </p>
-                              </div>
-                            </div>
-
-                            <Badge
-                              variant='outline'
-                              className={cn(
-                                'text-[11px] font-bold',
-                                partner.can_reach_target
-                                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                  : 'border-orange-500/40 bg-orange-500/15 text-orange-700 dark:text-orange-300'
-                              )}
-                            >
-                              {partner.combined_daily_avg} طلب/يوم معاً
-                            </Badge>
-                          </div>
-
-                          <p className='mt-2 text-xs leading-relaxed text-muted-foreground'>
-                            {partner.recommendation_text}
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            )}
           </div>
         )}
       </SheetContent>
