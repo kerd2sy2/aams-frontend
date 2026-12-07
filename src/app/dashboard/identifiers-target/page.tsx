@@ -44,6 +44,7 @@ export default function IdentifiersTargetPage() {
 
   const [month, setMonth] = useState<string>(getCurrentRiyadhMonth);
   const [targetValue, setTargetValue] = useState<string>('460');
+  const [workingDaysValue, setWorkingDaysValue] = useState<string>('26');
   const [platformTab, setPlatformTab] = useState<AppCategory>('NINJA');
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('ALL');
   const [viewMode, setViewMode] = useState<ViewMode>('cards');
@@ -60,10 +61,12 @@ export default function IdentifiersTargetPage() {
       else setLoading(true);
 
       const parsedTarget = Math.max(50, parseInt(targetValue, 10) || 460);
+      const parsedDays = Math.min(31, Math.max(1, parseInt(workingDaysValue, 10) || 26));
       try {
         const res = await fetchIdentifiersMonthlyTarget({
           month,
-          target: parsedTarget
+          target: parsedTarget,
+          workingDays: parsedDays
         });
         setSummary(res.summary);
         setItems(Array.isArray(res.identifiers) ? res.identifiers : []);
@@ -74,7 +77,7 @@ export default function IdentifiersTargetPage() {
         setRefreshing(false);
       }
     },
-    [month, targetValue]
+    [month, targetValue, workingDaysValue]
   );
 
   useEffect(() => {
@@ -192,12 +195,12 @@ export default function IdentifiersTargetPage() {
           <div>
             <h1 className='flex items-center gap-2 text-xl font-black tracking-tight text-foreground sm:text-2xl'>
               <Target className='h-6 w-6 text-[#e15200]' />
-              تارجت المعرّفات ({summary?.target ?? 460})
+              تارجت المعرّفات ({summary?.target ?? 460} / {summary?.working_days ?? 26} يوم)
             </h1>
             <p className='mt-0.5 text-xs text-muted-foreground'>
               إجمالي طلبات كل يوزر في الشهر + حقق كام وفاضل كام + ترشيح مين يطلع مع مين
               {summary
-                ? ` • مر ${summary.elapsed_days} يوم وباقي ${summary.remaining_days} يوم`
+                ? ` • مر ${summary.elapsed_days} يوم عمل وباقي ${summary.remaining_days} يوم عمل (المعدل ${summary.single_cap} طلب/يوم)`
                 : ''}
             </p>
           </div>
@@ -218,6 +221,17 @@ export default function IdentifiersTargetPage() {
                 value={targetValue}
                 onChange={(e) => setTargetValue(e.target.value)}
                 className='h-7 w-16 border-0 bg-transparent p-0 text-center text-base font-black focus-visible:ring-0 sm:text-sm'
+              />
+            </div>
+            <div className='flex h-10 items-center gap-1.5 rounded-xl border bg-card px-3'>
+              <span className='text-xs font-bold text-muted-foreground'>الأيام:</span>
+              <Input
+                type='number'
+                min={1}
+                max={31}
+                value={workingDaysValue}
+                onChange={(e) => setWorkingDaysValue(e.target.value)}
+                className='h-7 w-12 border-0 bg-transparent p-0 text-center text-base font-black focus-visible:ring-0 sm:text-sm'
               />
             </div>
             <Button

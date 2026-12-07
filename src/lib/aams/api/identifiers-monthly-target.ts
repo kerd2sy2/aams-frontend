@@ -64,6 +64,7 @@ export interface IdentifierMonthlyTargetItem {
 export interface MonthlyTargetSummary {
   month: string;
   target: number;
+  working_days?: number;
   single_cap: number;
   double_cap: number;
   days_in_month: number;
@@ -102,12 +103,14 @@ export function resolveTargetMediaUrl(url?: string | null): string {
 export async function fetchIdentifiersMonthlyTarget(params?: {
   month?: string;
   target?: number;
+  workingDays?: number;
   singleCap?: number;
   doubleCap?: number;
 }): Promise<MonthlyTargetResponse> {
   const query = new URLSearchParams();
   if (params?.month) query.set('month', params.month);
   if (params?.target) query.set('target', String(params.target));
+  if (params?.workingDays) query.set('working_days', String(params.workingDays));
   if (params?.singleCap) query.set('single_cap', String(params.singleCap));
   if (params?.doubleCap) query.set('double_cap', String(params.doubleCap));
   query.set('_t', String(Date.now()));
