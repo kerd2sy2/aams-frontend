@@ -8,8 +8,13 @@ import {
   SheetTitle,
   SheetDescription
 } from '@/components/ui/sheet';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import type { IdentifierMonthlyTargetItem } from '@/lib/aams/api/identifiers-monthly-target';
+import { getAppMeta } from '@/components/aams/identifiers/identifier-types';
+import {
+  resolveTargetMediaUrl,
+  type IdentifierMonthlyTargetItem
+} from '@/lib/aams/api/identifiers-monthly-target';
 import { cn } from '@/lib/utils';
 import { Calendar, Sparkles, TrendingUp, Users, Phone, KeyRound } from 'lucide-react';
 
@@ -24,6 +29,11 @@ export function IdentifierTargetDrawer({
   remainingDays,
   onClose
 }: IdentifierTargetDrawerProps) {
+  const appMeta = item ? getAppMeta(item.app_name) : null;
+  const headerAvatar = item
+    ? resolveTargetMediaUrl(item.image_url || item.primary_driver_image)
+    : '';
+
   return (
     <Sheet open={Boolean(item)} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
@@ -31,40 +41,86 @@ export function IdentifierTargetDrawer({
         className='flex h-[100dvh] w-full flex-col overflow-y-auto sm:max-w-lg'
         dir='rtl'
       >
-        {item && (
+        {item && appMeta && (
           <div className='flex flex-col gap-5 pb-8'>
-            <SheetHeader className='space-y-1 text-right'>
-              <div className='flex items-center justify-between gap-2'>
-                <SheetTitle className='text-lg font-extrabold'>{item.name}</SheetTitle>
-                <Badge variant='outline' className='font-mono text-xs'>
-                  {item.code}
-                </Badge>
+            <SheetHeader className='space-y-2 text-right'>
+              <div className='flex items-center gap-3'>
+                <div className='relative shrink-0'>
+                  <Avatar className='size-14 border border-border'>
+                    {headerAvatar ? <AvatarImage src={headerAvatar} alt={item.name} /> : null}
+                    <AvatarFallback className='bg-muted text-sm font-extrabold'>
+                      {(item.name || item.code || 'م').slice(0, 2)}
+                    </AvatarFallback>
+                  </Avatar>
+                  {appMeta.logo && (
+                    <img
+                      src={appMeta.logo}
+                      alt={appMeta.label}
+                      className='absolute -bottom-0.5 -end-0.5 size-5 rounded-md border border-background bg-white object-contain p-0.5 shadow-xs'
+                    />
+                  )}
+                </div>
+
+                <div className='min-w-0 flex-1'>
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <SheetTitle className='truncate text-lg font-extrabold'>{item.name}</SheetTitle>
+                    {item.code && item.code !== item.name && (
+                      <Badge variant='outline' className='font-mono text-xs'>
+                        {item.code}
+                      </Badge>
+                    )}
+                  </div>
+                  <SheetDescription className='mt-0.5 text-right text-xs'>
+                    <span className='font-bold' style={{ color: appMeta.color }}>
+                      {appMeta.label}
+                    </span>
+                    {item.branch ? ` • ${item.branch}` : ''} • متبقي {remainingDays} يوم في الشهر
+                  </SheetDescription>
+                </div>
               </div>
-              <SheetDescription className='text-right text-xs'>
-                {item.app_name} {item.branch ? `• ${item.branch}` : ''} • متبقي {remainingDays} يوم
-                في الشهر
-              </SheetDescription>
             </SheetHeader>
 
-            {/* KPI Summary Grid */}
+            {/* KPI Summary Grid: حقق / فاضل / المطلوب يومياً */}
             <div className='grid grid-cols-3 gap-2.5'>
               <div className='rounded-xl border bg-muted/40 p-3 text-center'>
-                <p className='text-[11px] text-muted-foreground'>إجمالي الشهر</p>
-                <p className='mt-1 text-xl font-black text-foreground'>{item.total_orders}</p>
+                <p className='text-[11px] font-semibold text-muted-foreground'>حقق في الشهر</p>
+                <p className='mt-1 text-2xl font-black text-foreground'>
+                  {item.total_orders.toLocaleString('en-US')}
+                </p>
                 <p className='text-[10px] text-muted-foreground'>من {item.monthly_target}</p>
               </div>
-              <div className='rounded-xl border bg-muted/40 p-3 text-center'>
-                <p className='text-[11px] text-muted-foreground'>المطلوب يومياً</p>
-                <p className='mt-1 text-xl font-black text-orange-600 dark:text-orange-400'>
-                  {item.required_daily_avg}
+              <div
+                className={cn(
+                  'rounded-xl border p-3 text-center',
+                  item.remaining_orders <= 0
+                    ? 'border-emerald-500/35 bg-emerald-500/10'
+                    : 'border-orange-500/35 bg-orange-500/10'
+                )}
+              >
+                <p className='text-[11px] font-semibold text-muted-foreground'>
+                  {item.remaining_orders <= 0 ? 'تجاوز التارجت' : 'فاضل على التارجت'}
+                </p>
+                <p
+                  className={cn(
+                    'mt-1 text-2xl font-black',
+                    item.remaining_orders <= 0
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-orange-600 dark:text-orange-400'
+                  )}
+                >
+                  {item.remaining_orders <= 0
+                    ? `+${item.total_orders - item.monthly_target}`
+                    : item.remaining_orders.toLocaleString('en-US')}
                 </p>
                 <p className='text-[10px] text-muted-foreground'>
-                  باقي {item.remaining_orders} طلب
+                  {item.progress_pct.toFixed(0)}% مكتمل
                 </p>
               </div>
               <div className='rounded-xl border bg-muted/40 p-3 text-center'>
-                <p className='text-[11px] text-muted-foreground'>التوقع آخر الشهر</p>
-                <p className='mt-1 text-xl font-black text-foreground'>{item.projected_orders}</p>
+                <p className='text-[11px] font-semibold text-muted-foreground'>المطلوب يومياً</p>
+                <p className='mt-1 text-2xl font-black text-foreground'>
+                  {item.remaining_orders <= 0 ? '—' : item.required_daily_avg}
+                </p>
                 <p className='text-[10px] text-muted-foreground'>
                   حالي {item.current_daily_avg}/يوم
                 </p>
@@ -93,7 +149,7 @@ export function IdentifierTargetDrawer({
             <section className='space-y-2.5'>
               <div className='flex items-center justify-between'>
                 <h3 className='flex items-center gap-1.5 text-sm font-bold text-foreground'>
-                  <Users className='h-4 w-4 text-primary' />
+                  <Users className='h-4 w-4 text-[#e15200]' />
                   المناديب اللي طلعوا على المعرّف ({item.drivers.length})
                 </h3>
                 <span className='text-xs text-muted-foreground'>{item.total_shifts} وردية</span>
@@ -105,56 +161,67 @@ export function IdentifierTargetDrawer({
                 </div>
               ) : (
                 <div className='divide-y rounded-xl border bg-card'>
-                  {item.drivers.map((drv) => (
-                    <div key={drv.employee_id || drv.name} className='space-y-2 p-3'>
-                      <div className='flex items-center justify-between gap-2'>
-                        <div className='min-w-0 flex-1'>
-                          <p className='truncate text-sm font-bold text-foreground'>
-                            {drv.name || 'مندوب غير مسمى'}
-                          </p>
-                          <div className='mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground'>
-                            {drv.key_number && (
-                              <span className='inline-flex items-center gap-1'>
-                                <KeyRound className='h-3 w-3' />
-                                {drv.key_number}
-                              </span>
-                            )}
-                            {drv.phone && (
-                              <span className='inline-flex items-center gap-1'>
-                                <Phone className='h-3 w-3' />
-                                {drv.phone}
-                              </span>
-                            )}
-                            {drv.last_shift_date && (
-                              <span className='inline-flex items-center gap-1'>
-                                <Calendar className='h-3 w-3' />
-                                آخر شفت: {drv.last_shift_date}
-                              </span>
-                            )}
+                  {item.drivers.map((drv) => {
+                    const drvImg = resolveTargetMediaUrl(drv.image_url);
+                    return (
+                      <div key={drv.employee_id || drv.name} className='space-y-2 p-3'>
+                        <div className='flex items-center justify-between gap-2.5'>
+                          <div className='flex min-w-0 flex-1 items-center gap-2.5'>
+                            <Avatar className='size-9 shrink-0 border border-border'>
+                              {drvImg ? <AvatarImage src={drvImg} alt={drv.name} /> : null}
+                              <AvatarFallback className='bg-muted text-xs font-bold'>
+                                {(drv.name || 'م').slice(0, 2)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className='min-w-0 flex-1'>
+                              <p className='truncate text-sm font-bold text-foreground'>
+                                {drv.name || 'مندوب غير مسمى'}
+                              </p>
+                              <div className='mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground'>
+                                {drv.key_number && (
+                                  <span className='inline-flex items-center gap-1'>
+                                    <KeyRound className='h-3 w-3' />
+                                    {drv.key_number}
+                                  </span>
+                                )}
+                                {drv.phone && (
+                                  <span className='inline-flex items-center gap-1'>
+                                    <Phone className='h-3 w-3' />
+                                    {drv.phone}
+                                  </span>
+                                )}
+                                {drv.last_shift_date && (
+                                  <span className='inline-flex items-center gap-1'>
+                                    <Calendar className='h-3 w-3' />
+                                    آخر شفت: {drv.last_shift_date}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className='shrink-0 text-left'>
+                            <p className='text-base font-black text-[#e15200]'>{drv.orders} طلب</p>
+                            <p className='text-[11px] text-muted-foreground'>
+                              {drv.shifts} شفت • {drv.avg_per_day}/يوم
+                            </p>
                           </div>
                         </div>
 
-                        <div className='shrink-0 text-left'>
-                          <p className='text-base font-black text-primary'>{drv.orders} طلب</p>
-                          <p className='text-[11px] text-muted-foreground'>
-                            {drv.shifts} شفت • {drv.avg_per_day}/يوم
-                          </p>
+                        <div className='flex items-center gap-2'>
+                          <div className='h-1.5 flex-1 overflow-hidden rounded-full bg-muted'>
+                            <div
+                              className='h-full rounded-full bg-[#e15200]'
+                              style={{ width: `${Math.min(100, drv.share_pct)}%` }}
+                            />
+                          </div>
+                          <span className='text-[11px] font-bold text-muted-foreground'>
+                            {drv.share_pct}%
+                          </span>
                         </div>
                       </div>
-
-                      <div className='flex items-center gap-2'>
-                        <div className='h-1.5 flex-1 overflow-hidden rounded-full bg-muted'>
-                          <div
-                            className='h-full rounded-full bg-primary'
-                            style={{ width: `${Math.min(100, drv.share_pct)}%` }}
-                          />
-                        </div>
-                        <span className='text-[11px] font-bold text-muted-foreground'>
-                          {drv.share_pct}%
-                        </span>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -174,42 +241,53 @@ export function IdentifierTargetDrawer({
                   </div>
                 ) : (
                   <div className='space-y-2.5'>
-                    {item.recommended_partners.map((partner, idx) => (
-                      <div
-                        key={partner.employee_id}
-                        className='rounded-xl border border-orange-500/30 bg-orange-500/5 p-3'
-                      >
-                        <div className='flex items-center justify-between gap-2'>
-                          <div className='flex items-center gap-2'>
-                            <span className='flex h-6 w-6 items-center justify-center rounded-full bg-orange-500 text-xs font-black text-white'>
-                              {idx + 1}
-                            </span>
-                            <div>
-                              <p className='text-sm font-bold text-foreground'>{partner.name}</p>
-                              <p className='text-[11px] text-muted-foreground'>
-                                {partner.source_reason_label}
-                              </p>
+                    {item.recommended_partners.map((partner, idx) => {
+                      const pImg = resolveTargetMediaUrl(partner.image_url);
+                      return (
+                        <div
+                          key={partner.employee_id}
+                          className='rounded-xl border border-orange-500/30 bg-orange-500/5 p-3'
+                        >
+                          <div className='flex items-center justify-between gap-2'>
+                            <div className='flex items-center gap-2.5'>
+                              <div className='relative shrink-0'>
+                                <Avatar className='size-9 border border-orange-500/30'>
+                                  {pImg ? <AvatarImage src={pImg} alt={partner.name} /> : null}
+                                  <AvatarFallback className='bg-orange-500/15 text-xs font-extrabold text-orange-700 dark:text-orange-300'>
+                                    {(partner.name || 'م').slice(0, 2)}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <span className='absolute -top-1 -start-1 flex size-4 items-center justify-center rounded-full bg-orange-500 text-[10px] font-black text-white'>
+                                  {idx + 1}
+                                </span>
+                              </div>
+                              <div>
+                                <p className='text-sm font-bold text-foreground'>{partner.name}</p>
+                                <p className='text-[11px] text-muted-foreground'>
+                                  {partner.source_reason_label}
+                                </p>
+                              </div>
                             </div>
+
+                            <Badge
+                              variant='outline'
+                              className={cn(
+                                'text-[11px] font-bold',
+                                partner.can_reach_target
+                                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'border-orange-500/40 bg-orange-500/15 text-orange-700 dark:text-orange-300'
+                              )}
+                            >
+                              {partner.combined_daily_avg} طلب/يوم معاً
+                            </Badge>
                           </div>
 
-                          <Badge
-                            variant='outline'
-                            className={cn(
-                              'text-[11px] font-bold',
-                              partner.can_reach_target
-                                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                : 'border-orange-500/40 bg-orange-500/15 text-orange-700 dark:text-orange-300'
-                            )}
-                          >
-                            {partner.combined_daily_avg} طلب/يوم معاً
-                          </Badge>
+                          <p className='mt-2 text-xs leading-relaxed text-muted-foreground'>
+                            {partner.recommendation_text}
+                          </p>
                         </div>
-
-                        <p className='mt-2 text-xs leading-relaxed text-muted-foreground'>
-                          {partner.recommendation_text}
-                        </p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>

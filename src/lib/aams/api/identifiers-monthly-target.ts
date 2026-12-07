@@ -7,6 +7,7 @@ export interface IdentifierDriverShare {
   name: string;
   phone?: string;
   key_number?: string;
+  image_url?: string;
   orders: number;
   shifts: number;
   active_days: number;
@@ -20,6 +21,7 @@ export interface RecommendedPartner {
   name: string;
   phone?: string;
   key_number?: string;
+  image_url?: string;
   avg_per_day: number;
   month_orders: number;
   source_reason: 'ACHIEVED_ACCOUNT' | 'FREE_DRIVER' | 'AT_RISK_ACCOUNT' | string;
@@ -54,6 +56,7 @@ export interface IdentifierMonthlyTargetItem {
   status_label: string;
   action_advice: string;
   primary_driver_name?: string;
+  primary_driver_image?: string;
   drivers: IdentifierDriverShare[];
   recommended_partners?: RecommendedPartner[];
 }
@@ -78,6 +81,22 @@ export interface MonthlyTargetSummary {
 export interface MonthlyTargetResponse {
   summary: MonthlyTargetSummary;
   identifiers: IdentifierMonthlyTargetItem[];
+}
+
+export function resolveTargetMediaUrl(url?: string | null): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:')
+  ) {
+    return trimmed;
+  }
+  const base = String(apiClient.defaults.baseURL || 'https://api.kerd2sy.com/api/v1');
+  const origin = base.replace(/\/api\/v1\/?$/, '');
+  return `${origin}/${trimmed.replace(/^\/+/, '')}`;
 }
 
 export async function fetchIdentifiersMonthlyTarget(params?: {
