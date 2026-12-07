@@ -65,16 +65,23 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
   const isAchieved = item.remaining_orders <= 0;
 
   return (
-    <button
-      type='button'
+    <div
+      role='button'
+      tabIndex={0}
       onClick={() => onSelect(item)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(item);
+        }
+      }}
       className={cn(
-        'group flex w-full cursor-pointer flex-col justify-between gap-3.5 rounded-2xl border bg-card p-4 text-right transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e15200]',
+        'group flex w-full cursor-pointer flex-col items-stretch justify-between gap-3.5 rounded-2xl border bg-card p-4 text-right transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e15200]',
         st.border
       )}
     >
       {/* Top Row: User Avatar + Platform Logo + Name + Code + Status */}
-      <div className='flex items-start justify-between gap-2.5'>
+      <div className='flex w-full items-start justify-between gap-2.5'>
         <div className='flex min-w-0 flex-1 items-center gap-3'>
           <div className='relative shrink-0'>
             <Avatar className='size-12 border border-border shadow-xs'>
@@ -234,9 +241,9 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
         </span>
       </div>
 
-      {/* Smart Pairing Preview for NEEDS_DOUBLE */}
-      {item.status === 'NEEDS_DOUBLE' && topPartner && (
-        <div className='flex items-center gap-2 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-xs text-orange-800 dark:text-orange-200'>
+      {/* Smart Pairing Preview for NEEDS_DOUBLE / AT_RISK */}
+      {(item.status === 'NEEDS_DOUBLE' || item.status === 'AT_RISK') && topPartner && (
+        <div className='flex w-full items-center gap-2 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-xs text-orange-800 dark:text-orange-200'>
           <Sparkles className='size-3.5 shrink-0 text-orange-500' />
           <span className='truncate font-bold'>
             رشّحنا: {topPartner.name} ({topPartner.avg_per_day}/يوم) مع{' '}
@@ -244,6 +251,6 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
           </span>
         </div>
       )}
-    </button>
+    </div>
   );
 }

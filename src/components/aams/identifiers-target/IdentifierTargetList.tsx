@@ -192,12 +192,13 @@ export function IdentifierTargetList({ items, onSelect }: IdentifierTargetListPr
                           {st.icon}
                           {item.status_label}
                         </Badge>
-                        {item.status === 'NEEDS_DOUBLE' && topPartner && (
-                          <span className='inline-flex items-center gap-1 text-[11px] font-semibold text-orange-700 dark:text-orange-300'>
-                            <Sparkles className='size-3 shrink-0' />
-                            رشّحنا: {topPartner.name}
-                          </span>
-                        )}
+                        {(item.status === 'NEEDS_DOUBLE' || item.status === 'AT_RISK') &&
+                          topPartner && (
+                            <span className='inline-flex items-center gap-1 text-[11px] font-semibold text-orange-700 dark:text-orange-300'>
+                              <Sparkles className='size-3 shrink-0' />
+                              رشّحنا: {topPartner.name}
+                            </span>
+                          )}
                       </div>
                       <ChevronLeft className='size-4 shrink-0 text-muted-foreground' />
                     </div>
