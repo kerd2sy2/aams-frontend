@@ -70,9 +70,16 @@ export function IdentifierTargetList({ items, onSelect }: IdentifierTargetListPr
                         )}
                       </div>
                       <div className='min-w-0'>
-                        <p className='truncate text-sm font-extrabold text-foreground'>
-                          {displayName}
-                        </p>
+                        <div className='flex items-center gap-1.5'>
+                          <p className='truncate text-sm font-extrabold text-foreground'>
+                            {displayName}
+                          </p>
+                          {item.is_blocked && (
+                            <span className='shrink-0 rounded-full border border-red-500/35 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300'>
+                              محظور
+                            </span>
+                          )}
+                        </div>
                         <div className='flex items-center gap-1.5 text-[11px] text-muted-foreground'>
                           <span className='font-bold' style={{ color: appMeta.color }}>
                             {appMeta.label}

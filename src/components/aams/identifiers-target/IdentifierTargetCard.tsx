@@ -100,7 +100,14 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
           </div>
 
           <div className='min-w-0 flex-1'>
-            <p className='truncate text-sm font-extrabold text-foreground'>{displayName}</p>
+            <div className='flex items-center gap-1.5'>
+              <p className='truncate text-sm font-extrabold text-foreground'>{displayName}</p>
+              {item.is_blocked && (
+                <span className='shrink-0 rounded-full border border-red-500/35 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300'>
+                  محظور
+                </span>
+              )}
+            </div>
             <div className='mt-0.5 flex flex-wrap items-center gap-1.5 text-xs'>
               <span className='font-bold' style={{ color: appMeta.color }}>
                 {appMeta.label}

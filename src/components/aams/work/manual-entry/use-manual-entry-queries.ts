@@ -107,44 +107,67 @@ export function useManualEntryQueries({
     staleTime: 60 * 1000
   });
 
-  const identifierOptions = useMemo<IdentifierOption[]>(() => {
+  // Track identifier codes that have historical orders recorded in the selected month
+  const usedIdentifierCodesInMonth = useMemo(() => {
+    const used = new Set<string>();
+    const list = (monthAllReportsRes?.data || []) as Array<{ application_id?: string }>;
+    for (const s of list) {
+      const code = String(s.application_id || '')
+        .trim()
+        .toLowerCase();
+      if (code) used.add(code);
+    }
+    return used;
+  }, [monthAllReportsRes]);
+
+  const { identifierOptions, identifierLookup } = useMemo(() => {
     const list = Array.isArray(identifiersRes) ? identifiersRes : [];
-    const seen = new Set<string>();
+    const seenOpts = new Set<string>();
     const opts: IdentifierOption[] = [];
+    const byVal = new Map<string, IdentifierOption>();
+    const byCode = new Map<string, IdentifierOption>();
+
     for (const item of list) {
       const status = String(
         (item as { account_status?: string }).account_status || ''
       ).toUpperCase();
-      if (item.is_blocked || status === 'SUSPENDED_PERM' || status === 'SUSPENDED_TEMP') continue;
+      const isBlocked =
+        Boolean(item.is_blocked) || status === 'SUSPENDED_PERM' || status === 'SUSPENDED_TEMP';
       const code = String(item.code || item.ninja_id || '').trim();
       const appType = String(item.app_name || '').trim();
       if (!code && !appType) continue;
+
       const val = makeIdentifierValue(appType, code);
-      if (seen.has(val)) continue;
-      seen.add(val);
-      opts.push({
+      const baseName = String(item.name_ar || item.name || item.employee?.name || '').trim();
+      const opt: IdentifierOption = {
         value: val,
         code,
         appType,
         appKey: resolveAppBrandKey(appType),
         appLabel: formatAppLabel(appType),
-        accountName: String(item.name_ar || item.name || item.employee?.name || '').trim(),
+        accountName: isBlocked && baseName ? `${baseName} (محظور)` : baseName,
         avatar: String(item.avatar || '').trim() || undefined,
         employeeId: String(item.employee_id || item.employee?.id || '')
-      });
-    }
-    return opts;
-  }, [identifiersRes]);
+      };
 
-  const identifierLookup = useMemo(() => {
-    const byVal = new Map<string, IdentifierOption>();
-    const byCode = new Map<string, IdentifierOption>();
-    for (const opt of identifierOptions) {
-      byVal.set(opt.value, opt);
-      if (opt.code) byCode.set(opt.code, opt);
+      // Always register in lookup so historical shifts on blocked identifiers still show name & avatar
+      if (!byVal.has(val)) byVal.set(val, opt);
+      if (code && !byCode.has(code)) byCode.set(code, opt);
+
+      // Include in picker if active OR if it has historical orders recorded this month
+      const hasHistoricalOrders = Boolean(
+        code && usedIdentifierCodesInMonth.has(code.toLowerCase())
+      );
+      if (isBlocked && !hasHistoricalOrders) continue;
+      if (seenOpts.has(val)) continue;
+      seenOpts.add(val);
+      opts.push(opt);
     }
-    return { byVal, byCode };
-  }, [identifierOptions]);
+    return {
+      identifierOptions: opts,
+      identifierLookup: { byVal, byCode }
+    };
+  }, [identifiersRes, usedIdentifierCodesInMonth]);
 
   const selectedDefaultApp = useMemo(
     () => parseEmployeeDefaultApp(selectedEmployee, identifierOptions),
