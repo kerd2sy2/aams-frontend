@@ -43,6 +43,7 @@ export default function IdentifiersTargetPage() {
   const [searchQuery] = usePageSearch('ابحث باسم المعرّف، الكود، أو المندوب...');
 
   const [month, setMonth] = useState<string>(getCurrentRiyadhMonth);
+  const [selectedWeek, setSelectedWeek] = useState<number>(0); // 0 = full month, 1..4 = week
   const [targetValue, setTargetValue] = useState<string>('460');
   const [workingDaysValue, setWorkingDaysValue] = useState<string>('26');
   const [platformTab, setPlatformTab] = useState<AppCategory>('NINJA');
@@ -65,6 +66,7 @@ export default function IdentifiersTargetPage() {
       try {
         const res = await fetchIdentifiersMonthlyTarget({
           month,
+          week: selectedWeek,
           target: parsedTarget,
           workingDays: parsedDays
         });
@@ -77,7 +79,7 @@ export default function IdentifiersTargetPage() {
         setRefreshing(false);
       }
     },
-    [month, targetValue, workingDaysValue]
+    [month, selectedWeek, targetValue, workingDaysValue]
   );
 
   useEffect(() => {
@@ -317,6 +319,65 @@ export default function IdentifiersTargetPage() {
               <span>قائمة</span>
             </button>
           </div>
+        </div>
+
+        {/* 4-Week Breakdown Bar (Full Month + Week 1..4) */}
+        <div className='flex flex-wrap items-center gap-2 rounded-2xl border border-border/70 bg-card/80 p-2'>
+          {[
+            {
+              w: 0,
+              label: `الشهر كامل`,
+              sub: `التارجت ${summary?.monthly_target ?? (parseInt(targetValue, 10) || 460)}`
+            },
+            {
+              w: 1,
+              label: 'الأسبوع 1',
+              sub: `1–7 • تارجت ${summary?.weekly_target ?? Math.floor((parseInt(targetValue, 10) || 460) / 4)}`
+            },
+            {
+              w: 2,
+              label: 'الأسبوع 2',
+              sub: `8–14 • تارجت ${summary?.weekly_target ?? Math.floor((parseInt(targetValue, 10) || 460) / 4)}`
+            },
+            {
+              w: 3,
+              label: 'الأسبوع 3',
+              sub: `15–21 • تارجت ${summary?.weekly_target ?? Math.floor((parseInt(targetValue, 10) || 460) / 4)}`
+            },
+            {
+              w: 4,
+              label: 'الأسبوع 4',
+              sub: `22–نهاية • تارجت ${summary?.weekly_target ?? Math.floor((parseInt(targetValue, 10) || 460) / 4)}`
+            }
+          ].map((wk) => {
+            const active = selectedWeek === wk.w;
+            const isNow = wk.w > 0 && summary?.current_week === wk.w;
+            return (
+              <button
+                key={wk.w}
+                type='button'
+                onClick={() => setSelectedWeek(wk.w)}
+                className={cn(
+                  'flex flex-1 min-w-[125px] cursor-pointer flex-col items-start rounded-xl border px-3 py-2 text-right transition-all',
+                  active
+                    ? 'border-[#e15200] bg-[#e15200]/10 text-foreground shadow-xs'
+                    : 'border-transparent bg-muted/35 text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+                )}
+              >
+                <div className='flex w-full items-center justify-between gap-1.5'>
+                  <span className={cn('text-xs font-extrabold', active && 'text-[#e15200]')}>
+                    {wk.label}
+                  </span>
+                  {isNow && (
+                    <span className='rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300'>
+                      الحالي
+                    </span>
+                  )}
+                </div>
+                <span className='mt-0.5 text-[10px] font-semibold opacity-80'>{wk.sub}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* 4 Platform-Scoped Summary KPIs */}

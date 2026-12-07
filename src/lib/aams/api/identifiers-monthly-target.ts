@@ -33,6 +33,18 @@ export interface RecommendedPartner {
   recommendation_text: string;
 }
 
+export interface IdentifierWeekProgress {
+  week: number;
+  label: string;
+  date_range: string;
+  target: number;
+  orders: number;
+  remaining: number;
+  achieved: boolean;
+  is_current: boolean;
+  is_future: boolean;
+}
+
 export interface IdentifierMonthlyTargetItem {
   identifier_id: string;
   name: string;
@@ -57,19 +69,24 @@ export interface IdentifierMonthlyTargetItem {
   action_advice: string;
   primary_driver_name?: string;
   primary_driver_image?: string;
+  weeks?: IdentifierWeekProgress[];
   drivers: IdentifierDriverShare[];
   recommended_partners?: RecommendedPartner[];
 }
 
 export interface MonthlyTargetSummary {
   month: string;
+  week?: number;
   target: number;
+  monthly_target?: number;
+  weekly_target?: number;
   working_days?: number;
   single_cap: number;
   double_cap: number;
   days_in_month: number;
   elapsed_days: number;
   remaining_days: number;
+  current_week?: number;
   total_identifiers: number;
   achieved_count: number;
   on_track_count: number;
@@ -102,6 +119,7 @@ export function resolveTargetMediaUrl(url?: string | null): string {
 
 export async function fetchIdentifiersMonthlyTarget(params?: {
   month?: string;
+  week?: number;
   target?: number;
   workingDays?: number;
   singleCap?: number;
@@ -109,6 +127,9 @@ export async function fetchIdentifiersMonthlyTarget(params?: {
 }): Promise<MonthlyTargetResponse> {
   const query = new URLSearchParams();
   if (params?.month) query.set('month', params.month);
+  if (params?.week && params.week >= 1 && params.week <= 4) {
+    query.set('week', String(params.week));
+  }
   if (params?.target) query.set('target', String(params.target));
   if (params?.workingDays) query.set('working_days', String(params.workingDays));
   if (params?.singleCap) query.set('single_cap', String(params.singleCap));

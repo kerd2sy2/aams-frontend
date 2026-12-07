@@ -28,8 +28,11 @@ export function IdentifierTargetList({ items, onSelect }: IdentifierTargetListPr
               <th className='px-3 py-3'>المناديب</th>
               <th className='px-3 py-3 text-center'>حقق</th>
               <th className='px-3 py-3 text-center'>فاضل</th>
+              <th className='px-2 py-3 text-center'>أ1</th>
+              <th className='px-2 py-3 text-center'>أ2</th>
+              <th className='px-2 py-3 text-center'>أ3</th>
+              <th className='px-2 py-3 text-center'>أ4</th>
               <th className='px-3 py-3'>التقدم</th>
-              <th className='px-3 py-3 text-center'>المطلوب/يوم</th>
               <th className='px-4 py-3'>الحالة والترشيح</th>
             </tr>
           </thead>
@@ -153,8 +156,38 @@ export function IdentifierTargetList({ items, onSelect }: IdentifierTargetListPr
                     )}
                   </td>
 
+                  {/* 4 Weeks Columns */}
+                  {(item.weeks && item.weeks.length === 4
+                    ? item.weeks
+                    : [1, 2, 3, 4].map((w) => ({
+                        week: w,
+                        orders: 0,
+                        achieved: false,
+                        is_current: false,
+                        is_future: true
+                      }))
+                  ).map((wk) => (
+                    <td key={wk.week} className='px-2 py-3 text-center'>
+                      <span
+                        className={cn(
+                          'inline-flex min-w-[34px] items-center justify-center rounded-md px-1.5 py-0.5 text-xs font-extrabold',
+                          wk.achieved
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : wk.is_current
+                              ? 'bg-orange-500/15 text-orange-700 dark:text-orange-300'
+                              : wk.is_future && wk.orders === 0
+                                ? 'text-muted-foreground/60'
+                                : 'bg-muted text-foreground'
+                        )}
+                      >
+                        {wk.is_future && wk.orders === 0 ? '—' : wk.orders}
+                        {wk.achieved ? '✓' : ''}
+                      </span>
+                    </td>
+                  ))}
+
                   {/* Progress Bar */}
-                  <td className='w-36 px-3 py-3'>
+                  <td className='w-32 px-3 py-3'>
                     <div className='flex items-center gap-2'>
                       <div className='h-2 flex-1 overflow-hidden rounded-full bg-muted'>
                         <div
@@ -166,16 +199,6 @@ export function IdentifierTargetList({ items, onSelect }: IdentifierTargetListPr
                         {item.progress_pct.toFixed(0)}%
                       </span>
                     </div>
-                  </td>
-
-                  {/* Required Daily */}
-                  <td className='px-3 py-3 text-center'>
-                    <span className='text-xs font-extrabold text-foreground'>
-                      {isAchieved ? '—' : item.required_daily_avg}
-                    </span>
-                    <span className='block text-[10px] text-muted-foreground'>
-                      حالي {item.current_daily_avg}
-                    </span>
                   </td>
 
                   {/* Status + Smart Pairing */}

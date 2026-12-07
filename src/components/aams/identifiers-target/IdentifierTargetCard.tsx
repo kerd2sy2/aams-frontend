@@ -200,6 +200,42 @@ export function IdentifierTargetCard({ item, onSelect }: IdentifierTargetCardPro
         </div>
       </div>
 
+      {/* 4-Week Mini Strip (W1..W4) */}
+      {item.weeks && item.weeks.length === 4 && (
+        <div className='grid w-full grid-cols-4 gap-1.5'>
+          {item.weeks.map((wk) => (
+            <div
+              key={wk.week}
+              className={cn(
+                'flex flex-col items-center rounded-lg border px-1.5 py-1 text-center',
+                wk.achieved
+                  ? 'border-emerald-500/35 bg-emerald-500/10'
+                  : wk.is_current
+                    ? 'border-orange-500/35 bg-orange-500/10'
+                    : wk.is_future
+                      ? 'border-border/50 bg-muted/20 opacity-65'
+                      : 'border-rose-500/25 bg-rose-500/5'
+              )}
+            >
+              <span className='text-[10px] font-bold text-muted-foreground'>أ{wk.week}</span>
+              <span
+                className={cn(
+                  'text-xs font-black',
+                  wk.achieved
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : wk.is_future
+                      ? 'text-muted-foreground'
+                      : 'text-foreground'
+                )}
+              >
+                {wk.is_future && wk.orders === 0 ? '—' : wk.orders}
+                {wk.achieved ? ' ✓' : ''}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Drivers Strip with Avatars */}
       <div className='flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/25 px-3 py-2'>
         <div className='flex min-w-0 items-center gap-2'>
