@@ -26,6 +26,7 @@ export function useManualEntry() {
   );
 
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('');
   const [rosterFilter, setRosterFilter] = useState<RosterFilter>('all');
   const [lastFocusedEmployeeId, setLastFocusedEmployeeId] = useState<string | null>(null);
   const cardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -59,6 +60,8 @@ export function useManualEntry() {
   const pendingAutoFocusEmpRef = useRef<string | null>(null);
 
   const {
+    availableBranches,
+    activeBranchId,
     identifierOptions,
     identifierLookup,
     selectedDefaultApp,
@@ -73,6 +76,7 @@ export function useManualEntry() {
   } = useManualEntryQueries({
     selectedMonth,
     selectedEmployee,
+    selectedBranchId,
     headerSearch,
     rosterFilter,
     localAbsentDays
@@ -244,6 +248,21 @@ export function useManualEntry() {
     setSelectedEmployee(emp);
   };
 
+  const handleSelectBranch = (branchId: string) => {
+    setSelectedBranchId(branchId);
+    if (selectedEmployee) {
+      const empBranchKey = String(
+        selectedEmployee.branch_id ||
+          selectedEmployee.branch?.id ||
+          selectedEmployee.branch?.name ||
+          ''
+      ).trim();
+      if (empBranchKey !== branchId) {
+        setSelectedEmployee(null);
+      }
+    }
+  };
+
   const handleDateChange = (rowId: string, newDate: string) => {
     const summary = summarizeDaySessions(sessionsByDate.get(newDate));
     setRows((prev) => {
@@ -367,6 +386,9 @@ export function useManualEntry() {
   }, [rows]);
 
   return {
+    availableBranches,
+    activeBranchId,
+    handleSelectBranch,
     headerSearch,
     setHeaderSearch,
     selectedEmployee,

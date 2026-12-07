@@ -6,7 +6,8 @@ import { useLocale } from '@/components/layout/locale-provider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Calendar } from 'lucide-react';
+import { ArrowLeft, Building2, Calendar } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useManualEntry } from '@/components/aams/work/manual-entry/use-manual-entry';
 import { ManualEntryRoster } from '@/components/aams/work/manual-entry/manual-entry-roster';
 import { ManualEntryTable } from '@/components/aams/work/manual-entry/manual-entry-table';
@@ -39,6 +40,51 @@ export default function ManualOrdersEntryPage() {
           </div>
 
           <div className='flex flex-wrap items-center gap-2'>
+            {state.availableBranches.length > 1 && (
+              <div className='flex flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1'>
+                {state.availableBranches.map((branch) => {
+                  const active = state.activeBranchId === branch.id;
+                  return (
+                    <button
+                      key={branch.id}
+                      type='button'
+                      onClick={() => state.handleSelectBranch(branch.id)}
+                      className={cn(
+                        'flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-extrabold transition-all',
+                        active
+                          ? 'bg-[#e15200] text-white shadow-xs'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                      )}
+                    >
+                      <Building2 className='size-3.5 shrink-0' />
+                      <span>{branch.name}</span>
+                      <span
+                        className={cn(
+                          'rounded-full px-1.5 py-0.5 font-mono text-[10px] font-black',
+                          active ? 'bg-white/20 text-white' : 'bg-muted text-foreground'
+                        )}
+                      >
+                        {branch.count}
+                      </span>
+                      {branch.missing > 0 && (
+                        <span
+                          className={cn(
+                            'rounded-full px-1.5 py-0.5 font-mono text-[10px] font-black',
+                            active
+                              ? 'bg-red-900/40 text-white'
+                              : 'bg-red-500/15 text-red-700 dark:text-red-300'
+                          )}
+                          title={`${branch.missing} ناقص أيام`}
+                        >
+                          {branch.missing}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <div className='flex items-center gap-1.5 rounded-xl border border-input bg-card px-2.5'>
               <Calendar className='size-4 text-muted-foreground' />
               <Input

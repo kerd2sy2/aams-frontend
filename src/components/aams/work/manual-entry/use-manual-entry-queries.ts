@@ -23,9 +23,17 @@ import {
   type RosterSummary
 } from './manual-entry-helpers';
 
+export interface ManualEntryBranchTab {
+  id: string;
+  name: string;
+  count: number;
+  missing: number;
+}
+
 interface UseManualEntryQueriesParams {
   selectedMonth: string;
   selectedEmployee: Employee | null;
+  selectedBranchId: string;
   headerSearch: string;
   rosterFilter: RosterFilter;
   localAbsentDays: Record<string, string>;
@@ -34,6 +42,7 @@ interface UseManualEntryQueriesParams {
 export function useManualEntryQueries({
   selectedMonth,
   selectedEmployee,
+  selectedBranchId,
   headerSearch,
   rosterFilter,
   localAbsentDays
@@ -323,7 +332,7 @@ export function useManualEntryQueries({
     return map;
   }, [recordedSessions]);
 
-  const rosterItems = useMemo<RosterItem[]>(() => {
+  const allRosterItems = useMemo<RosterItem[]>(() => {
     return filteredEmployees.map((emp) => {
       const isLeft = isAbscondedOrResigned(emp);
       const isWorking =
@@ -341,6 +350,48 @@ export function useManualEntryQueries({
       return { emp, isWorking, coveredCount, missingDays, needsRedFrame };
     });
   }, [filteredEmployees, workingSet, recordedDaysByEmp, expectedDateKeys, absentDaysMap]);
+
+  // Group available branches when user has multi-branch access (e.g. Branch 1 & Branch 2)
+  const availableBranches = useMemo<ManualEntryBranchTab[]>(() => {
+    const map = new Map<string, ManualEntryBranchTab>();
+    for (const item of allRosterItems) {
+      const bId = String(item.emp.branch_id || item.emp.branch?.id || '').trim();
+      const bName = String(item.emp.branch?.name || '').trim();
+      if (!bId && !bName) continue;
+      const key = bId || bName;
+      const existing = map.get(key);
+      if (existing) {
+        existing.count++;
+        if (item.needsRedFrame) existing.missing++;
+      } else {
+        map.set(key, {
+          id: key,
+          name: bName || 'فرع',
+          count: 1,
+          missing: item.needsRedFrame ? 1 : 0
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  }, [allRosterItems]);
+
+  const activeBranchId = useMemo(() => {
+    if (availableBranches.length <= 1) return '';
+    if (selectedBranchId && availableBranches.some((b) => b.id === selectedBranchId)) {
+      return selectedBranchId;
+    }
+    return availableBranches[0].id;
+  }, [availableBranches, selectedBranchId]);
+
+  const rosterItems = useMemo<RosterItem[]>(() => {
+    if (!activeBranchId) return allRosterItems;
+    return allRosterItems.filter((item) => {
+      const key = String(
+        item.emp.branch_id || item.emp.branch?.id || item.emp.branch?.name || ''
+      ).trim();
+      return key === activeBranchId;
+    });
+  }, [allRosterItems, activeBranchId]);
 
   const rosterSummary = useMemo<RosterSummary>(() => {
     let missing = 0;
@@ -368,6 +419,8 @@ export function useManualEntryQueries({
   }, [rosterItems, rosterFilter]);
 
   return {
+    availableBranches,
+    activeBranchId,
     identifierOptions,
     identifierLookup,
     selectedDefaultApp,
