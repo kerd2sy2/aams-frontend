@@ -18,12 +18,40 @@ import {
   type WorkStatusFilter
 } from './employee-list-helpers';
 
+const SELECTED_BRANCH_STORAGE_KEY = 'aams_employees_selected_branch';
+const LAST_EDITED_EMP_STORAGE_KEY = 'aams_employees_last_edited_id';
+
 export function useEmployeesList() {
   const queryClient = useQueryClient();
 
   const [search] = usePageSearch('ابحث بالاسم، رقم المفتاح، الهوية، الجوال، اللوحة، أو المعرف...');
   const [selectedDept, setSelectedDept] = useState<DepartmentFilter>('ALL');
-  const [selectedBranch, setSelectedBranch] = useState<string>('ALL');
+  const [selectedBranch, setSelectedBranchState] = useState<string>(() => {
+    if (typeof window === 'undefined') return 'ALL';
+    try {
+      return window.sessionStorage.getItem(SELECTED_BRANCH_STORAGE_KEY) || 'ALL';
+    } catch {
+      return 'ALL';
+    }
+  });
+  const [highlightedEmployeeId, setHighlightedEmployeeId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      return window.sessionStorage.getItem(LAST_EDITED_EMP_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const setSelectedBranch = (branchId: string) => {
+    setSelectedBranchState(branchId);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem(SELECTED_BRANCH_STORAGE_KEY, branchId);
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+  };
   const [statusFilter, setStatusFilter] = useState<WorkStatusFilter>('ALL');
 
   const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
@@ -380,6 +408,43 @@ export function useEmployeesList() {
     if (search.trim()) setCollapsedGroups({});
   }, [search]);
 
+  // Restore scroll & focus on the last edited employee once the list finishes loading
+  useEffect(() => {
+    if (isLoading || !highlightedEmployeeId || branchGroups.length === 0) return;
+
+    const targetGroup = branchGroups.find((g) =>
+      g.employees.some((e) => String(e.id) === String(highlightedEmployeeId))
+    );
+    if (targetGroup && collapsedGroups[targetGroup.id]) {
+      setCollapsedGroups((prev) => ({ ...prev, [targetGroup.id]: false }));
+      return;
+    }
+
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        const nodes = document.querySelectorAll<HTMLElement>(
+          `[data-employee-id="${highlightedEmployeeId}"]`
+        );
+        const visibleNode = Array.from(nodes).find((el) => el.offsetParent !== null) || nodes[0];
+        if (visibleNode) {
+          visibleNode.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        try {
+          window.sessionStorage.removeItem(LAST_EDITED_EMP_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [isLoading, highlightedEmployeeId, branchGroups, collapsedGroups]);
+
   const toggleGroup = (id: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -396,6 +461,7 @@ export function useEmployeesList() {
     setSelectedDept,
     selectedBranch,
     setSelectedBranch,
+    highlightedEmployeeId,
     statusFilter,
     setStatusFilter,
     deleteTarget,

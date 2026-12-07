@@ -50,6 +50,7 @@ interface EmployeeGroupSectionProps {
   group: BranchGroup;
   groupIdx: number;
   isCollapsed: boolean;
+  highlightedEmployeeId?: string | null;
   search: string;
   rolesList: Role[];
   identifiersList: IdentifierPerformance[];
@@ -62,6 +63,7 @@ export function EmployeeGroupSection({
   group,
   groupIdx,
   isCollapsed,
+  highlightedEmployeeId,
   search,
   rolesList,
   identifiersList,
@@ -153,13 +155,20 @@ export function EmployeeGroupSection({
                   const isOut = isAbscondedOrResigned(emp);
                   const matchedRole = rolesList.find((r) => r.id === emp.role_id);
 
+                  const isHighlighted =
+                    Boolean(highlightedEmployeeId) &&
+                    String(highlightedEmployeeId) === String(emp.id);
+
                   return (
                     <TableRow
                       key={emp.id}
+                      data-employee-id={emp.id}
                       onClick={() => router.push(`/dashboard/employees/${emp.id}`)}
                       className={cn(
                         'cursor-pointer transition-colors hover:bg-muted/30',
-                        isOut && 'opacity-65'
+                        isOut && 'opacity-65',
+                        isHighlighted &&
+                          'bg-[#e15200]/[0.08] ring-2 ring-inset ring-[#e15200]/70 hover:bg-[#e15200]/[0.12]'
                       )}
                     >
                       <TableCell className='text-center'>
@@ -352,13 +361,18 @@ export function EmployeeGroupSection({
               const waUrl = getWhatsAppURL(phoneNum, `السلام عليكم ${emp.name} `);
               const isOut = isAbscondedOrResigned(emp);
 
+              const isHighlighted =
+                Boolean(highlightedEmployeeId) && String(highlightedEmployeeId) === String(emp.id);
+
               return (
                 <div
                   key={`m-${emp.id}`}
+                  data-employee-id={emp.id}
                   onClick={() => router.push(`/dashboard/employees/${emp.id}`)}
                   className={cn(
                     'flex flex-col gap-2.5 p-3.5 active:bg-muted/40',
-                    isOut && 'opacity-70'
+                    isOut && 'opacity-70',
+                    isHighlighted && 'bg-[#e15200]/[0.08] ring-2 ring-inset ring-[#e15200]/70'
                   )}
                 >
                   <div className='flex items-start justify-between gap-2'>

@@ -70,6 +70,7 @@ export default function EmployeesPage() {
                 group={group}
                 groupIdx={groupIdx}
                 isCollapsed={Boolean(state.collapsedGroups[group.id])}
+                highlightedEmployeeId={state.highlightedEmployeeId}
                 search={state.search}
                 rolesList={state.rolesList}
                 identifiersList={state.identifiersList}

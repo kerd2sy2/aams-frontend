@@ -342,7 +342,14 @@ export function useEmployeeEdit(id: string) {
       await queryClient.invalidateQueries({ queryKey: ['all-employees-manual-entry'] });
       await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      router.push(`/dashboard/employees/${id}`);
+      if (typeof window !== 'undefined') {
+        try {
+          window.sessionStorage.setItem('aams_employees_last_edited_id', id);
+        } catch {
+          // ignore storage restrictions
+        }
+      }
+      router.push('/dashboard/employees');
     } catch (err: unknown) {
       const e = err as {
         response?: { data?: { message?: string; error?: string } };
