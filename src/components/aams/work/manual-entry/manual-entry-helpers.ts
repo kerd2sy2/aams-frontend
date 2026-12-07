@@ -150,6 +150,38 @@ export function extractSessionDateKey(s: WorkSessionDetail): string {
   }
 }
 
+export interface ParsedAppOrderItem {
+  app_type: string;
+  app_id: string;
+  orders_count: number;
+}
+
+export function parseSessionAppOrders(existingList?: WorkSessionDetail[]): ParsedAppOrderItem[] {
+  if (!existingList || existingList.length === 0) return [];
+  const items: ParsedAppOrderItem[] = [];
+  for (const s of existingList) {
+    const raw = (s as { app_orders_json?: string | null }).app_orders_json;
+    if (typeof raw === 'string' && raw.trim().startsWith('[')) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (const entry of parsed) {
+            const appType = String(entry?.app_type || '').trim();
+            const appId = String(entry?.app_id || '').trim();
+            const ordersCount = Math.max(0, Number(entry?.orders_count ?? 0) || 0);
+            if (appType || appId) {
+              items.push({ app_type: appType, app_id: appId, orders_count: ordersCount });
+            }
+          }
+        }
+      } catch {
+        // ignore malformed JSON
+      }
+    }
+  }
+  return items;
+}
+
 export function summarizeDaySessions(existingList?: WorkSessionDetail[]) {
   if (!existingList || existingList.length === 0) return null;
   const orders = existingList.reduce((sum, s) => sum + Number(s.orders_count ?? 0), 0);
@@ -221,15 +253,29 @@ export function generateMonthRows(
 
   const generatedRows: EntryRow[] = [];
   const includedDates = new Set<string>();
-  for (let d = 1; d <= targetEndDay; d++) {
-    const dateKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    includedDates.add(dateKey);
-    const summary = summarizeDaySessions(sessionsMap?.get(dateKey));
-    // Preserve saved session's own identifier/app for existing days; default to employee's linked identifier for new days
+  const pushRowsForDate = (dateKey: string, idPrefix: string, sessions?: WorkSessionDetail[]) => {
+    const summary = summarizeDaySessions(sessions);
+    const appOrders = parseSessionAppOrders(sessions);
+    if (summary && appOrders.length > 1) {
+      appOrders.forEach((appItem, appIdx) => {
+        generatedRows.push({
+          id: `${idPrefix}-app-${appIdx}`,
+          date: dateKey,
+          orders_count: String(appItem.orders_count),
+          distance: appIdx === 0 ? String(summary.distance) : '',
+          fuel_cost: appIdx === 0 ? String(summary.fuel) : '',
+          application_id: appItem.app_id || defId,
+          application_type: appItem.app_type || defType,
+          notes: appIdx === 0 ? summary.notes || '' : ''
+        });
+      });
+      return;
+    }
+
     const rowAppId = summary ? summary.application_id || defId : defId;
     const rowAppType = summary ? summary.application_type || defType : defType;
     generatedRows.push({
-      id: `row-${dateKey}-${d}`,
+      id: idPrefix,
       date: dateKey,
       orders_count: summary ? String(summary.orders) : '',
       distance: summary ? String(summary.distance) : '',
@@ -238,6 +284,12 @@ export function generateMonthRows(
       application_type: rowAppType,
       notes: summary?.notes || ''
     });
+  };
+
+  for (let d = 1; d <= targetEndDay; d++) {
+    const dateKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    includedDates.add(dateKey);
+    pushRowsForDate(dateKey, `row-${dateKey}-${d}`, sessionsMap?.get(dateKey));
   }
 
   // Also preserve any already-saved sessions in this month after targetEndDay (e.g. added manually via "+ يوم")
@@ -247,18 +299,9 @@ export function generateMonthRows(
       .filter((dk) => dk.startsWith(monthPrefix) && !includedDates.has(dk))
       .sort();
     extraDates.forEach((dateKey, idx) => {
-      const summary = summarizeDaySessions(sessionsMap.get(dateKey));
-      if (!summary) return;
-      generatedRows.push({
-        id: `row-${dateKey}-extra-${idx}`,
-        date: dateKey,
-        orders_count: String(summary.orders),
-        distance: String(summary.distance),
-        fuel_cost: String(summary.fuel),
-        application_id: summary.application_id || defId,
-        application_type: summary.application_type || defType,
-        notes: summary.notes || ''
-      });
+      const daySessions = sessionsMap.get(dateKey);
+      if (!daySessions || daySessions.length === 0) return;
+      pushRowsForDate(dateKey, `row-${dateKey}-extra-${idx}`, daySessions);
     });
   }
 

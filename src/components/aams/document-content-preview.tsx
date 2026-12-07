@@ -14,6 +14,11 @@ import {
 } from 'lucide-react';
 import { DocumentDocxPreview } from './document-docx-preview';
 import { DocumentImagePreview } from './document-image-preview';
+import {
+  isSafeDataImageUri,
+  isSafeDataPdfUri,
+  isSafeDataUri
+} from './documents/document-detail-utils';
 
 interface DocumentContentPreviewProps {
   fileUrl: string;
@@ -28,18 +33,25 @@ export function DocumentContentPreview({
   fileName,
   onOpenLightbox
 }: DocumentContentPreviewProps) {
-  const cleanExtUrl = fileUrl.split('?')[0].toLowerCase();
+  const trimmedUrl = fileUrl.trim();
+  const lowerUrl = trimmedUrl.toLowerCase();
+  const isUnsafeUri =
+    lowerUrl.startsWith('javascript:') ||
+    lowerUrl.startsWith('vbscript:') ||
+    (lowerUrl.startsWith('data:') && !isSafeDataUri(trimmedUrl));
 
-  const isDocx = /\.(docx|doc)$/i.test(cleanExtUrl);
+  const safeFileUrl = isUnsafeUri ? '' : trimmedUrl;
+  const cleanExtUrl = safeFileUrl.split('?')[0].toLowerCase();
+
+  const isDocx = !isUnsafeUri && /\.(docx|doc)$/i.test(cleanExtUrl);
   const isImage =
-    fileUrl.startsWith('data:image/') ||
-    /\.(jpg|jpeg|png|gif|webp|svg|bmp|jfif|avif)$/i.test(cleanExtUrl);
-  const isPdf = fileUrl.startsWith('data:application/pdf') || /\.pdf$/i.test(cleanExtUrl);
-  const isVideo =
-    fileUrl.startsWith('data:video/') || /\.(mp4|mov|webm|avi|mkv|ogg)$/i.test(cleanExtUrl);
-  const isAudio =
-    fileUrl.startsWith('data:audio/') || /\.(mp3|wav|ogg|m4a|aac)$/i.test(cleanExtUrl);
-  const isText = /\.(txt|csv|json|log|xml|md|sql)$/i.test(cleanExtUrl);
+    !isUnsafeUri &&
+    (isSafeDataImageUri(safeFileUrl) ||
+      /\.(jpg|jpeg|png|gif|webp|bmp|jfif|avif)$/i.test(cleanExtUrl));
+  const isPdf = !isUnsafeUri && (isSafeDataPdfUri(safeFileUrl) || /\.pdf$/i.test(cleanExtUrl));
+  const isVideo = !isUnsafeUri && /\.(mp4|mov|webm|avi|mkv|ogg)$/i.test(cleanExtUrl);
+  const isAudio = !isUnsafeUri && /\.(mp3|wav|ogg|m4a|aac)$/i.test(cleanExtUrl);
+  const isText = !isUnsafeUri && /\.(txt|csv|json|log|xml|md|sql)$/i.test(cleanExtUrl);
 
   const [imgError, setImgError] = useState(false);
   const [textContent, setTextContent] = useState<string | null>(null);
@@ -47,12 +59,12 @@ export function DocumentContentPreview({
 
   // Load and Render Text Files
   useEffect(() => {
-    if (!isText || !fileUrl) return;
+    if (!isText || !safeFileUrl) return;
 
     let isMounted = true;
     setTextLoading(true);
 
-    fetch(fileUrl)
+    fetch(safeFileUrl)
       .then((res) => res.text())
       .then((text) => {
         if (isMounted) {
@@ -73,18 +85,32 @@ export function DocumentContentPreview({
     return () => {
       isMounted = false;
     };
-  }, [isText, fileUrl]);
+  }, [isText, safeFileUrl]);
+
+  if (isUnsafeUri || !safeFileUrl) {
+    return (
+      <div className='bg-card mx-auto max-w-md space-y-3 rounded-2xl border p-12 text-center shadow-xs'>
+        <div className='bg-destructive/10 text-destructive border-destructive/20 mx-auto flex size-16 items-center justify-center rounded-2xl border'>
+          <FileQuestion className='size-8' />
+        </div>
+        <h4 className='text-foreground text-base font-bold'>{fileName || title}</h4>
+        <p className='text-muted-foreground text-xs'>
+          لا يمكن معاينة هذا الرابط لأن صيغة الملف غير مدعومة أو غير آمنة.
+        </p>
+      </div>
+    );
+  }
 
   // 1. DOCX (Word Document) Viewer
   if (isDocx) {
-    return <DocumentDocxPreview fileUrl={fileUrl} title={title} fileName={fileName} />;
+    return <DocumentDocxPreview fileUrl={safeFileUrl} title={title} fileName={fileName} />;
   }
 
   // 2. Image Viewer
   if (isImage && !imgError) {
     return (
       <DocumentImagePreview
-        fileUrl={fileUrl}
+        fileUrl={safeFileUrl}
         title={title}
         fileName={fileName}
         onOpenLightbox={onOpenLightbox}
@@ -104,7 +130,7 @@ export function DocumentContentPreview({
           </span>
           <div className='flex items-center gap-2'>
             <a
-              href={fileUrl}
+              href={safeFileUrl}
               target='_blank'
               rel='noopener noreferrer'
               className={cn(
@@ -116,7 +142,7 @@ export function DocumentContentPreview({
               عرض كامل
             </a>
             <a
-              href={fileUrl}
+              href={safeFileUrl}
               download={fileName || `${title}.pdf`}
               className={cn(
                 buttonVariants({ variant: 'default', size: 'sm' }),
@@ -129,19 +155,19 @@ export function DocumentContentPreview({
           </div>
         </div>
         <object
-          data={`${fileUrl}#toolbar=1&navpanes=0`}
+          data={`${safeFileUrl}#toolbar=1&navpanes=0`}
           type='application/pdf'
           className='min-h-[680px] w-full flex-1'
         >
           <iframe
-            src={`${fileUrl}#toolbar=1&navpanes=0`}
+            src={`${safeFileUrl}#toolbar=1&navpanes=0`}
             className='h-full min-h-[680px] w-full border-0'
             title={title}
           >
             <div className='space-y-3 p-12 text-center'>
               <p className='text-sm'>متصفحك لا يدعم معاينة الـ PDF المضمنة.</p>
               <a
-                href={fileUrl}
+                href={safeFileUrl}
                 target='_blank'
                 rel='noopener noreferrer'
                 className={buttonVariants()}
@@ -165,7 +191,7 @@ export function DocumentContentPreview({
             {fileName || 'ملف نصي'}
           </span>
           <a
-            href={fileUrl}
+            href={safeFileUrl}
             download={fileName || `${title}.txt`}
             className={cn(buttonVariants({ variant: 'default', size: 'sm' }), 'h-7 gap-1 text-xs')}
           >
@@ -194,7 +220,7 @@ export function DocumentContentPreview({
     return (
       <div className='mx-auto w-full max-w-3xl overflow-hidden rounded-xl border bg-black shadow-md'>
         <video controls className='max-h-[600px] w-full'>
-          <source src={fileUrl} />
+          <source src={safeFileUrl} />
           متصفحك لا يدعم تشغيل هذا الفيديو.
         </video>
       </div>
@@ -210,7 +236,7 @@ export function DocumentContentPreview({
         </div>
         <h4 className='text-base font-bold'>{fileName || title}</h4>
         <audio controls className='w-full'>
-          <source src={fileUrl} />
+          <source src={safeFileUrl} />
           متصفحك لا يدعم تشغيل الملفات الصوتية.
         </audio>
       </div>
@@ -229,7 +255,7 @@ export function DocumentContentPreview({
       </div>
       <div className='flex flex-wrap items-center justify-center gap-3 pt-2'>
         <a
-          href={fileUrl}
+          href={safeFileUrl}
           target='_blank'
           rel='noopener noreferrer'
           className={cn(buttonVariants({ variant: 'outline' }), 'gap-2')}
@@ -238,7 +264,7 @@ export function DocumentContentPreview({
           فتح في نافذة جديدة
         </a>
         <a
-          href={fileUrl}
+          href={safeFileUrl}
           download={fileName || title}
           className={cn(buttonVariants({ variant: 'default' }), 'gap-2 font-bold shadow-xs')}
         >

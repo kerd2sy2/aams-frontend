@@ -46,15 +46,33 @@ export const DOC_TYPES: Record<string, DocTypeConfig> = {
   }
 };
 
+const SAFE_DATA_IMAGE_URI_RE = /^data:image\/(png|jpeg|webp|gif);base64,/i;
+const SAFE_DATA_PDF_URI_RE = /^data:application\/pdf;base64,/i;
+
+export function isSafeDataImageUri(url: string): boolean {
+  return SAFE_DATA_IMAGE_URI_RE.test(url.trim());
+}
+
+export function isSafeDataPdfUri(url: string): boolean {
+  return SAFE_DATA_PDF_URI_RE.test(url.trim());
+}
+
+export function isSafeDataUri(url: string): boolean {
+  return isSafeDataImageUri(url) || isSafeDataPdfUri(url);
+}
+
 export function resolveFullUrl(url?: string): string {
   if (!url) return '';
   const trimmed = url.trim();
-  if (
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('data:') ||
-    trimmed.startsWith('blob:')
-  ) {
+  const lower = trimmed.toLowerCase();
+
+  if (lower.startsWith('data:')) {
+    return isSafeDataUri(trimmed) ? trimmed : '';
+  }
+  if (lower.startsWith('javascript:') || lower.startsWith('vbscript:')) {
+    return '';
+  }
+  if (lower.startsWith('http://') || lower.startsWith('https://') || lower.startsWith('blob:')) {
     return trimmed;
   }
   const backendBase = (
@@ -125,13 +143,13 @@ export function computeExpiryStatus(
 
 export function getDocumentFileMeta(fileUrl?: string | null) {
   const rawFileUrl = fileUrl?.trim() || '';
-  const hasValidUrl = rawFileUrl.length > 0;
   const fullFileUrl = resolveFullUrl(rawFileUrl);
+  const hasValidUrl = fullFileUrl.length > 0;
   const cleanExtUrl = fullFileUrl.split('?')[0].toLowerCase();
   const isImage =
     hasValidUrl &&
-    (fullFileUrl.startsWith('data:image/') ||
-      /\.(jpg|jpeg|png|gif|webp|svg|bmp|jfif|avif)$/i.test(cleanExtUrl));
+    (isSafeDataImageUri(fullFileUrl) ||
+      /\.(jpg|jpeg|png|gif|webp|bmp|jfif|avif)$/i.test(cleanExtUrl));
   const fileName = rawFileUrl ? rawFileUrl.split('/').pop()?.split('?')[0] || 'الملف المرفق' : '';
 
   return { rawFileUrl, hasValidUrl, fullFileUrl, isImage, fileName };

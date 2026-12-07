@@ -23,11 +23,13 @@ export function isToday(dateStr: string): boolean {
 
 export function getInitialReportDate(): string {
   const now = new Date();
-  if (now.getHours() < 10) {
-    const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    return formatDateInput(y);
+  // Compute current time in Riyadh timezone (UTC+3); operational day rolls over at 06:00 AM Riyadh
+  const riyadh = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+  if (riyadh.getUTCHours() < 6) {
+    const yesterday = new Date(riyadh.getTime() - 24 * 60 * 60 * 1000);
+    return yesterday.toISOString().split('T')[0];
   }
-  return formatDateInput(now);
+  return riyadh.toISOString().split('T')[0];
 }
 
 export function getAppVisual(rawApp?: string) {

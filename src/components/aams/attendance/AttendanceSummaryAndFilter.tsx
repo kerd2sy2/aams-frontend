@@ -7,6 +7,7 @@ import type { FilterTab } from './utils';
 interface AttendanceStats {
   total: number;
   present: number;
+  pending: number;
   absent: number;
   autoActive: number;
   rate: number;
@@ -27,8 +28,8 @@ export function AttendanceSummaryAndFilter({
 }: AttendanceSummaryAndFilterProps) {
   return (
     <>
-      {/* Compact 4-metric Summary Strip */}
-      <div className='grid grid-cols-2 gap-2.5 lg:grid-cols-4'>
+      {/* Compact 5-metric Summary Strip */}
+      <div className='grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5'>
         <div className='rounded-xl border border-border/70 bg-card px-4 py-3'>
           <p className='text-muted-foreground text-xs'>إجمالي المناديب</p>
           <div className='mt-1 flex items-baseline justify-between'>
@@ -49,6 +50,16 @@ export function AttendanceSummaryAndFilter({
           </div>
         </div>
 
+        <div className='rounded-xl border border-indigo-200/70 bg-indigo-50/40 px-4 py-3 dark:border-indigo-900/40 dark:bg-indigo-950/20'>
+          <p className='text-indigo-700 dark:text-indigo-400 text-xs font-medium'>انتظار الوردية</p>
+          <div className='mt-1 flex items-baseline justify-between'>
+            <span className='tabular-nums text-2xl font-bold text-indigo-700 dark:text-indigo-300'>
+              {stats.pending}
+            </span>
+            <Icons.clock className='size-4 text-indigo-500/70' />
+          </div>
+        </div>
+
         <div className='rounded-xl border border-rose-200/70 bg-rose-50/40 px-4 py-3 dark:border-rose-900/40 dark:bg-rose-950/20'>
           <p className='text-rose-700 dark:text-rose-400 text-xs font-medium'>الغياب</p>
           <div className='mt-1 flex items-baseline justify-between'>
@@ -59,7 +70,7 @@ export function AttendanceSummaryAndFilter({
           </div>
         </div>
 
-        <div className='rounded-xl border border-border/70 bg-card px-4 py-3'>
+        <div className='col-span-2 rounded-xl border border-border/70 bg-card px-4 py-3 sm:col-span-1'>
           <p className='text-muted-foreground text-xs'>خرجوا / طلبات يدوية</p>
           <div className='mt-1 flex items-baseline justify-between'>
             <span className='tabular-nums text-2xl font-bold'>{stats.autoActive}</span>
@@ -70,11 +81,12 @@ export function AttendanceSummaryAndFilter({
 
       {/* Single-row Filter Bar */}
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <div className='inline-flex rounded-xl border border-border/70 bg-muted/40 p-1'>
+        <div className='inline-flex flex-wrap rounded-xl border border-border/70 bg-muted/40 p-1'>
           {(
             [
               { id: 'all', label: 'الكل', count: stats.total },
               { id: 'present', label: 'الحضور', count: stats.present },
+              { id: 'pending', label: 'انتظار الوردية', count: stats.pending },
               { id: 'absent', label: 'الغياب', count: stats.absent }
             ] as const
           ).map((tab) => (

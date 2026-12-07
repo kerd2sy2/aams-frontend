@@ -57,6 +57,12 @@ export interface AttendanceInfo {
   start_time?: string | null;
   end_time?: string | null;
   session_status?: string;
+  shift?: string;
+  application_type?: string;
+  assigned_apps?: string;
+  is_flexible?: boolean;
+  last_shift_start_at?: string | null;
+  cutoff_at?: string | null;
 }
 
 export interface AttendanceResponse {

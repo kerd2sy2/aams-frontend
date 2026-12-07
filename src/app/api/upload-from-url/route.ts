@@ -1,6 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyAdminApiCaller } from '@/lib/aams/server-auth';
 import dns from 'node:dns/promises';
+import type { LookupAddress, LookupOptions } from 'node:dns';
+import https from 'node:https';
 import net from 'node:net';
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const FETCH_TIMEOUT_MS = 10_000;
+
+const ALLOWED_IMAGE_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/gif'
+]);
+
+class ImageFetchError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 function isPrivateOrReservedIP(ip: string): boolean {
   const clean = ip.replace(/^::ffff:/i, '');
@@ -13,6 +35,7 @@ function isPrivateOrReservedIP(ip: string): boolean {
     if (a === 169 && b === 254) return true; // Link-local / Cloud metadata
     if (a === 172 && b >= 16 && b <= 31) return true; // Private
     if (a === 192 && b === 168) return true; // Private
+    if (a === 198 && (b === 18 || b === 19)) return true; // Benchmarking
     if (a >= 224) return true; // Multicast / Reserved
     return false;
   }
@@ -23,7 +46,7 @@ function isPrivateOrReservedIP(ip: string): boolean {
       lower === '::' ||
       lower.startsWith('fc') ||
       lower.startsWith('fd') ||
-      lower.startsWith('fe80') ||
+      /^fe[89ab]/.test(lower) ||
       lower.startsWith('ff')
     ) {
       return true;
@@ -33,34 +56,124 @@ function isPrivateOrReservedIP(ip: string): boolean {
   return true;
 }
 
-async function verifyCallerAuth(req: NextRequest): Promise<boolean> {
-  const authHeader = req.headers.get('authorization') || '';
-  if (!authHeader.startsWith('Bearer ') || authHeader.length < 20) {
-    return false;
-  }
-  const backendBase = (
-    process.env.BACKEND_INTERNAL_URL ||
-    process.env.NEXT_PUBLIC_BACKEND_URL ||
-    process.env.NEXT_PUBLIC_API_URL?.replace(/\/api\/v1\/?$/, '') ||
-    'https://api.kerd2sy.com'
-  ).replace(/\/+$/, '');
+function fetchPinnedHttpsImage(
+  parsed: URL,
+  pinned: LookupAddress
+): Promise<{ buffer: Buffer; mime: string }> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finishError = (err: ImageFetchError) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
 
-  try {
-    const check = await fetch(`${backendBase}/api/v1/me`, {
-      method: 'GET',
-      headers: { Authorization: authHeader },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000)
+    const pinnedLookup = (
+      _hostname: string,
+      options: LookupOptions,
+      callback: (
+        err: NodeJS.ErrnoException | null,
+        address: string | LookupAddress[],
+        family?: number
+      ) => void
+    ) => {
+      if (options?.all) {
+        callback(null, [{ address: pinned.address, family: pinned.family }]);
+      } else {
+        callback(null, pinned.address, pinned.family);
+      }
+    };
+
+    const req = https.request(
+      {
+        protocol: 'https:',
+        hostname: parsed.hostname,
+        port: parsed.port ? Number(parsed.port) : 443,
+        path: `${parsed.pathname}${parsed.search}`,
+        method: 'GET',
+        servername: parsed.hostname,
+        lookup: pinnedLookup,
+        headers: {
+          'User-Agent': 'AAMS-ImageFetcher/1.0',
+          Accept: 'image/png,image/jpeg,image/webp,image/gif'
+        },
+        timeout: FETCH_TIMEOUT_MS
+      },
+      (res) => {
+        const statusCode = res.statusCode ?? 0;
+        // Never follow redirects automatically (prevents SSRF redirect bypasses)
+        if (statusCode >= 300 && statusCode < 400) {
+          res.destroy();
+          finishError(new ImageFetchError('إعادة التوجيه غير مسموح بها لهذا الرابط', 400));
+          return;
+        }
+        if (statusCode < 200 || statusCode >= 300) {
+          res.destroy();
+          finishError(new ImageFetchError('تعذر جلب الصورة من الرابط المحدد', 422));
+          return;
+        }
+
+        const rawContentType = String(res.headers['content-type'] || '');
+        const mime = rawContentType.split(';')[0].trim().toLowerCase();
+        if (!ALLOWED_IMAGE_MIMES.has(mime)) {
+          res.destroy();
+          finishError(new ImageFetchError('نوع الصورة غير مدعوم أو غير مسموح به', 415));
+          return;
+        }
+
+        const contentLengthHeader = res.headers['content-length'];
+        if (contentLengthHeader) {
+          const declaredLen = Number(contentLengthHeader);
+          if (Number.isFinite(declaredLen) && declaredLen > MAX_IMAGE_BYTES) {
+            res.destroy();
+            finishError(new ImageFetchError('حجم الصورة يتجاوز 10 ميجابايت', 413));
+            return;
+          }
+        }
+
+        const chunks: Buffer[] = [];
+        let totalBytes = 0;
+
+        res.on('data', (chunk: Buffer | string) => {
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          totalBytes += buf.length;
+          if (totalBytes > MAX_IMAGE_BYTES) {
+            req.destroy();
+            res.destroy();
+            finishError(new ImageFetchError('حجم الصورة يتجاوز 10 ميجابايت', 413));
+            return;
+          }
+          chunks.push(buf);
+        });
+
+        res.on('end', () => {
+          if (settled) return;
+          settled = true;
+          resolve({ buffer: Buffer.concat(chunks, totalBytes), mime });
+        });
+
+        res.on('error', () => {
+          finishError(new ImageFetchError('فشل تحميل الصورة من الرابط الخارجي', 500));
+        });
+      }
+    );
+
+    req.on('timeout', () => {
+      req.destroy();
+      finishError(new ImageFetchError('انتهت مهلة تحميل الصورة من الرابط الخارجي', 504));
     });
-    return check.ok;
-  } catch {
-    return false;
-  }
+
+    req.on('error', () => {
+      finishError(new ImageFetchError('فشل تحميل الصورة من الرابط الخارجي', 500));
+    });
+
+    req.end();
+  });
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const authenticated = await verifyCallerAuth(req);
+    const authenticated = await verifyAdminApiCaller(req);
     if (!authenticated) {
       return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401 });
     }
@@ -75,7 +188,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'رابط غير صالح' }, { status: 400 });
     }
 
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.username ||
+      parsed.password ||
+      (parsed.port && parsed.port !== '443')
+    ) {
       return NextResponse.json({ error: 'يُسمح فقط بروابط HTTPS العامة للصور' }, { status: 400 });
     }
 
@@ -89,44 +207,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'رابط غير مسموح به' }, { status: 400 });
     }
 
-    // Resolve DNS and block any private/loopback/metadata IPs
+    // Resolve DNS once, block any private/loopback/metadata IPs, and pin the resolved IP
     const records = await dns.lookup(host, { all: true }).catch(() => []);
     if (!records.length || records.some((r) => isPrivateOrReservedIP(r.address))) {
       return NextResponse.json({ error: 'رابط غير مسموح به' }, { status: 400 });
     }
 
-    const res = await fetch(parsed.toString(), {
-      headers: {
-        'User-Agent': 'AAMS-ImageFetcher/1.0',
-        Accept: 'image/*'
-      },
-      redirect: 'error',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(10000)
-    });
-
-    if (!res.ok) {
-      return NextResponse.json({ error: 'تعذر جلب الصورة من الرابط المحدد' }, { status: 422 });
-    }
-
-    const contentType = (res.headers.get('content-type') || '').toLowerCase();
-    if (!contentType.startsWith('image/')) {
-      return NextResponse.json({ error: 'الرابط لا يشير إلى ملف صورة صالح' }, { status: 415 });
-    }
-
-    const arrayBuffer = await res.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    if (buffer.length > 10 * 1024 * 1024) {
-      return NextResponse.json({ error: 'حجم الصورة يتجاوز 10 ميجابايت' }, { status: 413 });
-    }
-
+    const { buffer, mime } = await fetchPinnedHttpsImage(parsed, records[0]);
     const base64 = buffer.toString('base64');
-    const mime = contentType.split(';')[0];
     const dataUrl = `data:${mime};base64,${base64}`;
 
     return NextResponse.json({ dataUrl, mime });
-  } catch {
+  } catch (err) {
+    if (err instanceof ImageFetchError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     return NextResponse.json({ error: 'فشل تحميل الصورة من الرابط الخارجي' }, { status: 500 });
   }
 }

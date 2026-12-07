@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isKerd2syHost, normalizeRequestHost, setLoginCookies } from '@/lib/server/sso-handoff';
+import {
+  isKerd2syHost,
+  normalizeRequestHost,
+  setLoginCookies,
+  SHARED_COOKIE_ROOT
+} from '@/lib/server/sso-handoff';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,11 +45,21 @@ async function proxyRequest(req: NextRequest, context: { params: Promise<{ path:
     'accept',
     'cookie',
     'x-branch-id',
-    'x-request-id'
+    'x-request-id',
+    'cf-connecting-ip',
+    'x-forwarded-for',
+    'x-real-ip'
   ];
   for (const name of forwardHeaders) {
     const val = req.headers.get(name);
     if (val) headers.set(name, val);
+  }
+
+  if (!headers.has('authorization')) {
+    const cookieToken = req.cookies.get('aams_access_token')?.value?.trim();
+    if (cookieToken) {
+      headers.set('authorization', `Bearer ${cookieToken}`);
+    }
   }
 
   const method = req.method.toUpperCase();
@@ -103,6 +118,15 @@ async function proxyRequest(req: NextRequest, context: { params: Promise<{ path:
           reqHost,
           isHttps
         );
+        const cookieDomain = isKerd2syHost(reqHost) ? SHARED_COOKIE_ROOT : undefined;
+        response.cookies.set('aams_access_token', json.access_token.trim(), {
+          httpOnly: true,
+          sameSite: 'lax',
+          path: '/',
+          secure: process.env.NODE_ENV === 'production' || isHttps,
+          maxAge: 604800,
+          ...(cookieDomain ? { domain: cookieDomain } : {})
+        });
       }
 
       return response;

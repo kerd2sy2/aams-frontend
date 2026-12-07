@@ -6,6 +6,63 @@ import type { EmployeeLocation, GatheringZone } from '@/types/aams';
 export const TAIF_CENTER: [number, number] = [21.2854, 40.4222];
 export const DEFAULT_ZOOM = 12;
 
+/** Maximum age (ms) of last GPS ping to consider a driver actively online (mobile pings every 20s). */
+export const LIVE_LOCATION_STALE_MS = 2 * 60 * 1000;
+
+export interface LocationFreshness {
+  hasGps: boolean;
+  isLiveOnline: boolean;
+  isDisconnected: boolean;
+  ageMs: number;
+  ageLabelAr: string;
+}
+
+export function formatElapsedAr(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return '';
+  const mins = Math.floor(ms / 60_000);
+  if (mins < 1) return 'أقل من دقيقة';
+  const hrs = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  if (hrs === 0) return `${mins} د`;
+  if (remMins === 0) return `${hrs} س`;
+  return `${hrs} س ${remMins} د`;
+}
+
+export function getLocationFreshness(
+  emp: EmployeeLocation,
+  nowMs: number = Date.now()
+): LocationFreshness {
+  const hasGps = Boolean(emp.latitude && emp.longitude);
+  if (!hasGps || !emp.last_location_at) {
+    return {
+      hasGps,
+      isLiveOnline: false,
+      isDisconnected: hasGps,
+      ageMs: Number.POSITIVE_INFINITY,
+      ageLabelAr: ''
+    };
+  }
+  const lastMs = new Date(emp.last_location_at).getTime();
+  if (Number.isNaN(lastMs)) {
+    return {
+      hasGps,
+      isLiveOnline: false,
+      isDisconnected: true,
+      ageMs: Number.POSITIVE_INFINITY,
+      ageLabelAr: ''
+    };
+  }
+  const ageMs = Math.max(0, nowMs - lastMs);
+  const isLiveOnline = ageMs <= LIVE_LOCATION_STALE_MS;
+  return {
+    hasGps,
+    isLiveOnline,
+    isDisconnected: !isLiveOnline,
+    ageMs,
+    ageLabelAr: formatElapsedAr(ageMs)
+  };
+}
+
 /**
  * Resolves avatar URLs to the correct backend host or generates a fallback avatar.
  */
@@ -60,16 +117,41 @@ export interface DelegateMarkerStyle {
   badgeText: string;
   statusLabel: string;
   isSuspicious: boolean;
+  isLiveOnline: boolean;
+  isDisconnected: boolean;
 }
 
-export function getDelegateMarkerStyle(emp: EmployeeLocation): DelegateMarkerStyle {
+export function getDelegateMarkerStyle(
+  emp: EmployeeLocation,
+  nowMs: number = Date.now()
+): DelegateMarkerStyle {
   const isActive = emp.is_shift_active;
   const isSuspicious = Boolean(emp.is_vpn || emp.is_mock_location || emp.out_of_zone);
+  const { isLiveOnline, isDisconnected } = getLocationFreshness(emp, nowMs);
 
-  let ringColor = isActive ? '#10b981' : '#64748b';
-  let badgeBg = isActive ? '#ecfdf5' : '#f1f5f9';
-  let badgeText = isActive ? '#059669' : '#475569';
-  let statusLabel = isActive ? 'شفت نشط' : 'خارج الشفت';
+  let ringColor = '#64748b';
+  let badgeBg = '#f1f5f9';
+  let badgeText = '#475569';
+  let statusLabel = 'خارج الشفت';
+
+  if (isActive) {
+    if (isLiveOnline) {
+      ringColor = '#10b981';
+      badgeBg = '#ecfdf5';
+      badgeText = '#059669';
+      statusLabel = 'متصل الآن';
+    } else {
+      ringColor = '#f59e0b';
+      badgeBg = '#fffbeb';
+      badgeText = '#b45309';
+      statusLabel = 'انقطع الاتصال';
+    }
+  } else if (isLiveOnline) {
+    ringColor = '#0284c7';
+    badgeBg = '#e0f2fe';
+    badgeText = '#0369a1';
+    statusLabel = 'خارج الشفت (متصل)';
+  }
 
   if (isSuspicious) {
     ringColor = '#ef4444';
@@ -80,7 +162,7 @@ export function getDelegateMarkerStyle(emp: EmployeeLocation): DelegateMarkerSty
     else if (emp.out_of_zone) statusLabel = 'خارج الطائف';
   }
 
-  return { ringColor, badgeBg, badgeText, statusLabel, isSuspicious };
+  return { ringColor, badgeBg, badgeText, statusLabel, isSuspicious, isLiveOnline, isDisconnected };
 }
 
 export function buildDelegateMarkerHtml(
@@ -187,9 +269,11 @@ export function buildDelegatePopupHtml(
   lng: number,
   safeAvatar: string,
   _fallbackAvatar: string,
-  style: DelegateMarkerStyle
+  style: DelegateMarkerStyle,
+  nowMs: number = Date.now()
 ): string {
-  const { ringColor, badgeBg, badgeText, statusLabel, isSuspicious } = style;
+  const { ringColor, badgeBg, badgeText, statusLabel, isSuspicious, isLiveOnline } = style;
+  const freshness = getLocationFreshness(emp, nowMs);
   const phoneDisplay = emp.phone || emp.employee_number || '';
   const waUrl = phoneDisplay
     ? getWhatsAppURL(phoneDisplay, `السلام عليكم يا ${emp.name || ''}`)
@@ -210,8 +294,11 @@ export function buildDelegatePopupHtml(
   const escapedDistance = emp.distance_from_taif_km
     ? `${escapeHtml(String(emp.distance_from_taif_km))} كم`
     : 'أكثر من 45 كم';
-  const onlineDuration = emp.is_shift_active ? formatShiftOnlineDuration(emp.shift_started_at) : '';
+  const onlineDuration =
+    emp.is_shift_active && isLiveOnline ? formatShiftOnlineDuration(emp.shift_started_at) : '';
   const escapedOnlineDuration = onlineDuration ? escapeHtml(onlineDuration) : '';
+  const escapedOfflineAgo =
+    !isLiveOnline && freshness.ageLabelAr ? escapeHtml(freshness.ageLabelAr) : '';
   const escapedLastSeen = emp.last_location_at
     ? escapeHtml(
         new Date(emp.last_location_at).toLocaleTimeString('ar-SA', {
@@ -240,7 +327,7 @@ export function buildDelegatePopupHtml(
                     ${escapedStatusLabel}
                   </span>
                   ${escapedOnlineDuration ? `<span style="font-size: 10.5px; font-weight: 700; background: #ecfdf5; color: #047857; padding: 1px 6px; border-radius: 6px;">متصل منذ ${escapedOnlineDuration}</span>` : ''}
-                  </span>
+                  ${escapedOfflineAgo ? `<span style="font-size: 10.5px; font-weight: 700; background: #fffbeb; color: #b45309; padding: 1px 6px; border-radius: 6px;">آخر ظهور منذ ${escapedOfflineAgo}</span>` : ''}
                   ${escapedBranchName ? `<span style="font-size: 11px; color: #64748b;">${escapedBranchName}</span>` : ''}
                 </div>
               </div>
@@ -285,6 +372,13 @@ export function buildDelegatePopupHtml(
                   ${emp.is_mock_location ? `<span style="font-size: 11px; color: #b91c1c; font-weight: 600;">• استخدام تطبيق موقع وهمي (Fake GPS)</span>` : ''}
                   ${emp.out_of_zone ? `<span style="font-size: 11px; color: #b91c1c; font-weight: 600;">• خارج نطاق الطائف (${escapedDistance})</span>` : ''}
                 </div>`
+                  : ''
+              }
+              ${
+                !isLiveOnline && emp.is_shift_active
+                  ? `<div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 6px 8px; margin-top: 4px; font-size: 11px; color: #b45309; font-weight: 700;">
+                      انقطع تحديث الموقع${escapedOfflineAgo ? ` منذ ${escapedOfflineAgo}` : ''} — قد يكون الإنترنت أو الموقع مغلقاً
+                    </div>`
                   : ''
               }
               ${

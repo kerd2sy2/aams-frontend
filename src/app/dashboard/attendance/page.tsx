@@ -109,12 +109,13 @@ export default function AttendancePage() {
   const stats = useMemo(() => {
     const total = allDrivers.length;
     const present = allDrivers.filter((e) => e.status === 'present').length;
-    const absent = total - present;
+    const pending = allDrivers.filter((e) => e.status === 'pending_shift').length;
+    const absent = Math.max(0, total - present - pending);
     const autoActive = allDrivers.filter(
       (e) => e.status === 'present' && e.has_work_session
     ).length;
     const rate = total > 0 ? Math.round((present / total) * 100) : 0;
-    return { total, present, absent, autoActive, rate };
+    return { total, present, pending, absent, autoActive, rate };
   }, [allDrivers]);
 
   const filteredDrivers = useMemo(() => {
@@ -122,8 +123,10 @@ export default function AttendancePage() {
 
     if (activeTab === 'present') {
       list = list.filter((e) => e.status === 'present');
+    } else if (activeTab === 'pending') {
+      list = list.filter((e) => e.status === 'pending_shift');
     } else if (activeTab === 'absent') {
-      list = list.filter((e) => e.status !== 'present');
+      list = list.filter((e) => e.status !== 'present' && e.status !== 'pending_shift');
     }
 
     if (searchQuery.trim()) {
@@ -146,7 +149,7 @@ export default function AttendancePage() {
 
   const openReasonSheet = (emp: AttendanceInfo) => {
     setEditingEmp(emp);
-    setEditStatus(emp.status || 'absent');
+    setEditStatus(!emp.status || emp.status === 'pending_shift' ? 'absent' : emp.status);
     setEditNote(emp.note || '');
   };
 

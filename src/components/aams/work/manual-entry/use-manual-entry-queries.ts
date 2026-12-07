@@ -38,7 +38,7 @@ export function useManualEntryQueries({
   rosterFilter,
   localAbsentDays
 }: UseManualEntryQueriesParams) {
-  // Expected date keys for the selected month up to operational YESTERDAY (10:00 AM Riyadh cutoff)
+  // Expected date keys for the selected month up to operational YESTERDAY (06:00 AM Riyadh cutoff)
   const expectedDateKeys = useMemo(() => {
     const [y, m] = selectedMonth.split('-').map(Number);
     if (!y || !m) return [] as string[];

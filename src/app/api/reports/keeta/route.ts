@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyAdminApiCaller } from '@/lib/aams/server-auth';
+import { verifyReportsApiCaller } from '@/lib/aams/server-auth';
+import { z } from 'zod';
 import fs from 'fs';
 import path from 'path';
 
@@ -36,6 +37,83 @@ export interface KeetaReportBatch {
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'keeta_reports_db.json');
+const MAX_BODY_BYTES = 5 * 1024 * 1024; // 5MB
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const finiteNumber = z.coerce
+  .number()
+  .refine((n) => Number.isFinite(n), 'Invalid number')
+  .default(0);
+
+const keetaCaptainSchema = z.object({
+  date: z.string().max(32).optional().default(''),
+  driverId: z.string().trim().min(1).max(128),
+  driverNameEn: z.string().max(256).optional().default(''),
+  driverNameAr: z.string().max(256).optional(),
+  vehicleType: z.string().max(64).optional().default(''),
+  onlineDurationStr: z.string().max(64).optional().default(''),
+  peakHoursStr: z.string().max(64).optional().default(''),
+  acceptedTasks: finiteNumber,
+  deliveredTasks: finiteNumber,
+  rejectedTasks: finiteNumber,
+  punctualityRate: finiteNumber,
+  avgDeliveryDurationMinutes: finiteNumber,
+  delayedTasks: finiteNumber,
+  veryDelayedTasks: finiteNumber,
+  avatar: z.string().max(2048).optional(),
+  mobile: z.string().max(64).optional()
+});
+
+const keetaPostSchema = z.object({
+  fileName: z.string().trim().max(255).optional(),
+  reportDate: z.string().trim().regex(DATE_RE).optional(),
+  records: z.array(keetaCaptainSchema).min(1).max(20_000)
+});
+
+async function readJsonWithLimit(request: NextRequest, maxBytes: number): Promise<unknown> {
+  const contentLength = request.headers.get('content-length');
+  if (contentLength && Number(contentLength) > maxBytes) {
+    throw new Error('PAYLOAD_TOO_LARGE');
+  }
+  const reader = request.body?.getReader();
+  if (!reader) {
+    throw new Error('EMPTY_BODY');
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error('PAYLOAD_TOO_LARGE');
+      }
+      chunks.push(value);
+    }
+  }
+  const merged = Buffer.concat(chunks, total).toString('utf-8');
+  return JSON.parse(merged);
+}
+
+function atomicWriteJson(filePath: string, data: unknown) {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  const tmpFile = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  try {
+    fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), 'utf-8');
+    fs.renameSync(tmpFile, filePath);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+    } catch {
+      // ignore cleanup error
+    }
+    throw err;
+  }
+}
 
 function ensureDbFile(): KeetaReportBatch[] {
   try {
@@ -43,7 +121,7 @@ function ensureDbFile(): KeetaReportBatch[] {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     if (!fs.existsSync(DB_FILE)) {
-      fs.writeFileSync(DB_FILE, JSON.stringify([]), 'utf-8');
+      atomicWriteJson(DB_FILE, []);
       return [];
     }
     const content = fs.readFileSync(DB_FILE, 'utf-8');
@@ -55,16 +133,14 @@ function ensureDbFile(): KeetaReportBatch[] {
 }
 
 function saveDb(batches: KeetaReportBatch[]) {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  fs.writeFileSync(DB_FILE, JSON.stringify(batches, null, 2), 'utf-8');
+  atomicWriteJson(DB_FILE, batches);
 }
 
 // GET: list batches, or get records filtered by date
 export async function GET(request: NextRequest) {
-  if (!(await verifyAdminApiCaller(request))) {
-    return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401 });
+  const auth = await verifyReportsApiCaller(request, false);
+  if (!auth.ok) {
+    return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: auth.status });
   }
   const { searchParams } = request.nextUrl;
   const date = searchParams.get('date');
@@ -135,32 +211,37 @@ export async function GET(request: NextRequest) {
 
 // POST: Save new Keeta report batch
 export async function POST(request: NextRequest) {
-  if (!(await verifyAdminApiCaller(request))) {
-    return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401 });
+  const auth = await verifyReportsApiCaller(request, true);
+  if (!auth.ok) {
+    return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: auth.status });
   }
   try {
-    const body = await request.json();
-    const { fileName, reportDate, records } = body;
-
-    if (!Array.isArray(records) || records.length === 0) {
-      return NextResponse.json({ error: 'قائمة كباتن التقرير فارغة' }, { status: 400 });
+    let rawBody: unknown;
+    try {
+      rawBody = await readJsonWithLimit(request, MAX_BODY_BYTES);
+    } catch (err) {
+      if (err instanceof Error && err.message === 'PAYLOAD_TOO_LARGE') {
+        return NextResponse.json(
+          { error: 'حجم البيانات يتجاوز الحد المسموح (5 ميجابايت)' },
+          { status: 413 }
+        );
+      }
+      return NextResponse.json({ error: 'بيانات JSON غير صالحة' }, { status: 400 });
     }
 
-    const batches = ensureDbFile();
-    const dateStr = reportDate || records[0]?.date || new Date().toISOString().split('T')[0];
+    const parsed = keetaPostSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'صيغة بيانات التقرير غير صالحة' }, { status: 400 });
+    }
 
-    const totalAccepted = records.reduce(
-      (sum: number, r: any) => sum + (Number(r.acceptedTasks) || 0),
-      0
-    );
-    const totalDelivered = records.reduce(
-      (sum: number, r: any) => sum + (Number(r.deliveredTasks) || 0),
-      0
-    );
-    const totalDelayed = records.reduce(
-      (sum: number, r: any) => sum + (Number(r.delayedTasks) || 0),
-      0
-    );
+    const { fileName, reportDate, records } = parsed.data;
+    const batches = ensureDbFile();
+    const fallbackRecordDate = DATE_RE.test(records[0]?.date || '') ? records[0].date : '';
+    const dateStr = reportDate || fallbackRecordDate || new Date().toISOString().split('T')[0];
+
+    const totalAccepted = records.reduce((sum, r) => sum + r.acceptedTasks, 0);
+    const totalDelivered = records.reduce((sum, r) => sum + r.deliveredTasks, 0);
+    const totalDelayed = records.reduce((sum, r) => sum + r.delayedTasks, 0);
 
     const newBatch: KeetaReportBatch = {
       id: `keeta_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
@@ -171,7 +252,7 @@ export async function POST(request: NextRequest) {
       totalAccepted,
       totalDelivered,
       totalDelayed,
-      records: records.map((r: any) => ({
+      records: records.map((r) => ({
         ...r,
         date: dateStr
       }))
@@ -192,7 +273,7 @@ export async function POST(request: NextRequest) {
       totalCaptains: newBatch.totalCaptains,
       totalDelivered: newBatch.totalDelivered
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Failed to save keeta report batch:', err);
     return NextResponse.json({ error: 'فشل في حفظ تقرير كيتا' }, { status: 500 });
   }
@@ -200,22 +281,29 @@ export async function POST(request: NextRequest) {
 
 // DELETE: Delete a batch or delete records for a date
 export async function DELETE(request: NextRequest) {
-  if (!(await verifyAdminApiCaller(request))) {
-    return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401 });
+  const auth = await verifyReportsApiCaller(request, true);
+  if (!auth.ok) {
+    return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: auth.status });
   }
   const { searchParams } = request.nextUrl;
-  const batchId = searchParams.get('id');
-  const date = searchParams.get('date');
+  const batchId = searchParams.get('id')?.trim();
+  const date = searchParams.get('date')?.trim();
 
   let batches = ensureDbFile();
 
   if (batchId) {
+    if (batchId.length > 128) {
+      return NextResponse.json({ error: 'معرف الشيت غير صالح' }, { status: 400 });
+    }
     batches = batches.filter((b) => b.id !== batchId);
     saveDb(batches);
     return NextResponse.json({ success: true, message: 'تم حذف شيت تقرير كيتا بنجاح' });
   }
 
   if (date) {
+    if (!DATE_RE.test(date)) {
+      return NextResponse.json({ error: 'صيغة التاريخ غير صالحة' }, { status: 400 });
+    }
     batches = batches.filter((b) => b.reportDate !== date);
     saveDb(batches);
     return NextResponse.json({ success: true, message: `تم حذف تقارير كيتا لتاريخ ${date} بنجاح` });

@@ -270,9 +270,9 @@ export function EmployeeFleetSection({
             onChange={(e) => onShiftChange(e.target.value)}
             className='w-full h-10 px-3 rounded-xl border border-input bg-background text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20'
           >
-            <option value='morning'>وردية صباحية (صبح)</option>
-            <option value='evening'>وردية مسائية (ليل)</option>
-            <option value='night'>وردية ليلية متأخرة</option>
+            <option value='morning'>وردية صباحية (6 ص – 6 م)</option>
+            <option value='evening'>وردية مسائية (12 ظ – 12 ص)</option>
+            <option value='flexible'>مرن (كيتا)</option>
           </select>
         </div>
       </div>

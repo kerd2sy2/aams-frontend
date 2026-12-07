@@ -191,6 +191,33 @@ export const OPERATIONS_PERMISSION_GROUPS: PermissionGroup[] = [
     ]
   },
   {
+    group: 'grocery',
+    label: 'حساب البقالة',
+    shortLabel: 'البقالة',
+    description:
+      'دفتر حساب البقالة المستقل عن العهدة — تسجيل مسحوبات البضاعة والمدفوعات مع صور البضاعة',
+    scope: 'app',
+    section: 'operations',
+    permissions: [
+      {
+        key: 'grocery.access',
+        label: 'الوصول لحساب البقالة (سحب ودفع)',
+        description:
+          'إظهار زر حساب البقالة في الملف الشخصي وتسجيل سحب البضاعة مع الصورة أو الدفع للبقال.',
+        scope: 'app',
+        level: 'create'
+      },
+      {
+        key: 'grocery.manage',
+        label: 'إدارة حساب البقالة (تعديل وحذف)',
+        description: 'صلاحية كاملة لتعديل وحذف حركات حساب البقالة ومتابعة الرصيد المستحق.',
+        scope: 'app',
+        level: 'manage',
+        note: 'تتيح تعديل وحذف قيود البقالة المسجلة.'
+      }
+    ]
+  },
+  {
     group: 'fleet',
     label: 'الأسطول والمركبات والوقود',
     shortLabel: 'الأسطول والوقود',

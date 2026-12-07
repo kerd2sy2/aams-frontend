@@ -14,6 +14,7 @@ import {
   buildDelegatePopupHtml,
   buildGatheringPopupHtml,
   getDelegateMarkerStyle,
+  getLocationFreshness,
   getSafeAvatarUrl
 } from '@/components/aams/delegate-map-html';
 import type { DelegateShiftFilter } from '@/components/aams/delegate-map-controls';
@@ -72,10 +73,16 @@ export default function DelegateMap({
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [tileMode, setTileMode] = useState<MapTileMode>('streets');
   const [mapReady, setMapReady] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [activeRoute, setActiveRoute] = useState<{
     empName: string;
     data: ShiftRouteResponse;
   } | null>(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const filteredEmployees = useMemo(() => {
     return employees.filter((emp) => {
@@ -103,12 +110,12 @@ export default function DelegateMap({
     const withGps = employees.filter((e) => e.latitude && e.longitude).length;
     const activeShift = employees.filter((e) => e.is_shift_active).length;
     const activeWithGps = employees.filter(
-      (e) => e.is_shift_active && e.latitude && e.longitude
+      (e) => e.is_shift_active && getLocationFreshness(e, nowMs).isLiveOnline
     ).length;
     const suspiciousCount = employees.filter((e) => e.is_vpn || e.is_mock_location).length;
     const outOfZoneCount = employees.filter((e) => e.out_of_zone).length;
     return { total, withGps, activeShift, activeWithGps, suspiciousCount, outOfZoneCount };
-  }, [employees]);
+  }, [employees, nowMs]);
 
   const loadDelegateRoute = useCallback(async (emp: EmployeeLocation) => {
     try {
@@ -237,7 +244,7 @@ export default function DelegateMap({
         const lat = emp.latitude;
         const lng = emp.longitude;
         validCoords.push([lat, lng]);
-        const style = getDelegateMarkerStyle(emp);
+        const style = getDelegateMarkerStyle(emp, nowMs);
         const safeAvatar = getSafeAvatarUrl(emp.personal_image, emp.name);
         const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(emp.name)}&background=0284c7&color=ffffff&bold=true&size=128&rounded=true`;
 
@@ -250,10 +257,13 @@ export default function DelegateMap({
         });
 
         const marker = L.marker([lat, lng], { icon: customIcon });
-        marker.bindPopup(buildDelegatePopupHtml(emp, lat, lng, safeAvatar, fallbackAvatar, style), {
-          maxWidth: 300,
-          className: 'delegate-leaflet-popup'
-        });
+        marker.bindPopup(
+          buildDelegatePopupHtml(emp, lat, lng, safeAvatar, fallbackAvatar, style, nowMs),
+          {
+            maxWidth: 300,
+            className: 'delegate-leaflet-popup'
+          }
+        );
         marker.on('click', () => {
           setSelectedEmpId(emp.id);
           mapInstanceRef.current?.flyTo([lat, lng], 17, { duration: 0.9 });
@@ -274,7 +284,7 @@ export default function DelegateMap({
       }
     }
     void updateMarkers();
-  }, [mapReady, filteredEmployees]);
+  }, [mapReady, filteredEmployees, nowMs]);
 
   // Draw Gathering Zones
   useEffect(() => {
@@ -379,6 +389,7 @@ export default function DelegateMap({
           }
           onRefresh={onRefresh}
           isLoading={isLoading}
+          nowMs={nowMs}
           onCollapse={() => setSidebarOpen(false)}
         />
       )}

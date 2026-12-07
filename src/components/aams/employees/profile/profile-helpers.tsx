@@ -106,7 +106,7 @@ export function getRoleLabel(jobRole?: string) {
 }
 
 export function getShiftLabel(shift?: string) {
-  if (shift === 'evening') return 'مسائي';
-  if (shift === 'night') return 'ليلي';
-  return 'صباحي';
+  if (shift === 'flexible') return 'مرن (كيتا)';
+  if (shift === 'evening' || shift === 'night') return 'مسائي (12 ظ – 12 ص)';
+  return 'صباحي (6 ص – 6 م)';
 }

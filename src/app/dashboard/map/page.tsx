@@ -34,8 +34,8 @@ export default function LiveDelegatesMapPage() {
   } = useQuery<EmployeeLocation[]>({
     queryKey: ['employee-locations', selectedBranchId],
     queryFn: () => employeeApi.getLocations(selectedBranchId || undefined),
-    refetchInterval: 25_000,
-    staleTime: 10_000
+    refetchInterval: 15_000,
+    staleTime: 5_000
   });
 
   const { data: gatherings = [], refetch: refetchGatherings } = useQuery<GatheringZone[]>({

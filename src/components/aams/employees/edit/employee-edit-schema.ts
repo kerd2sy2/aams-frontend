@@ -24,9 +24,9 @@ export const JOB_ROLE_OPTIONS = [
 ] as const;
 
 export const SHIFT_OPTIONS = [
-  { value: 'morning', label: 'صباحي' },
-  { value: 'evening', label: 'مسائي' },
-  { value: 'night', label: 'ليلي' }
+  { value: 'morning', label: 'صباحي (6 ص – 6 م)' },
+  { value: 'evening', label: 'مسائي (12 ظ – 12 ص)' },
+  { value: 'flexible', label: 'مرن (كيتا)' }
 ] as const;
 
 export const APP_TYPE_OPTIONS = [

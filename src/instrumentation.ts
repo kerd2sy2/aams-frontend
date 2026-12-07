@@ -7,11 +7,11 @@ const sentryOptions: Sentry.NodeOptions | Sentry.EdgeOptions = {
   // Enable Spotlight in development
   spotlight: process.env.NODE_ENV === 'development',
 
-  // Adds request headers and IP for users, for more info visit
-  sendDefaultPii: true,
+  // Do not send default PII (request headers, user IPs, etc.)
+  sendDefaultPii: false,
 
   // Adjust this value in production, or use tracesSampler for greater control
-  tracesSampleRate: 1,
+  tracesSampleRate: 0.15,
 
   // Setting this option to true will print useful information to the console while you're setting up Sentry.
   debug: false

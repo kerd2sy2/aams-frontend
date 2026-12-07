@@ -2,6 +2,56 @@ import axios from 'axios';
 import { clearAuth } from './auth';
 import { logError } from './error-logger';
 
+const SENSITIVE_KEY_RE =
+  /token|password|passwd|secret|authorization|national_id|nationalid|iban|phone|mobile|cookie|otp|pin|responseData/i;
+
+function redactSensitiveString(input: string): string {
+  return input
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')
+    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[REDACTED_JWT]')
+    .replace(
+      /([?&](?:token|access_token|refresh_token|password|authorization|national_id|iban|phone)=)[^&#\s]+/gi,
+      '$1[REDACTED]'
+    )
+    .replace(
+      /("(?:token|access_token|refresh_token|password|passwd|secret|authorization|national_id|iban|phone|mobile|otp|pin)"\s*:\s*)"[^"]*"/gi,
+      '$1"[REDACTED]"'
+    );
+}
+
+function redactSensitiveData(value: unknown, depth = 0): unknown {
+  if (depth > 6 || value === null || value === undefined) return value;
+  if (typeof value === 'string') return redactSensitiveString(value);
+  if (typeof value !== 'object') return value;
+
+  if (Array.isArray(value)) {
+    return value.slice(0, 20).map((item) => redactSensitiveData(item, depth + 1));
+  }
+
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (SENSITIVE_KEY_RE.test(k)) {
+      out[k] = '[REDACTED]';
+    } else {
+      out[k] = redactSensitiveData(v, depth + 1);
+    }
+  }
+  return out;
+}
+
+function serializeRedactedResponseData(data: unknown): string {
+  if (data === null || data === undefined) return '';
+  try {
+    const raw =
+      typeof data === 'object'
+        ? JSON.stringify(redactSensitiveData(data))
+        : redactSensitiveString(String(data));
+    return raw.length > 500 ? `${raw.slice(0, 500)}...[TRUNCATED]` : raw;
+  } catch {
+    return '[UNSERIALIZABLE_RESPONSE]';
+  }
+}
+
 export const apiClient = axios.create({
   baseURL: '/api/v1',
   headers: {
@@ -67,12 +117,12 @@ apiClient.interceptors.response.use(
         if (status !== 401 || originalRequest?._retry) {
           logError({
             type: status >= 500 ? 'api' : 'runtime',
-            message: `[${status}] ${errorMsg}`,
-            url,
+            message: redactSensitiveString(`[${status}] ${errorMsg}`),
+            url: redactSensitiveString(url),
             method,
             status,
             statusText: error.response.statusText,
-            responseData: typeof data === 'object' ? JSON.stringify(data) : String(data || '')
+            responseData: serializeRedactedResponseData(data)
           });
         }
       } else if (error.request) {
@@ -81,16 +131,18 @@ apiClient.interceptors.response.use(
         const url = originalRequest?.url || '';
         logError({
           type: 'network',
-          message: `تعذر الاتصال بالخادم عند طلب [${method} ${url}] (السيرفر متوقف أو انقطع الاتصال)`,
-          url,
+          message: `تعذر الاتصال بالخادم عند طلب [${method} ${redactSensitiveString(url)}] (السيرفر متوقف أو انقطع الاتصال)`,
+          url: redactSensitiveString(url),
           method,
-          responseData: error.message || 'ERR_CONNECTION_REFUSED / Network Error'
+          responseData: redactSensitiveString(
+            error.message || 'ERR_CONNECTION_REFUSED / Network Error'
+          )
         });
       } else {
         logError({
           type: 'runtime',
-          message: error.message || 'خطأ غير معروف في تجهيز الطلب',
-          stack: error.stack
+          message: redactSensitiveString(error.message || 'خطأ غير معروف في تجهيز الطلب'),
+          stack: error.stack ? redactSensitiveString(error.stack) : undefined
         });
       }
     } catch {

@@ -246,9 +246,14 @@ export function useManualEntry() {
 
   const handleDateChange = (rowId: string, newDate: string) => {
     const summary = summarizeDaySessions(sessionsByDate.get(newDate));
-    setRows((prev) =>
-      prev.map((r) => {
+    setRows((prev) => {
+      const alreadyHasRowForDate = prev.some((r) => r.id !== rowId && r.date === newDate);
+      return prev.map((r) => {
         if (r.id !== rowId) return r;
+        // Adding a 2nd app/identifier row on an existing date: keep user's entered values intact
+        if (alreadyHasRowForDate) {
+          return { ...r, date: newDate };
+        }
         if (summary) {
           return {
             ...r,
@@ -267,8 +272,8 @@ export function useManualEntry() {
           application_id: selectedDefaultApp.application_id,
           application_type: selectedDefaultApp.application_type
         };
-      })
-    );
+      });
+    });
   };
 
   const handleRowIdentifierChange = (rowId: string, encodedValue: string) => {

@@ -1,10 +1,11 @@
 import type { AttendanceInfo } from '@/types/aams';
 
-export type FilterTab = 'all' | 'present' | 'absent';
+export type FilterTab = 'all' | 'present' | 'pending' | 'absent';
 
 export const STATUS_OPTIONS = [
   { value: 'present', label: 'حاضر', isPresent: true },
   { value: 'absent', label: 'غائب بدون عذر', isPresent: false },
+  { value: 'excused', label: 'غائب بعذر', isPresent: false },
   { value: 'no_shift', label: 'بدون شيفت / راحة', isPresent: false },
   { value: 'sick_with_report', label: 'مرضي بتقرير طبي', isPresent: false },
   { value: 'sick_without_report', label: 'مرضي بدون تقرير', isPresent: false },
@@ -20,7 +21,7 @@ export function getRiyadhToday(): string {
 export function getInitialAttendanceDate(): string {
   const now = new Date();
   const riyadh = new Date(now.getTime() + 3 * 60 * 60 * 1000);
-  if (riyadh.getUTCHours() < 10) {
+  if (riyadh.getUTCHours() < 6) {
     const yesterday = new Date(riyadh.getTime() - 24 * 60 * 60 * 1000);
     return yesterday.toISOString().split('T')[0];
   }
@@ -91,6 +92,20 @@ export function getStatusMeta(status: string): {
         isPresent: true,
         className:
           'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
+      };
+    case 'pending_shift':
+      return {
+        label: 'انتظار الوردية',
+        isPresent: false,
+        className:
+          'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300'
+      };
+    case 'excused':
+      return {
+        label: 'غائب بعذر',
+        isPresent: false,
+        className:
+          'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300'
       };
     case 'no_shift':
       return {

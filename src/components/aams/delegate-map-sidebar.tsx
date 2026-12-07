@@ -10,11 +10,16 @@ import {
   Users,
   Bike,
   Clock,
-  ChevronRight
+  ChevronRight,
+  WifiOff
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Branch, EmployeeLocation, GatheringZone } from '@/types/aams';
-import { formatShiftOnlineDuration, getSafeAvatarUrl } from '@/components/aams/delegate-map-html';
+import {
+  formatShiftOnlineDuration,
+  getLocationFreshness,
+  getSafeAvatarUrl
+} from '@/components/aams/delegate-map-html';
 import type {
   DelegateMapStats,
   DelegateShiftFilter
@@ -37,6 +42,7 @@ interface DelegateMapSidebarProps {
   onFocusGathering: (zone: GatheringZone) => void;
   onRefresh?: () => void;
   isLoading: boolean;
+  nowMs?: number;
   onCollapse: () => void;
 }
 
@@ -57,6 +63,7 @@ export function DelegateMapSidebar({
   onFocusGathering,
   onRefresh,
   isLoading,
+  nowMs = Date.now(),
   onCollapse
 }: DelegateMapSidebarProps) {
   return (
@@ -189,12 +196,14 @@ export function DelegateMapSidebar({
           </div>
         ) : (
           employees.map((emp) => {
-            const hasGps = Boolean(emp.latitude && emp.longitude);
+            const freshness = getLocationFreshness(emp, nowMs);
+            const { hasGps, isLiveOnline, isDisconnected, ageLabelAr } = freshness;
             const isSelected = selectedEmpId === emp.id;
             const isSuspicious = Boolean(emp.is_vpn || emp.is_mock_location);
-            const onlineStr = emp.is_shift_active
-              ? formatShiftOnlineDuration(emp.shift_started_at)
-              : '';
+            const onlineStr =
+              emp.is_shift_active && isLiveOnline
+                ? formatShiftOnlineDuration(emp.shift_started_at)
+                : '';
 
             return (
               <div
@@ -206,7 +215,9 @@ export function DelegateMapSidebar({
                     ? 'border-primary bg-primary/5 shadow-sm'
                     : isSuspicious
                       ? 'border-red-300/80 bg-red-50/40 dark:border-red-900/60 dark:bg-red-950/20'
-                      : 'border-border/70 bg-background'
+                      : emp.is_shift_active && isDisconnected
+                        ? 'border-amber-300/80 bg-amber-50/30 dark:border-amber-800/60 dark:bg-amber-950/15'
+                        : 'border-border/70 bg-background'
                 )}
               >
                 <div className='flex items-center gap-2.5'>
@@ -215,9 +226,11 @@ export function DelegateMapSidebar({
                     style={{
                       borderColor: isSuspicious
                         ? '#ef4444'
-                        : emp.is_shift_active
+                        : isLiveOnline
                           ? '#10b981'
-                          : '#94a3b8'
+                          : emp.is_shift_active
+                            ? '#f59e0b'
+                            : '#94a3b8'
                     }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -241,10 +254,15 @@ export function DelegateMapSidebar({
                           <ShieldAlert className='size-3' />
                           {emp.is_vpn ? 'VPN' : 'وهمي'}
                         </span>
-                      ) : hasGps ? (
+                      ) : isLiveOnline ? (
                         <span className='inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'>
                           <span className='size-1.5 rounded-full bg-emerald-500' />
-                          حي
+                          متصل الآن
+                        </span>
+                      ) : isDisconnected ? (
+                        <span className='inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'>
+                          <WifiOff className='size-3' />
+                          منقطع
                         </span>
                       ) : (
                         <span className='shrink-0 text-[10px] font-semibold text-muted-foreground'>
@@ -260,12 +278,17 @@ export function DelegateMapSidebar({
                           {emp.motorcycle_number}
                         </span>
                       )}
-                      {onlineStr && (
+                      {onlineStr ? (
                         <span className='inline-flex items-center gap-0.5 font-bold text-emerald-600 dark:text-emerald-400'>
                           <Clock className='size-3' />
                           {onlineStr}
                         </span>
-                      )}
+                      ) : isDisconnected && ageLabelAr ? (
+                        <span className='inline-flex items-center gap-0.5 font-bold text-amber-700 dark:text-amber-400'>
+                          <Clock className='size-3' />
+                          منذ {ageLabelAr}
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 </div>

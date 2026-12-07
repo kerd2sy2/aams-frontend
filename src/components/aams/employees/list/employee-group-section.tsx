@@ -285,12 +285,18 @@ export function EmployeeGroupSection({
                         <span
                           className={cn(
                             'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold',
-                            emp.shift === 'evening' || emp.shift === 'night'
-                              ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
-                              : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                            emp.shift === 'flexible'
+                              ? 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300'
+                              : emp.shift === 'evening' || emp.shift === 'night'
+                                ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                                : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                           )}
                         >
-                          {emp.shift === 'evening' || emp.shift === 'night' ? 'مسائي' : 'صباحي'}
+                          {emp.shift === 'flexible'
+                            ? 'مرن (كيتا)'
+                            : emp.shift === 'evening' || emp.shift === 'night'
+                              ? 'مسائي'
+                              : 'صباحي'}
                         </span>
                       </TableCell>
 

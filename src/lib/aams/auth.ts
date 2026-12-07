@@ -1,6 +1,7 @@
 'use client';
 
 import type { Admin } from '@/types/aams';
+import { getOfflineDB } from './offline-db';
 
 const ACCESS_TOKEN_KEY = 'access_token';
 const REFRESH_TOKEN_KEY = 'refresh_token';
@@ -29,10 +30,36 @@ export function setSessionCookie(active: boolean): void {
   }
 }
 
+function syncHttpOnlySession(accessToken: string, refreshToken?: string): void {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+  void fetch('/api/auth/session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    cache: 'no-store',
+    keepalive: true,
+    body: JSON.stringify({
+      access_token: accessToken,
+      ...(refreshToken ? { refresh_token: refreshToken } : {})
+    })
+  }).catch(() => {});
+}
+
+function clearHttpOnlySession(): void {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+  void fetch('/api/auth/session', {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    keepalive: true
+  }).catch(() => {});
+}
+
 export function setTokens(accessToken: string, refreshToken: string): void {
   localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
   localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
   setSessionCookie(true);
+  syncHttpOnlySession(accessToken, refreshToken);
 }
 
 export function setAdminUser(admin: Admin): void {
@@ -50,11 +77,21 @@ export function getAdminUser(): Admin | null {
 }
 
 export function clearAuth(): void {
-  localStorage.removeItem(ACCESS_TOKEN_KEY);
-  localStorage.removeItem(REFRESH_TOKEN_KEY);
-  localStorage.removeItem(ADMIN_USER_KEY);
-  localStorage.removeItem('aams_error_log');
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem(ACCESS_TOKEN_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
+    localStorage.removeItem(ADMIN_USER_KEY);
+    localStorage.removeItem('aams_error_log');
+    try {
+      void getOfflineDB()
+        .clearAll()
+        .catch(() => {});
+    } catch {
+      // Ignore IndexedDB unavailability (e.g. restricted browsing modes)
+    }
+  }
   setSessionCookie(false);
+  clearHttpOnlySession();
 }
 
 export function isAuthenticated(): boolean {

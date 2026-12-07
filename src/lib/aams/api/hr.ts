@@ -114,7 +114,10 @@ export const investigationApi = {
 
 export const attendanceApi = {
   getAttendance: async (date: string) => {
-    const res = await apiClient.get<AttendanceResponse>('/attendance', { params: { date } });
+    const cleanDate = date?.trim();
+    const res = await apiClient.get<AttendanceResponse>('/attendance', {
+      params: cleanDate ? { date: cleanDate } : undefined
+    });
     return res.data;
   },
   getMonthAttendance: async (month: string) => {
