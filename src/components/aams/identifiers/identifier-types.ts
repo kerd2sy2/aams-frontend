@@ -81,12 +81,13 @@ export function hydrateIdentifiers(
     if (codeKey) pushUnique(empsByIdentCode.get(codeKey));
     if (nameKey) pushUnique(empsByIdentCode.get(nameKey));
 
-    const linked = matchedList.map((e) => ({
-      id: e.id,
-      name: e.name,
-      phone: e.phone,
-      key_number: e.key_number
-    }));
+    const linked: Array<{ id: string; name: string; phone?: string; key_number?: string }> =
+      matchedList.map((e) => ({
+        id: e.id,
+        name: e.name,
+        phone: e.phone,
+        key_number: e.key_number
+      }));
 
     // Keep any backend-supplied primary employee if not already in linked
     if (ident.employee && !linked.some((x) => x.id === ident.employee!.id)) {
