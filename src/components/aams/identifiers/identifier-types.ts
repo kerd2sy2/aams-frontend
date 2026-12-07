@@ -35,12 +35,19 @@ export function hydrateIdentifiers(
   rawIdents: IdentifierPerformance[],
   rawEmps: Employee[]
 ): IdentifierPerformance[] {
-  const empByIdentCode = new Map<string, Employee>();
+  const empsByIdentCode = new Map<string, Employee[]>();
+  const addEmpForKey = (key: string, emp: Employee) => {
+    const clean = key.trim().toLowerCase();
+    if (!clean) return;
+    const arr = empsByIdentCode.get(clean) || [];
+    if (!arr.some((x) => x.id === emp.id)) {
+      arr.push(emp);
+      empsByIdentCode.set(clean, arr);
+    }
+  };
+
   for (const emp of rawEmps) {
-    const legacyId = String(emp.application_id || '')
-      .trim()
-      .toLowerCase();
-    if (legacyId) empByIdentCode.set(legacyId, emp);
+    if (emp.application_id) addEmpForKey(String(emp.application_id), emp);
 
     const rawAssigned = String(emp.assigned_apps || '').trim();
     if (rawAssigned.startsWith('{')) {
@@ -48,10 +55,7 @@ export function hydrateIdentifiers(
         const parsed = JSON.parse(rawAssigned);
         if (parsed && typeof parsed === 'object') {
           Object.values(parsed).forEach((val) => {
-            const clean = String(val || '')
-              .trim()
-              .toLowerCase();
-            if (clean) empByIdentCode.set(clean, emp);
+            if (val) addEmpForKey(String(val), emp);
           });
         }
       } catch {
@@ -61,26 +65,45 @@ export function hydrateIdentifiers(
   }
 
   return rawIdents.map((ident) => {
-    if (ident.employee_id) return ident;
     const codeKey = String(ident.code || ident.ninja_id || '')
       .trim()
       .toLowerCase();
     const nameKey = String(ident.name || '')
       .trim()
       .toLowerCase();
-    const matched =
-      (codeKey ? empByIdentCode.get(codeKey) : undefined) ||
-      (nameKey ? empByIdentCode.get(nameKey) : undefined);
-    if (!matched) return ident;
+
+    const matchedList: Employee[] = [];
+    const pushUnique = (list?: Employee[]) => {
+      for (const e of list || []) {
+        if (!matchedList.some((x) => x.id === e.id)) matchedList.push(e);
+      }
+    };
+    if (codeKey) pushUnique(empsByIdentCode.get(codeKey));
+    if (nameKey) pushUnique(empsByIdentCode.get(nameKey));
+
+    const linked = matchedList.map((e) => ({
+      id: e.id,
+      name: e.name,
+      phone: e.phone,
+      key_number: e.key_number
+    }));
+
+    // Keep any backend-supplied primary employee if not already in linked
+    if (ident.employee && !linked.some((x) => x.id === ident.employee!.id)) {
+      linked.unshift({
+        id: ident.employee.id,
+        name: ident.employee.name,
+        phone: ident.employee.phone,
+        key_number: ident.employee.key_number
+      });
+    }
+
+    const primary = linked[0] || null;
     return {
       ...ident,
-      employee_id: matched.id,
-      employee: {
-        id: matched.id,
-        name: matched.name,
-        phone: matched.phone,
-        key_number: matched.key_number
-      }
+      employee_id: primary ? primary.id : null,
+      employee: primary,
+      linked_employees: linked
     };
   });
 }

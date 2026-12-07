@@ -187,7 +187,9 @@ export const targetWebApi = {
       ).toUpperCase();
       const isBlocked = accStatus === 'SUSPENDED_PERM' || (!b.is_active && accStatus !== 'PRIMARY');
       const code = String(b.code || '').trim();
-      const rawApp = String(b.app_name || '').trim().toUpperCase();
+      const rawApp = String(b.app_name || '')
+        .trim()
+        .toUpperCase();
       const appUpper = rawApp.includes('KEETA')
         ? 'KEETA'
         : rawApp.includes('HUNGER') || rawApp.includes('هنجر') || rawApp.includes('هنقر')
@@ -383,28 +385,20 @@ export const targetWebApi = {
 
   linkIdentifierToEmployee: async (
     identifierId: string,
-    employeeId: string | null
+    employeeId: string | null,
+    mode: 'replace' | 'add' | 'remove' = 'replace'
   ): Promise<{ success: boolean; message?: string }> => {
-    saveLocalOverride(identifierId, {
-      employee_id: employeeId
-    });
-
-    try {
-      const res = await apiClient.patch(`/target/identifiers/${identifierId}/link-employee`, {
+    if (mode === 'replace') {
+      saveLocalOverride(identifierId, {
         employee_id: employeeId
       });
-      return res.data;
-    } catch {
-      // Fallback: update using put /target/identifiers/:id
-      try {
-        const res = await apiClient.put(`/target/identifiers/${identifierId}`, {
-          employee_id: employeeId
-        });
-        return res.data;
-      } catch {
-        return { success: true, message: 'Updated' };
-      }
     }
+
+    const res = await apiClient.patch(`/target/identifiers/${identifierId}/link-employee`, {
+      employee_id: employeeId,
+      mode
+    });
+    return res.data;
   },
 
   // 3. Drivers

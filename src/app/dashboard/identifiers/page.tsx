@@ -95,15 +95,23 @@ export default function IdentifiersPage() {
   );
 
   const driversList = useMemo(() => {
+    const alreadyLinkedIds = new Set(
+      (linkTarget?.linked_employees || (linkTarget?.employee ? [linkTarget.employee] : [])).map(
+        (e) => e.id
+      )
+    );
     const drivers = employees.filter(
-      (e) => (!e.job_role || e.job_role === 'DRIVER') && !isAbscondedOrResigned(e)
+      (e) =>
+        (!e.job_role || e.job_role === 'DRIVER') &&
+        !isAbscondedOrResigned(e) &&
+        !alreadyLinkedIds.has(e.id)
     );
     const q = delegateSearch.trim();
     if (!q) return drivers;
     return drivers.filter((e) =>
       smartMatch(q, [e.name, e.key_number, e.national_id, e.phone, e.motorcycle_number])
     );
-  }, [employees, delegateSearch]);
+  }, [employees, delegateSearch, linkTarget]);
 
   const openCreateModal = () => {
     setEditingItem(null);
@@ -219,29 +227,57 @@ export default function IdentifiersPage() {
     }
   };
 
-  const handleLinkDelegate = async (identifier: IdentifierPerformance, emp: Employee | null) => {
+  const handleLinkDelegate = async (
+    identifier: IdentifierPerformance,
+    emp: Employee | null,
+    mode: 'add' | 'remove' = 'add',
+    removeEmployeeId?: string
+  ) => {
     setLinkingId(identifier.id);
     try {
-      await targetWebApi.linkIdentifierToEmployee(identifier.id, emp ? emp.id : null);
+      const targetEmpId = mode === 'remove' ? removeEmployeeId || null : emp ? emp.id : null;
+      await targetWebApi.linkIdentifierToEmployee(identifier.id, targetEmpId, mode);
       setIdentifiers((prev) =>
-        prev.map((item) =>
-          item.id === identifier.id
-            ? {
-                ...item,
-                employee_id: emp ? emp.id : null,
-                employee: emp
-                  ? {
-                      id: emp.id,
-                      name: emp.name,
-                      key_number: emp.key_number,
-                      phone: emp.phone
-                    }
-                  : null
-              }
-            : item
-        )
+        prev.map((item) => {
+          if (item.id !== identifier.id) return item;
+          const currentLinked =
+            item.linked_employees && item.linked_employees.length > 0
+              ? [...item.linked_employees]
+              : item.employee
+                ? [item.employee]
+                : [];
+          let nextLinked = currentLinked;
+          if (mode === 'remove' && targetEmpId) {
+            nextLinked = currentLinked.filter((x) => x.id !== targetEmpId);
+          } else if (mode === 'add' && emp) {
+            if (!currentLinked.some((x) => x.id === emp.id)) {
+              nextLinked = [
+                ...currentLinked,
+                {
+                  id: emp.id,
+                  name: emp.name,
+                  key_number: emp.key_number,
+                  phone: emp.phone
+                }
+              ];
+            }
+          }
+          const primary = nextLinked[0] || null;
+          return {
+            ...item,
+            employee_id: primary ? primary.id : null,
+            employee: primary,
+            linked_employees: nextLinked
+          };
+        })
       );
-      toast.success(emp ? `تم ربط المعرّف بـ ${emp.name}` : 'تم فك ربط المعرّف');
+      toast.success(
+        mode === 'remove'
+          ? 'تم فك ربط المندوب عن المعرّف'
+          : emp
+            ? `تم إضافة ${emp.name} إلى المعرّف`
+            : 'تم التحديث'
+      );
       setLinkTarget(null);
       setDelegateSearch('');
     } catch {
@@ -393,7 +429,7 @@ export default function IdentifiersPage() {
                   setDelegateSearch('');
                   setLinkTarget(it);
                 }}
-                onUnlink={(it) => void handleLinkDelegate(it, null)}
+                onUnlink={(it, empId) => void handleLinkDelegate(it, null, 'remove', empId)}
               />
             ))}
           </div>
@@ -429,7 +465,7 @@ export default function IdentifiersPage() {
         setDelegateSearch={setDelegateSearch}
         driversList={driversList}
         linkingId={linkingId}
-        onSelectDelegate={(ident, emp) => void handleLinkDelegate(ident, emp)}
+        onSelectDelegate={(ident, emp) => void handleLinkDelegate(ident, emp, 'add')}
       />
     </PageContainer>
   );

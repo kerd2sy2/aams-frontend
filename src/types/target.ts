@@ -59,6 +59,14 @@ export interface IdentifierPerformance {
     national_id?: string;
     phone?: string;
   } | null;
+  linked_employees?: Array<{
+    id: string;
+    name: string;
+    key_number?: string;
+    employee_number?: string;
+    national_id?: string;
+    phone?: string;
+  }>;
   today_orders: number;
   week_orders: number;
   month_orders: number;

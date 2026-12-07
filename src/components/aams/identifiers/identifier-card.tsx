@@ -14,7 +14,7 @@ interface IdentifierCardProps {
   onToggleBlock: (item: IdentifierPerformance) => void;
   onEdit: (item: IdentifierPerformance) => void;
   onOpenLink: (item: IdentifierPerformance) => void;
-  onUnlink: (item: IdentifierPerformance) => void;
+  onUnlink: (item: IdentifierPerformance, employeeId?: string) => void;
 }
 
 export function IdentifierCard({
@@ -116,47 +116,68 @@ export function IdentifierCard({
         </div>
       </div>
 
-      {/* Bottom Row: Clean Linked Delegate Control */}
-      {item.employee ? (
-        <div className='flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/40 px-3 py-2'>
-          <div className='flex min-w-0 items-center gap-2'>
-            <Link2 className='size-3.5 shrink-0 text-[#e15200]' />
-            <span className='truncate text-xs font-bold text-foreground'>{item.employee.name}</span>
-            {item.employee.key_number && (
-              <span className='shrink-0 rounded-md bg-background px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground'>
-                #{item.employee.key_number}
-              </span>
-            )}
-          </div>
-          <div className='flex shrink-0 items-center gap-1'>
+      {/* Bottom Row: Multi-Driver Linked List + Add Another Driver Button */}
+      {(() => {
+        const linkedList =
+          item.linked_employees && item.linked_employees.length > 0
+            ? item.linked_employees
+            : item.employee
+              ? [item.employee]
+              : [];
+
+        if (linkedList.length === 0) {
+          return (
             <button
               type='button'
               onClick={() => onOpenLink(item)}
-              className='cursor-pointer rounded-lg px-2 py-1 text-[11px] font-bold text-[#e15200] hover:bg-[#e15200]/10 dark:text-[#ff8d4c]'
+              className='flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/90 bg-muted/20 text-xs font-bold text-muted-foreground transition-colors hover:border-[#e15200]/50 hover:bg-[#e15200]/5 hover:text-[#e15200]'
             >
-              تغيير
+              <UserPlus className='size-3.5' />
+              <span>ربط بمندوب</span>
             </button>
+          );
+        }
+
+        return (
+          <div className='flex flex-col gap-1.5'>
+            {linkedList.map((emp) => (
+              <div
+                key={emp.id}
+                className='flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/40 px-3 py-1.5'
+              >
+                <div className='flex min-w-0 items-center gap-2'>
+                  <Link2 className='size-3.5 shrink-0 text-[#e15200]' />
+                  <span className='truncate text-xs font-bold text-foreground'>{emp.name}</span>
+                  {emp.key_number && (
+                    <span className='shrink-0 rounded-md bg-background px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground'>
+                      #{emp.key_number}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type='button'
+                  disabled={linkingId === item.id}
+                  onClick={() => onUnlink(item, emp.id)}
+                  className='cursor-pointer rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
+                  title='فك ربط هذا المندوب'
+                >
+                  <Link2Off className='size-3.5' />
+                </button>
+              </div>
+            ))}
+
             <button
               type='button'
               disabled={linkingId === item.id}
-              onClick={() => onUnlink(item)}
-              className='cursor-pointer rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
-              title='فك الربط'
+              onClick={() => onOpenLink(item)}
+              className='flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/80 bg-muted/15 text-[11px] font-extrabold text-[#e15200] transition-colors hover:border-[#e15200]/60 hover:bg-[#e15200]/10 dark:text-[#ff8d4c]'
             >
-              <Link2Off className='size-3.5' />
+              <UserPlus className='size-3.5' />
+              <span>إضافة مندوب آخر ({linkedList.length})</span>
             </button>
           </div>
-        </div>
-      ) : (
-        <button
-          type='button'
-          onClick={() => onOpenLink(item)}
-          className='flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/90 bg-muted/20 text-xs font-bold text-muted-foreground transition-colors hover:border-[#e15200]/50 hover:bg-[#e15200]/5 hover:text-[#e15200]'
-        >
-          <UserPlus className='size-3.5' />
-          <span>ربط بمندوب</span>
-        </button>
-      )}
+        );
+      })()}
     </div>
   );
 }
