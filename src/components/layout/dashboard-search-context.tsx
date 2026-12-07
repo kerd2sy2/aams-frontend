@@ -7,6 +7,7 @@ import { useLocale } from './locale-provider';
 
 const ROUTE_LABELS_AR: Array<[string, string]> = [
   ['/dashboard/employees', 'الموظفين'],
+  ['/dashboard/identifiers-target', 'تارجت المعرّفات'],
   ['/dashboard/identifiers', 'المعرفات'],
   ['/dashboard/daily-report', 'التقرير اليومي'],
   ['/dashboard/reports', 'كشف الشفتات'],

@@ -32,6 +32,11 @@ export const navGroups: NavGroup[] = [
         title: 'Identifiers',
         url: '/dashboard/identifiers',
         icon: 'key'
+      },
+      {
+        title: 'تارجت المعرّفات (460)',
+        url: '/dashboard/identifiers-target',
+        icon: 'chartBar'
       }
     ]
   },

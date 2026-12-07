@@ -32,6 +32,7 @@ export const PAGE_TITLES: Record<string, PageTitleEntry> = {
     en: 'Approvals & Odometer Audits'
   },
   '/dashboard/identifiers': { ar: 'معرفات التطبيقات', en: 'App Identifiers' },
+  '/dashboard/identifiers-target': { ar: 'تارجت المعرّفات (460)', en: 'Identifiers Target (460)' },
 
   // 2. التقارير
   '/dashboard/daily-report': { ar: 'التقرير التشغيلي اليومي', en: 'Daily Operations Report' },
