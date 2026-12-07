@@ -227,7 +227,7 @@ export function IdentifierTargetDrawer({
             </section>
 
             {/* Smart Pairing Recommendations ("مين يطلع مع مين") */}
-            {item.status === 'NEEDS_DOUBLE' && (
+            {(item.status === 'NEEDS_DOUBLE' || item.status === 'AT_RISK') && (
               <section className='space-y-2.5'>
                 <h3 className='flex items-center gap-1.5 text-sm font-bold text-orange-600 dark:text-orange-400'>
                   <Sparkles className='h-4 w-4' />
