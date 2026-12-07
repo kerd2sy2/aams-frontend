@@ -25,11 +25,10 @@ import {
   List,
   RefreshCw,
   Target,
-  TrendingUp,
   Users
 } from 'lucide-react';
 
-type QuickFilter = 'ALL' | 'NEEDS_DOUBLE' | 'ON_TRACK' | 'ACHIEVED' | 'AT_RISK' | 'MULTI';
+type QuickFilter = 'ALL' | 'NEEDS_DOUBLE' | 'ACHIEVED' | 'AT_RISK' | 'MULTI';
 type ViewMode = 'cards' | 'list';
 
 function getCurrentRiyadhMonth(): string {
@@ -146,25 +145,30 @@ export default function IdentifiersTargetPage() {
     };
   }, [platformItems]);
 
-  // Final filtered items (Platform + Status + Search)
+  // Final filtered items (Platform + Status + Search), sorted descending by total_orders
   const filteredItems = useMemo(() => {
-    return platformItems.filter((item) => {
-      if (quickFilter === 'MULTI' && !item.has_multiple_drivers) return false;
-      if (quickFilter !== 'ALL' && quickFilter !== 'MULTI' && item.status !== quickFilter) {
-        return false;
-      }
-      const q = searchQuery.trim();
-      if (!q) return true;
-      const driverNames = item.drivers.map((d) => d.name).join(' ');
-      return smartMatch(q, [
-        item.name,
-        item.code,
-        item.app_name,
-        item.branch,
-        item.primary_driver_name || '',
-        driverNames
-      ]);
-    });
+    return platformItems
+      .filter((item) => {
+        if (quickFilter === 'MULTI' && !item.has_multiple_drivers) return false;
+        if (quickFilter !== 'ALL' && quickFilter !== 'MULTI' && item.status !== quickFilter) {
+          return false;
+        }
+        const q = searchQuery.trim();
+        if (!q) return true;
+        const driverNames = item.drivers.map((d) => d.name).join(' ');
+        return smartMatch(q, [
+          item.name,
+          item.code,
+          item.app_name,
+          item.branch,
+          item.primary_driver_name || '',
+          driverNames
+        ]);
+      })
+      .sort((a, b) => {
+        if (b.total_orders !== a.total_orders) return b.total_orders - a.total_orders;
+        return (a.name || '').localeCompare(b.name || '', 'ar');
+      });
   }, [platformItems, quickFilter, searchQuery]);
 
   const platformTabs: Array<{ key: AppCategory; label: string; count: number; logo: string }> = [
@@ -182,10 +186,9 @@ export default function IdentifiersTargetPage() {
 
   const statusTabs: { key: QuickFilter; label: string; count: number }[] = [
     { key: 'ALL', label: 'الكل', count: platformStats.total },
-    { key: 'NEEDS_DOUBLE', label: 'نزّل 2 مناديب الآن', count: platformStats.needsDouble },
-    { key: 'ON_TRACK', label: 'ماشي تمام', count: platformStats.onTrack },
     { key: 'ACHIEVED', label: 'حقق التارجت', count: platformStats.achieved },
-    { key: 'AT_RISK', label: 'صعب يلحق', count: platformStats.atRisk },
+    { key: 'NEEDS_DOUBLE', label: 'محتاج دعم (2 مناديب)', count: platformStats.needsDouble },
+    { key: 'AT_RISK', label: 'محتاج دعم عاجل', count: platformStats.atRisk },
     { key: 'MULTI', label: 'عليه 2+ مناديب', count: platformStats.multi }
   ];
 
@@ -414,17 +417,17 @@ export default function IdentifiersTargetPage() {
 
           <button
             type='button'
-            onClick={() => setQuickFilter('ON_TRACK')}
-            className='flex cursor-pointer flex-col gap-1 rounded-2xl border bg-card p-4 text-right transition hover:border-sky-500/50'
+            onClick={() => setQuickFilter('AT_RISK')}
+            className='flex cursor-pointer flex-col gap-1 rounded-2xl border bg-card p-4 text-right transition hover:border-rose-500/50'
           >
             <span className='flex items-center gap-1.5 text-xs font-semibold text-muted-foreground'>
-              <TrendingUp className='h-4 w-4 text-sky-500' />
-              ماشية تمام بمندوب
+              <AlertTriangle className='h-4 w-4 text-rose-500' />
+              محتاج دعم عاجل
             </span>
-            <span className='text-3xl font-black text-foreground'>{platformStats.onTrack}</span>
-            <span className='text-[11px] text-muted-foreground'>
-              متأخر: {platformStats.atRisk} حساب
+            <span className='text-3xl font-black text-rose-600 dark:text-rose-400'>
+              {platformStats.atRisk}
             </span>
+            <span className='text-[11px] text-muted-foreground'>اضغط لعرض الحسابات المتأخرة</span>
           </button>
 
           <button
