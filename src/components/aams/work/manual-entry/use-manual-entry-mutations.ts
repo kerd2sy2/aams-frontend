@@ -63,7 +63,7 @@ export function useManualEntryMutations({
       setRows((prev) =>
         prev.map((r) =>
           r.date === absenceTarget.date && selectedEmployee?.id === absenceTarget.employee.id
-            ? { ...r, notes: `غياب: ${finalReason}` }
+            ? { ...r, application_id: '', application_type: '', notes: `غياب: ${finalReason}` }
             : r
         )
       );

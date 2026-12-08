@@ -402,14 +402,20 @@ export function ManualEntryTable({
 
                       {/* 4. Identifier & App Column */}
                       <TableCell className='px-2 py-2'>
-                        <ManualIdentifierTrigger
-                          rowAppType={row.application_type}
-                          rowAppId={row.application_id}
-                          matchedOption={matchedOpt}
-                          appLabel={formatAppLabel(row.application_type)}
-                          isDifferentFromDefault={isDifferentFromDefault}
-                          onClick={() => onOpenPicker(row)}
-                        />
+                        {rowAbsentReason && !hasExisting ? (
+                          <div className='flex h-9 w-full items-center justify-center rounded-[10px] border border-dashed border-border/70 bg-muted/30 px-2.5 text-xs font-bold text-muted-foreground'>
+                            لا يوجد
+                          </div>
+                        ) : (
+                          <ManualIdentifierTrigger
+                            rowAppType={row.application_type}
+                            rowAppId={row.application_id}
+                            matchedOption={matchedOpt}
+                            appLabel={formatAppLabel(row.application_type)}
+                            isDifferentFromDefault={isDifferentFromDefault}
+                            onClick={() => onOpenPicker(row)}
+                          />
+                        )}
                       </TableCell>
 
                       <TableCell className='px-1.5 py-2 text-center'>
