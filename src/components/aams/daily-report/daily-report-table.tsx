@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import type { DailyEmployeeRow } from '@/types/aams';
-import { formatAbsentStatusAr, getAppVisual } from './daily-report-utils';
+import { classifyAbsenceCategory, formatAbsentStatusAr, getAppVisual } from './daily-report-utils';
 
 interface DailyReportTableProps {
   rows: DailyEmployeeRow[];
@@ -54,21 +54,39 @@ export function DailyReportTable({
             {rows.map((row, idx) => {
               const vis = getAppVisual(row.app_name || row.app_type);
               const absentLabel = row.is_absent ? formatAbsentStatusAr(row.absent_status) : '';
+              const absCat = row.is_absent
+                ? classifyAbsenceCategory(row.absent_status, row.absent_reason)
+                : null;
+              const rowBg =
+                absCat === 'sick'
+                  ? 'bg-amber-400/[0.12] hover:bg-amber-400/[0.18]'
+                  : absCat === 'leave'
+                    ? 'bg-emerald-500/[0.1] hover:bg-emerald-500/[0.15]'
+                    : absCat === 'absent'
+                      ? 'bg-red-500/[0.06] hover:bg-red-500/[0.1]'
+                      : 'hover:bg-muted/30';
+              const badgeTint =
+                absCat === 'sick'
+                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                  : absCat === 'leave'
+                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+                    : 'border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-300';
+              const textTint =
+                absCat === 'sick'
+                  ? 'text-amber-800 dark:text-amber-300'
+                  : absCat === 'leave'
+                    ? 'text-emerald-800 dark:text-emerald-300'
+                    : 'text-red-700 dark:text-red-300';
               return (
                 <TableRow
                   key={`${row.employee_id}-${row.is_absent ? 'absent' : row.app_type || 'none'}-${idx}`}
-                  className={cn(
-                    'transition-colors',
-                    row.is_absent ? 'bg-red-500/[0.06] hover:bg-red-500/[0.1]' : 'hover:bg-muted/30'
-                  )}
+                  className={cn('transition-colors', rowBg)}
                 >
                   <TableCell className='text-center'>
                     <span
                       className={cn(
                         'inline-flex min-w-7 items-center justify-center rounded-full px-2 py-0.5 font-mono text-xs font-black',
-                        row.is_absent
-                          ? 'bg-red-500/15 text-red-700 dark:text-red-300'
-                          : 'bg-muted text-foreground'
+                        row.is_absent ? badgeTint : 'bg-muted text-foreground'
                       )}
                     >
                       {row.key_number || '—'}
@@ -80,9 +98,7 @@ export function DailyReportTable({
                         <AvatarFallback
                           className={cn(
                             'text-[11px] font-extrabold',
-                            row.is_absent
-                              ? 'bg-red-500/15 text-red-700 dark:text-red-300'
-                              : 'bg-muted text-foreground'
+                            row.is_absent ? badgeTint : 'bg-muted text-foreground'
                           )}
                         >
                           {row.employee_name.slice(0, 2)}
@@ -93,7 +109,7 @@ export function DailyReportTable({
                           {row.employee_name}
                         </span>
                         {row.is_absent && row.absent_reason && (
-                          <span className='block text-xs font-semibold text-red-700 dark:text-red-300'>
+                          <span className={cn('block text-xs font-semibold', textTint)}>
                             السبب: {row.absent_reason}
                           </span>
                         )}
@@ -115,7 +131,12 @@ export function DailyReportTable({
                   </TableCell>
                   <TableCell className='text-center'>
                     {row.is_absent ? (
-                      <span className='inline-flex items-center rounded-full border border-red-500/40 bg-red-500/15 px-2.5 py-1 text-xs font-extrabold text-red-700 dark:text-red-300'>
+                      <span
+                        className={cn(
+                          'inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-extrabold',
+                          badgeTint
+                        )}
+                      >
                         {absentLabel}
                       </span>
                     ) : (

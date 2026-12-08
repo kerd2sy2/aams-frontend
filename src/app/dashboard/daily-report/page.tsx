@@ -52,9 +52,12 @@ export default function DailyReportPage() {
   const [appFilter, setAppFilter] = useState<string>('ALL');
   const [isDownloading, setIsDownloading] = useState(false);
 
-  const { data, isLoading, isFetching } = useQuery<DailyReportResponse>({
+  const { data, isLoading } = useQuery<DailyReportResponse>({
     queryKey: ['daily-report', selectedDate],
     queryFn: () => reportApi.getDailyReport(selectedDate),
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    placeholderData: (prev) => prev,
     refetchInterval: isToday(selectedDate) ? 60_000 : false
   });
 
@@ -422,7 +425,7 @@ export default function DailyReportPage() {
           </div>
         </div>
 
-        {isLoading || isFetching ? (
+        {isLoading && !data ? (
           <TableSkeleton rows={6} />
         ) : !data || allRows.length === 0 ? (
           <div className='flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-14 text-center'>

@@ -82,6 +82,38 @@ export function compareDailyKeyOrder(
   return String(a.employee_name || '').localeCompare(String(b.employee_name || ''), 'ar');
 }
 
+export type AbsenceColorCategory = 'sick' | 'leave' | 'absent';
+
+export function classifyAbsenceCategory(status?: string, reason?: string): AbsenceColorCategory {
+  const st = String(status || '')
+    .trim()
+    .toLowerCase();
+  const rs = String(reason || '').trim();
+  if (
+    st === 'sick' ||
+    st === 'sick_leave' ||
+    st === 'sick_without_report' ||
+    rs.includes('مريض') ||
+    rs.includes('مرض') ||
+    rs.includes('مستشفى')
+  ) {
+    return 'sick';
+  }
+  if (
+    st === 'leave' ||
+    st === 'off' ||
+    st === 'excused' ||
+    st === 'annual' ||
+    st === 'annual_leave' ||
+    st === 'emergency' ||
+    rs.includes('إجازة') ||
+    rs.includes('اجازة')
+  ) {
+    return 'leave';
+  }
+  return 'absent';
+}
+
 export function formatAbsentStatusAr(status?: string): string {
   switch (
     String(status || '')
