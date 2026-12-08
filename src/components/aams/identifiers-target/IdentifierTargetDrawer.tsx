@@ -131,63 +131,6 @@ export function IdentifierTargetDrawer({
               </div>
             </div>
 
-            {/* 4-Week Breakdown Grid */}
-            {item.weeks && item.weeks.length === 4 && (
-              <section className='space-y-2'>
-                <h3 className='flex items-center gap-1.5 text-sm font-bold text-foreground'>
-                  <Calendar className='h-4 w-4 text-[#e15200]' />
-                  تقسيم الشهر على 4 أسابيع (تارجت {item.weeks[0].target} / أسبوع)
-                </h3>
-                <div className='grid grid-cols-2 gap-2'>
-                  {item.weeks.map((wk) => (
-                    <div
-                      key={wk.week}
-                      className={cn(
-                        'rounded-xl border p-2.5',
-                        wk.achieved
-                          ? 'border-emerald-500/35 bg-emerald-500/10'
-                          : wk.is_current
-                            ? 'border-orange-500/35 bg-orange-500/10'
-                            : 'border-border/70 bg-muted/30'
-                      )}
-                    >
-                      <div className='flex items-center justify-between text-xs'>
-                        <span className='font-extrabold text-foreground'>{wk.label}</span>
-                        <span className='font-mono text-[10px] text-muted-foreground'>
-                          أيام {wk.date_range}
-                        </span>
-                      </div>
-                      <div className='mt-1 flex items-baseline justify-between'>
-                        <span className='text-lg font-black text-foreground'>
-                          {wk.orders}
-                          <span className='text-[11px] font-medium text-muted-foreground'>
-                            {' '}
-                            / {wk.target}
-                          </span>
-                        </span>
-                        <span
-                          className={cn(
-                            'text-[11px] font-bold',
-                            wk.achieved
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : wk.is_future
-                                ? 'text-muted-foreground'
-                                : 'text-orange-600 dark:text-orange-400'
-                          )}
-                        >
-                          {wk.achieved
-                            ? 'حقق ✓'
-                            : wk.is_future && wk.orders === 0
-                              ? 'قادم'
-                              : `باقي ${wk.remaining}`}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
             {/* Drivers Breakdown */}
             <section className='space-y-2.5'>
               <div className='flex items-center justify-between'>
