@@ -51,9 +51,17 @@ export function getAppVisual(rawApp?: string) {
   return { key: up || 'OTHER', label: rawApp?.trim() || 'عام', logo: '', color: '#64748b' };
 }
 
-export async function downloadExcelFile(dateStr: string, filename: string): Promise<void> {
+export async function downloadExcelFile(
+  dateStr: string,
+  filename: string,
+  branchId?: string
+): Promise<void> {
+  const params: Record<string, string> = { date: dateStr };
+  if (branchId && branchId !== 'ALL') {
+    params.branch_id = branchId;
+  }
   const res = await apiClient.get('/reports/daily/export', {
-    params: { date: dateStr },
+    params,
     responseType: 'blob'
   });
   const blob = new Blob([res.data], {

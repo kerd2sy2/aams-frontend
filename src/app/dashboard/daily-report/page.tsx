@@ -6,14 +6,32 @@ import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { useLocale } from '@/components/layout/locale-provider';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu';
 import { TableSkeleton } from '@/components/aams/skeletons';
 import { Icons } from '@/components/icons';
-import { reportApi, settingsApi } from '@/lib/aams/services';
+import { branchApi, reportApi, settingsApi } from '@/lib/aams/services';
+import { getAdminUser } from '@/lib/aams/auth';
 import { smartMatch } from '@/lib/aams/smart-search';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import type { DailyReportResponse, DailyEmployeeRow } from '@/types/aams';
-import { Calendar, Fuel, Package, Printer, Route, Users } from 'lucide-react';
+import type { Branch, DailyReportResponse, DailyEmployeeRow } from '@/types/aams';
+import {
+  Building2,
+  Calendar,
+  Check,
+  ChevronDown,
+  Fuel,
+  Package,
+  Printer,
+  Route,
+  Users
+} from 'lucide-react';
 import {
   downloadExcelFile,
   formatArabicDate,
@@ -29,6 +47,7 @@ export default function DailyReportPage() {
   const { dir } = useLocale();
   const [searchQuery] = usePageSearch('ابحث باسم المندوب، الفرع، أو التطبيق...');
   const [selectedDate, setSelectedDate] = useState<string>(() => getInitialReportDate());
+  const [branchFilter, setBranchFilter] = useState<string>('ALL');
   const [appFilter, setAppFilter] = useState<string>('ALL');
   const [isDownloading, setIsDownloading] = useState(false);
 
@@ -36,6 +55,12 @@ export default function DailyReportPage() {
     queryKey: ['daily-report', selectedDate],
     queryFn: () => reportApi.getDailyReport(selectedDate),
     refetchInterval: isToday(selectedDate) ? 60_000 : false
+  });
+
+  const { data: branches = [] } = useQuery<Branch[]>({
+    queryKey: ['branches'],
+    queryFn: () => branchApi.getAll(),
+    staleTime: 10 * 60 * 1000
   });
 
   const { data: settings } = useQuery({
@@ -61,10 +86,22 @@ export default function DailyReportPage() {
 
   const goToToday = () => setSelectedDate(formatDateInput(new Date()));
 
-  const downloadExcel = async () => {
+  const downloadExcel = async (targetBranchId?: string) => {
     setIsDownloading(true);
     try {
-      await downloadExcelFile(selectedDate, `التقرير_اليومي_${selectedDate}.xlsx`);
+      const effectiveBranchId = targetBranchId ?? branchFilter;
+      const isSpecificBranch = Boolean(effectiveBranchId && effectiveBranchId !== 'ALL');
+      const matchedBranch = isSpecificBranch
+        ? availableBranches.find((b) => b.id === effectiveBranchId)
+        : undefined;
+      const safeBranchSuffix = matchedBranch?.name
+        ? `_${matchedBranch.name.trim().replace(/\s+/g, '_')}`
+        : '';
+      await downloadExcelFile(
+        selectedDate,
+        `التقرير_اليومي${safeBranchSuffix}_${selectedDate}.xlsx`,
+        isSpecificBranch ? effectiveBranchId : undefined
+      );
     } catch {
       toast.error('تعذر تحميل ملف Excel، حاول مرة أخرى');
     } finally {
@@ -97,6 +134,47 @@ export default function DailyReportPage() {
       .sort((a, b) => b.total_orders - a.total_orders);
   }, [data]);
 
+  const availableBranches = useMemo(() => {
+    const countsByName = new Map<string, number>();
+    allRows.forEach((r) => {
+      const key = r.branch_name.trim();
+      if (!key) return;
+      countsByName.set(key, (countsByName.get(key) || 0) + 1);
+    });
+
+    const admin = getAdminUser();
+    const role = String(admin?.role || admin?.role_obj?.name || '').toUpperCase();
+    const rawPerms = String(admin?.permissions || admin?.role_obj?.permissions || '').toLowerCase();
+    const hasMultiBranchPerm =
+      ['SUPER_ADMIN', 'OWNER', 'GENERAL_MANAGER', 'OPERATIONS_MANAGER'].includes(role) ||
+      ((role === 'ADMIN' || role === 'ACCOUNTANT' || role === 'OPERATIONS') && !admin?.branch_id) ||
+      rawPerms.includes('all_branches') ||
+      rawPerms.includes('branches.manage') ||
+      rawPerms.includes('branches:all') ||
+      rawPerms.includes('view_all_branches') ||
+      countsByName.size > 1;
+
+    if (!hasMultiBranchPerm || branches.length <= 1) {
+      return [] as Array<{ id: string; name: string; count: number }>;
+    }
+
+    return branches.map((b) => ({
+      id: String(b.id),
+      name: b.name.trim(),
+      count: countsByName.get(b.name.trim()) || 0
+    }));
+  }, [allRows, branches]);
+
+  const selectedBranchObj = useMemo(
+    () => availableBranches.find((b) => b.id === branchFilter) || null,
+    [availableBranches, branchFilter]
+  );
+
+  const branchRows = useMemo(() => {
+    if (!selectedBranchObj) return allRows;
+    return allRows.filter((r) => r.branch_name.trim() === selectedBranchObj.name);
+  }, [allRows, selectedBranchObj]);
+
   const appBreakdown = useMemo(() => {
     const map = new Map<
       string,
@@ -111,7 +189,7 @@ export default function DailyReportPage() {
         count: number;
       }
     >();
-    allRows.forEach((r) => {
+    branchRows.forEach((r) => {
       const vis = getAppVisual(r.app_name || r.app_type);
       const cur = map.get(vis.key) || { ...vis, orders: 0, km: 0, fuel: 0, count: 0 };
       cur.orders += r.total_orders;
@@ -121,11 +199,11 @@ export default function DailyReportPage() {
       map.set(vis.key, cur);
     });
     return Array.from(map.values()).sort((a, b) => b.orders - a.orders);
-  }, [allRows]);
+  }, [branchRows]);
 
   const rows = useMemo(() => {
     const q = searchQuery.trim();
-    return allRows.filter((r) => {
+    return branchRows.filter((r) => {
       const vis = getAppVisual(r.app_name || r.app_type);
       if (appFilter !== 'ALL' && vis.key !== appFilter) return false;
       if (q) {
@@ -133,7 +211,7 @@ export default function DailyReportPage() {
       }
       return true;
     });
-  }, [allRows, appFilter, searchQuery]);
+  }, [branchRows, appFilter, searchQuery]);
 
   const totalOrders = rows.reduce((acc, r) => acc + r.total_orders, 0);
   const totalKM = rows.reduce((acc, r) => acc + r.total_km, 0);
@@ -233,21 +311,67 @@ export default function DailyReportPage() {
               <span>طباعة</span>
             </Button>
 
-            {allRows.length > 0 && (
-              <Button
-                type='button'
-                onClick={() => void downloadExcel()}
-                disabled={isDownloading}
-                className='h-10 gap-1.5 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-4 text-xs font-extrabold text-white hover:opacity-95'
-              >
-                {isDownloading ? (
-                  <Icons.spinner className='size-4 animate-spin' />
-                ) : (
-                  <Icons.download className='size-4' />
-                )}
-                <span>Excel</span>
-              </Button>
-            )}
+            {allRows.length > 0 &&
+              (availableBranches.length > 1 ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    disabled={isDownloading}
+                    className='inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-4 text-xs font-extrabold text-white transition-opacity hover:opacity-95 disabled:pointer-events-none disabled:opacity-50'
+                  >
+                    {isDownloading ? (
+                      <Icons.spinner className='size-4 animate-spin' />
+                    ) : (
+                      <Icons.download className='size-4' />
+                    )}
+                    <span>Excel</span>
+                    <ChevronDown className='size-3.5 opacity-90' />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align='end' className='min-w-[220px]'>
+                    <DropdownMenuItem
+                      onClick={() => void downloadExcel('ALL')}
+                      className='flex cursor-pointer items-center justify-between gap-2 font-bold'
+                    >
+                      <span className='flex items-center gap-2'>
+                        <Building2 className='size-4 text-[#e15200]' />
+                        <span>تحميل الكل ({allRows.length})</span>
+                      </span>
+                      {branchFilter === 'ALL' && <Check className='size-3.5 text-[#e15200]' />}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    {availableBranches.map((branch) => (
+                      <DropdownMenuItem
+                        key={branch.id}
+                        onClick={() => void downloadExcel(branch.id)}
+                        className='flex cursor-pointer items-center justify-between gap-2 font-bold'
+                      >
+                        <span className='flex items-center gap-2'>
+                          <Building2 className='size-4 text-muted-foreground' />
+                          <span>
+                            {branch.name} فقط ({branch.count})
+                          </span>
+                        </span>
+                        {branchFilter === branch.id && (
+                          <Check className='size-3.5 text-[#e15200]' />
+                        )}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <Button
+                  type='button'
+                  onClick={() => void downloadExcel()}
+                  disabled={isDownloading}
+                  className='h-10 gap-1.5 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-4 text-xs font-extrabold text-white hover:opacity-95'
+                >
+                  {isDownloading ? (
+                    <Icons.spinner className='size-4 animate-spin' />
+                  ) : (
+                    <Icons.download className='size-4' />
+                  )}
+                  <span>Excel</span>
+                </Button>
+              ))}
           </div>
         </div>
 
@@ -263,6 +387,59 @@ export default function DailyReportPage() {
           </div>
         ) : (
           <>
+            {availableBranches.length > 1 && (
+              <div className='no-print flex flex-wrap items-center gap-1.5'>
+                <button
+                  type='button'
+                  onClick={() => setBranchFilter('ALL')}
+                  className={cn(
+                    'flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-extrabold transition-all',
+                    branchFilter === 'ALL'
+                      ? 'border-[#e15200] bg-[#e15200] text-white shadow-xs'
+                      : 'border-border bg-card text-foreground hover:bg-muted'
+                  )}
+                >
+                  <Building2 className='size-3.5 shrink-0' />
+                  <span>الكل</span>
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.5 font-mono text-[10px] font-black',
+                      branchFilter === 'ALL' ? 'bg-white/20 text-white' : 'bg-muted text-foreground'
+                    )}
+                  >
+                    {allRows.length}
+                  </span>
+                </button>
+                {availableBranches.map((branch) => {
+                  const active = branchFilter === branch.id;
+                  return (
+                    <button
+                      key={branch.id}
+                      type='button'
+                      onClick={() => setBranchFilter(branch.id)}
+                      className={cn(
+                        'flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-extrabold transition-all',
+                        active
+                          ? 'border-[#e15200] bg-[#e15200] text-white shadow-xs'
+                          : 'border-border bg-card text-foreground hover:bg-muted'
+                      )}
+                    >
+                      <Building2 className='size-3.5 shrink-0' />
+                      <span>{branch.name}</span>
+                      <span
+                        className={cn(
+                          'rounded-full px-1.5 py-0.5 font-mono text-[10px] font-black',
+                          active ? 'bg-white/20 text-white' : 'bg-muted text-foreground'
+                        )}
+                      >
+                        {branch.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <div className='flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card px-4 py-3'>
               <div className='flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-bold'>
                 <span className='inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400'>
@@ -305,7 +482,7 @@ export default function DailyReportPage() {
                         : 'border-border bg-muted/40 text-foreground hover:bg-muted'
                     )}
                   >
-                    الكل ({allRows.length})
+                    الكل ({branchRows.length})
                   </button>
                   {appBreakdown.map((app) => {
                     const active = appFilter === app.key;
