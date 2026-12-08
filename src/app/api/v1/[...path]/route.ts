@@ -34,7 +34,8 @@ async function proxyRequest(req: NextRequest, context: { params: Promise<{ path:
   if (path.some(isUnsafePathSegment)) {
     return NextResponse.json({ error: 'مسار الطلب غير صالح' }, { status: 400 });
   }
-  const apiHost = (process.env.API_HOST || 'http://localhost:8081').replace(/\/+$/, '');
+  const rawApiHost = (process.env.API_HOST || 'http://127.0.0.1:8081').replace(/\/+$/, '');
+  const apiHost = rawApiHost.replace('://localhost:', '://127.0.0.1:');
   const search = req.nextUrl.search || '';
   const targetUrl = `${apiHost}/api/v1/${path.join('/')}${search}`;
 
@@ -67,12 +68,25 @@ async function proxyRequest(req: NextRequest, context: { params: Promise<{ path:
   const body = hasBody ? await req.arrayBuffer() : undefined;
 
   try {
-    const upstream = await fetch(targetUrl, {
-      method,
-      headers,
-      body: body && body.byteLength > 0 ? body : undefined,
-      cache: 'no-store'
-    });
+    let upstream: Response;
+    const isIdempotent = method === 'GET' || method === 'HEAD';
+    try {
+      upstream = await fetch(targetUrl, {
+        method,
+        headers,
+        body: body && body.byteLength > 0 ? body : undefined,
+        cache: 'no-store'
+      });
+    } catch (firstErr) {
+      if (!isIdempotent) throw firstErr;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      upstream = await fetch(targetUrl, {
+        method,
+        headers,
+        body: body && body.byteLength > 0 ? body : undefined,
+        cache: 'no-store'
+      });
+    }
 
     const respHeaders = new Headers();
     const ct = upstream.headers.get('content-type');
