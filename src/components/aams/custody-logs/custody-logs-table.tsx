@@ -5,12 +5,14 @@ import { motion } from 'motion/react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   History,
   LayoutGrid,
   Maximize2,
   Table2,
+  Tag,
   Trash2
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,6 +30,8 @@ import { CATEGORY_NAMES, PAGE_SIZE, getActionMeta, money } from './custody-logs-
 interface CustodyLogsTableProps {
   actionType: string;
   onActionTypeChange: (val: string) => void;
+  category: string;
+  onCategoryChange: (val: string) => void;
   viewMode: 'table' | 'gallery';
   onViewModeChange: (mode: 'table' | 'gallery') => void;
   isLoading: boolean;
@@ -57,6 +61,8 @@ const ACTION_FILTER_OPTIONS = [
 export function CustodyLogsTable({
   actionType,
   onActionTypeChange,
+  category,
+  onCategoryChange,
   viewMode,
   onViewModeChange,
   isLoading,
@@ -84,33 +90,59 @@ export function CustodyLogsTable({
     >
       {/* Single Clean Integrated Card Toolbar */}
       <div className='flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-3.5'>
-        {/* Action Filter Segmented Pill */}
-        <div className='inline-flex items-center gap-0.5 rounded-full bg-muted p-1'>
-          {ACTION_FILTER_OPTIONS.map((opt) => {
-            const active = actionType === opt.value;
-            return (
-              <button
-                key={opt.value || 'all'}
-                type='button'
-                onClick={() => onActionTypeChange(opt.value)}
-                className={cn(
-                  'relative min-h-7 cursor-pointer rounded-full px-3.5 py-0.5 text-xs font-bold transition-colors',
-                  active
-                    ? 'text-white dark:text-[#141416]'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {active && (
-                  <motion.span
-                    layoutId='logs-action-pill'
-                    transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                    className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
-                  />
-                )}
-                <span className='relative z-10'>{opt.label}</span>
-              </button>
-            );
-          })}
+        <div className='flex flex-wrap items-center gap-2'>
+          {/* Action Filter Segmented Pill */}
+          <div className='inline-flex items-center gap-0.5 rounded-full bg-muted p-1'>
+            {ACTION_FILTER_OPTIONS.map((opt) => {
+              const active = actionType === opt.value;
+              return (
+                <button
+                  key={opt.value || 'all'}
+                  type='button'
+                  onClick={() => onActionTypeChange(opt.value)}
+                  className={cn(
+                    'relative min-h-7 cursor-pointer rounded-full px-3.5 py-0.5 text-xs font-bold transition-colors',
+                    active
+                      ? 'text-white dark:text-[#141416]'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId='logs-action-pill'
+                      transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                      className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
+                    />
+                  )}
+                  <span className='relative z-10'>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Category Filter Dropdown */}
+          <div className='relative inline-flex items-center'>
+            <Tag className='pointer-events-none absolute start-3 size-3.5 text-muted-foreground' />
+            <select
+              value={category}
+              onChange={(e) => onCategoryChange(e.target.value)}
+              aria-label='تصفية حسب التصنيف'
+              className={cn(
+                'h-9 cursor-pointer appearance-none rounded-full border ps-8 pe-8 text-xs font-bold transition-colors outline-none',
+                category
+                  ? 'border-[#e15200] bg-[#e15200]/10 text-[#e15200] dark:text-[#ff8d4c]'
+                  : 'border-border bg-muted/60 text-foreground hover:bg-muted'
+              )}
+            >
+              <option value=''>كل التصنيفات</option>
+              {Object.entries(CATEGORY_NAMES).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className='pointer-events-none absolute end-2.5 size-3.5 text-muted-foreground' />
+          </div>
         </div>
 
         {/* View Mode Toggle: Table vs Receipts Gallery */}

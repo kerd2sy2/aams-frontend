@@ -33,6 +33,7 @@ export default function CustodyLogsPage() {
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [selectedDate, setSelectedDate] = useState('');
   const [actionType, setActionType] = useState('');
+  const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<'table' | 'gallery'>('table');
   const [deleteTarget, setDeleteTarget] = useState<CustodyLog | null>(null);
@@ -53,7 +54,7 @@ export default function CustodyLogsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [branchId, selectedDate, actionType]);
+  }, [branchId, selectedDate, actionType, category]);
 
   const meQuery = useQuery({
     queryKey: ['me'],
@@ -73,12 +74,13 @@ export default function CustodyLogsPage() {
   });
 
   const logsQuery = useQuery({
-    queryKey: ['custody-logs', branchId, selectedDate, actionType, page],
+    queryKey: ['custody-logs', branchId, selectedDate, actionType, category, page],
     queryFn: () =>
       custodyApi.getLogs({
         branch_id: branchId ?? undefined,
         date: selectedDate || undefined,
         action_type: actionType || undefined,
+        category: category || undefined,
         page,
         limit: PAGE_SIZE
       }),
@@ -176,6 +178,8 @@ export default function CustodyLogsPage() {
         <CustodyLogsTable
           actionType={actionType}
           onActionTypeChange={setActionType}
+          category={category}
+          onCategoryChange={setCategory}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           isLoading={!hydrated || logsQuery.isLoading}
@@ -188,6 +192,7 @@ export default function CustodyLogsPage() {
           onResetFilters={() => {
             setSelectedDate('');
             setActionType('');
+            setCategory('');
           }}
           onOpenReceiptById={openReceiptById}
           onSelectLightboxIndex={setLightboxIndex}

@@ -74,6 +74,7 @@ export const custodyApi = {
     start_date?: string;
     end_date?: string;
     action_type?: string;
+    category?: string;
     created_by?: string;
     page?: number;
     limit?: number;
