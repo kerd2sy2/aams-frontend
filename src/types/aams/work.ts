@@ -159,12 +159,26 @@ export interface DailyEmployeeRow {
   employee_id: string;
   employee_name: string;
   branch_name: string;
+  key_number?: string;
   app_type: string;
   app_name: string;
   sessions_count: number;
   total_km: number;
   total_orders: number;
   total_fuel: number;
+  is_absent?: boolean;
+  absent_status?: string;
+  absent_reason?: string;
+}
+
+export interface DailyAbsentRow {
+  employee_id: string;
+  employee_name: string;
+  branch_name: string;
+  key_number?: string;
+  motorcycle_number?: string;
+  status: string;
+  reason?: string;
 }
 
 export interface DailyReportResponse {
@@ -173,4 +187,5 @@ export interface DailyReportResponse {
   total_km: number;
   total_fuel: number;
   app_summaries: DailyAppSummary[];
+  absent_employees?: DailyAbsentRow[];
 }

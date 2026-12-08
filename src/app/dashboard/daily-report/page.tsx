@@ -33,6 +33,7 @@ import {
   Users
 } from 'lucide-react';
 import {
+  compareDailyKeyOrder,
   downloadExcelFile,
   formatArabicDate,
   formatDateInput,
@@ -119,19 +120,50 @@ export default function DailyReportPage() {
   const allRows: DailyEmployeeRow[] = useMemo(() => {
     const raw =
       data?.rows || (data as unknown as { employees?: DailyEmployeeRow[] })?.employees || [];
-    return raw
+    const absentRaw = data?.absent_employees || [];
+    const absentEmpIds = new Set(absentRaw.map((a) => String(a.employee_id || '')).filter(Boolean));
+
+    const workingRows: DailyEmployeeRow[] = raw
       .map((r: any) => ({
-        employee_id: r.employee_id || '',
+        employee_id: String(r.employee_id || ''),
         employee_name: r.employee_name || '',
         branch_name: r.branch_name || '',
+        key_number: String(r.key_number || '').trim(),
         app_type: r.app_type || '',
         app_name: r.app_name || '',
         sessions_count: Number(r.sessions_count ?? 1),
         total_km: Number(r.total_km ?? r.distance ?? 0),
         total_orders: Number(r.total_orders ?? r.orders_count ?? 0),
-        total_fuel: Number(r.total_fuel ?? r.fuel_cost ?? 0)
+        total_fuel: Number(r.total_fuel ?? r.fuel_cost ?? 0),
+        is_absent: false
       }))
-      .sort((a, b) => b.total_orders - a.total_orders);
+      .filter(
+        (r) =>
+          !(
+            absentEmpIds.has(r.employee_id) &&
+            r.total_orders === 0 &&
+            r.total_km === 0 &&
+            r.total_fuel === 0
+          )
+      );
+
+    const absentRows: DailyEmployeeRow[] = absentRaw.map((a) => ({
+      employee_id: String(a.employee_id || ''),
+      employee_name: a.employee_name || '',
+      branch_name: a.branch_name || '',
+      key_number: String(a.key_number || '').trim(),
+      app_type: 'ABSENT',
+      app_name: 'لا يوجد',
+      sessions_count: 0,
+      total_km: 0,
+      total_orders: 0,
+      total_fuel: 0,
+      is_absent: true,
+      absent_status: a.status || 'absent',
+      absent_reason: (a.reason || '').trim()
+    }));
+
+    return [...workingRows, ...absentRows].sort(compareDailyKeyOrder);
   }, [data]);
 
   const availableBranches = useMemo(() => {
@@ -190,6 +222,7 @@ export default function DailyReportPage() {
       }
     >();
     branchRows.forEach((r) => {
+      if (r.is_absent) return;
       const vis = getAppVisual(r.app_name || r.app_type);
       const cur = map.get(vis.key) || { ...vis, orders: 0, km: 0, fuel: 0, count: 0 };
       cur.orders += r.total_orders;
@@ -204,10 +237,22 @@ export default function DailyReportPage() {
   const rows = useMemo(() => {
     const q = searchQuery.trim();
     return branchRows.filter((r) => {
-      const vis = getAppVisual(r.app_name || r.app_type);
-      if (appFilter !== 'ALL' && vis.key !== appFilter) return false;
+      if (appFilter !== 'ALL') {
+        if (r.is_absent) return false;
+        const vis = getAppVisual(r.app_name || r.app_type);
+        if (vis.key !== appFilter) return false;
+      }
       if (q) {
-        return smartMatch(q, [r.employee_name, r.branch_name, r.app_name, r.app_type, vis.label]);
+        const vis = getAppVisual(r.app_name || r.app_type);
+        return smartMatch(q, [
+          r.key_number || '',
+          r.employee_name,
+          r.branch_name,
+          r.app_name,
+          r.app_type,
+          vis.label,
+          r.absent_reason || ''
+        ]);
       }
       return true;
     });
@@ -216,7 +261,9 @@ export default function DailyReportPage() {
   const totalOrders = rows.reduce((acc, r) => acc + r.total_orders, 0);
   const totalKM = rows.reduce((acc, r) => acc + r.total_km, 0);
   const totalFuel = rows.reduce((acc, r) => acc + r.total_fuel, 0);
-  const totalSessions = rows.reduce((acc, r) => acc + (r.sessions_count || 1), 0);
+  const totalSessions = rows.reduce((acc, r) => acc + (r.is_absent ? 0 : r.sessions_count || 1), 0);
+  const absentCount = rows.filter((r) => r.is_absent).length;
+  const presentCount = rows.length - absentCount;
 
   return (
     <PageContainer>
@@ -466,8 +513,13 @@ export default function DailyReportPage() {
                 </span>
                 <span className='inline-flex items-center gap-1.5 text-foreground'>
                   <Users className='size-4 text-muted-foreground' />
-                  المناديب: <strong className='font-mono text-sm font-black'>{rows.length}</strong>
+                  الحضور: <strong className='font-mono text-sm font-black'>{presentCount}</strong>
                 </span>
+                {absentCount > 0 && (
+                  <span className='inline-flex items-center gap-1.5 rounded-full bg-red-500/12 px-2.5 py-0.5 text-red-700 dark:text-red-300'>
+                    غياب: <strong className='font-mono text-sm font-black'>{absentCount}</strong>
+                  </span>
+                )}
               </div>
 
               {appBreakdown.length > 0 && (

@@ -51,6 +51,62 @@ export function getAppVisual(rawApp?: string) {
   return { key: up || 'OTHER', label: rawApp?.trim() || 'عام', logo: '', color: '#64748b' };
 }
 
+export function parseKeyNumberSortValue(raw?: string): number | null {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const normalized = s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  const digits = normalized.replace(/[^0-9]/g, '');
+  if (!digits) return null;
+  const num = Number.parseInt(digits, 10);
+  return Number.isNaN(num) ? null : num;
+}
+
+export function compareDailyKeyOrder(
+  a: { branch_name?: string; key_number?: string; employee_name?: string },
+  b: { branch_name?: string; key_number?: string; employee_name?: string }
+): number {
+  const branchA = String(a.branch_name || '').trim();
+  const branchB = String(b.branch_name || '').trim();
+  if (branchA !== branchB) return branchA.localeCompare(branchB, 'ar');
+
+  const numA = parseKeyNumberSortValue(a.key_number);
+  const numB = parseKeyNumberSortValue(b.key_number);
+  if (numA !== null && numB !== null && numA !== numB) return numA - numB;
+  if (numA !== null && numB === null) return -1;
+  if (numA === null && numB !== null) return 1;
+
+  const keyA = String(a.key_number || '').trim();
+  const keyB = String(b.key_number || '').trim();
+  if (keyA !== keyB) return keyA.localeCompare(keyB, 'ar');
+
+  return String(a.employee_name || '').localeCompare(String(b.employee_name || ''), 'ar');
+}
+
+export function formatAbsentStatusAr(status?: string): string {
+  switch (
+    String(status || '')
+      .trim()
+      .toLowerCase()
+  ) {
+    case 'absent':
+      return 'غياب';
+    case 'excused':
+      return 'غياب بعذر';
+    case 'sick_without_report':
+      return 'غياب مرضي (بدون تقرير)';
+    case 'sick':
+    case 'sick_leave':
+      return 'إجازة مرضية';
+    case 'no_shift':
+      return 'بدون شفت';
+    case 'leave':
+    case 'off':
+      return 'إجازة';
+    default:
+      return 'غياب';
+  }
+}
+
 export async function downloadExcelFile(
   dateStr: string,
   filename: string,
