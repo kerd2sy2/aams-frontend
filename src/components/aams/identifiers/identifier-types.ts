@@ -168,12 +168,8 @@ export function filterIdentifiers(
         }
       }
 
-      if (statusFilter === 'ACTIVE' && item.is_blocked) return false;
-      if (statusFilter === 'BLOCKED' && !item.is_blocked) return false;
-      if (statusFilter === 'LINKED' && (!item.employee_id || item.is_blocked)) return false;
-      if (statusFilter === 'UNLINKED' && (item.employee_id || item.is_blocked)) return false;
-
       if (q) {
+        const linkedNames = (item.linked_employees || []).flatMap((e) => [e.name, e.key_number]);
         return smartMatch(q, [
           item.name,
           item.name_ar,
@@ -184,9 +180,16 @@ export function filterIdentifiers(
           item.app_name,
           meta.label,
           item.employee?.name,
-          item.employee?.key_number
+          item.employee?.key_number,
+          ...linkedNames
         ]);
       }
+
+      if (statusFilter === 'ACTIVE' && item.is_blocked) return false;
+      if (statusFilter === 'BLOCKED' && !item.is_blocked) return false;
+      if (statusFilter === 'LINKED' && (!item.employee_id || item.is_blocked)) return false;
+      if (statusFilter === 'UNLINKED' && (item.employee_id || item.is_blocked)) return false;
+
       return true;
     })
     .sort((a, b) => {
