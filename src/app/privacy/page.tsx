@@ -78,6 +78,15 @@ export default function PrivacyPolicyPage() {
 
             <div className='p-4 bg-slate-50 rounded-xl border border-slate-100'>
               <strong className='text-slate-800 block mb-1'>
+                📇 جهات الاتصال (Contacts — للمشرفين فقط):
+              </strong>
+              يتيح التطبيق للمشرفين فقط خياراً اختيارياً لاختيار رقم جوال المندوب من منتقي جهات الاتصال
+              على الهاتف لحفظه وتحديثه في الملف الشخصي للمندوب. لا يقوم التطبيق بقراءة أو رفع أو
+              تخزين دفتر جهات الاتصال الكامل على خوادمنا، ولا يقوم بتعديل جهات الاتصال على الجهاز.
+            </div>
+
+            <div className='p-4 bg-slate-50 rounded-xl border border-slate-100'>
+              <strong className='text-slate-800 block mb-1'>
                 🔔 الإشعارات وسجلات النظام (Notifications & Logs):
               </strong>
               نستخدم خدمة الإشعارات لإرسال التنبيهات الميدانية والمهام المستعجلة، ونجمع سجلات تشخيصية
