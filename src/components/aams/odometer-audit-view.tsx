@@ -40,48 +40,54 @@ export default function OdometerAuditView() {
           </div>
         </div>
 
-        {/* Sleek Controls: Date Pill Switcher + Refresh */}
+        {/* Sleek Controls: All-Days Badge on Pending OR Date Pill Switcher + Refresh */}
         <div className='flex flex-wrap items-center gap-2'>
-          <div className='inline-flex items-center gap-0.5 rounded-full bg-muted p-1'>
-            {(
-              [
-                { key: 'today', label: 'اليوم' },
-                { key: 'yesterday', label: 'أمس' },
-                { key: '7days', label: 'أسبوع' },
-                { key: 'month', label: 'شهر' }
-              ] as const
-            ).map((d) => {
-              const active = audit.dateFilter === d.key;
-              return (
-                <button
-                  key={d.key}
-                  type='button'
-                  onClick={() => audit.setDateFilter(d.key)}
-                  className={cn(
-                    'relative min-h-7 cursor-pointer rounded-full px-3 py-0.5 text-xs font-bold transition-colors',
-                    active
-                      ? 'text-white dark:text-[#141416]'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId='audit-date-pill'
-                      transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                      className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
-                    />
-                  )}
-                  <span className='relative z-10'>{d.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          {audit.statusFilter === 'pending' ? (
+            <span className='inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#e15200]/30 bg-[#e15200]/10 px-3.5 py-1 text-xs font-extrabold text-[#e15200] dark:text-[#ff8d4c]'>
+              كل الأيام بانتظار المصادقة
+            </span>
+          ) : (
+            <div className='inline-flex items-center gap-0.5 rounded-full bg-muted p-1'>
+              {(
+                [
+                  { key: 'today', label: 'اليوم' },
+                  { key: 'yesterday', label: 'أمس' },
+                  { key: '7days', label: 'أسبوع' },
+                  { key: 'month', label: 'شهر' }
+                ] as const
+              ).map((d) => {
+                const active = audit.dateFilter === d.key;
+                return (
+                  <button
+                    key={d.key}
+                    type='button'
+                    onClick={() => audit.setDateFilter(d.key)}
+                    className={cn(
+                      'relative min-h-7 cursor-pointer rounded-full px-3 py-0.5 text-xs font-bold transition-colors',
+                      active
+                        ? 'text-white dark:text-[#141416]'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId='audit-date-pill'
+                        transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                        className='absolute inset-0 rounded-full bg-[#212121] dark:bg-[#f5f5f5]'
+                      />
+                    )}
+                    <span className='relative z-10'>{d.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <Button
             type='button'
             variant='outline'
             size='icon'
-            onClick={() => audit.refetch()}
+            onClick={() => void audit.refetch()}
             disabled={audit.isLoading}
             className='size-9 rounded-full bg-card'
             title='تحديث'

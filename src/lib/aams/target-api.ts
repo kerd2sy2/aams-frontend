@@ -185,20 +185,25 @@ export const targetWebApi = {
       const accStatus = String(
         b.account_status || (b.is_active ? 'ACTIVE' : 'SUSPENDED_PERM')
       ).toUpperCase();
-      const isBlocked = accStatus === 'SUSPENDED_PERM' || (!b.is_active && accStatus !== 'PRIMARY');
+      const isBlocked =
+        !b.is_active ||
+        accStatus === 'BLOCKED' ||
+        accStatus === 'SUSPENDED_PERM' ||
+        accStatus === 'SUSPENDED_TEMP';
       const code = String(b.code || '').trim();
       const rawApp = String(b.app_name || '')
         .trim()
         .toUpperCase();
-      const appUpper = rawApp.includes('KEETA')
-        ? 'KEETA'
-        : rawApp.includes('HUNGER') || rawApp.includes('هنجر') || rawApp.includes('هنقر')
-          ? 'HUNGER'
-          : rawApp.includes('TOYOU') || rawApp.includes('TOYO') || rawApp.includes('تو يو')
-            ? 'TOYOU'
-            : rawApp.includes('NINJA') || rawApp.includes('نينجا')
-              ? 'NINJA'
-              : rawApp || 'NINJA';
+      const appUpper =
+        rawApp.includes('KEETA') || rawApp.includes('كيتا')
+          ? 'KEETA'
+          : rawApp.includes('HUNGER') || rawApp.includes('هنجر') || rawApp.includes('هنقر')
+            ? 'HUNGER'
+            : rawApp.includes('TOYOU') || rawApp.includes('TOYO') || rawApp.includes('تو يو')
+              ? 'TOYOU'
+              : rawApp.includes('NINJA') || rawApp.includes('نينجا')
+                ? 'NINJA'
+                : rawApp || 'NINJA';
 
       return {
         ...b,
@@ -354,7 +359,12 @@ export const targetWebApi = {
     }
   },
 
-  toggleBlockIdentifier: async (id: string, is_blocked: boolean, reason?: string): Promise<any> => {
+  toggleBlockIdentifier: async (
+    id: string,
+    is_blocked: boolean,
+    reason?: string,
+    currentItem?: Partial<IdentifierPerformance>
+  ): Promise<any> => {
     saveLocalOverride(id, {
       is_blocked,
       blocked_reason: reason
@@ -369,17 +379,21 @@ export const targetWebApi = {
       });
       return res.data;
     } catch {
-      try {
-        const res = await apiClient.put(`/target/identifiers/${id}`, {
-          is_blocked,
-          is_active: !is_blocked,
-          account_status: is_blocked ? 'SUSPENDED_PERM' : 'ACTIVE',
-          blocked_reason: reason
-        });
-        return res.data;
-      } catch {
-        return { success: true, is_blocked };
-      }
+      const res = await apiClient.put(`/target/identifiers/${id}`, {
+        name: currentItem?.name_ar || currentItem?.name || undefined,
+        code: currentItem?.code || currentItem?.ninja_id || undefined,
+        app_name: currentItem?.app_name || undefined,
+        image_url:
+          (currentItem as { image_url?: string } | undefined)?.image_url ||
+          currentItem?.avatar ||
+          undefined,
+        monthly_target: currentItem?.monthly_target || undefined,
+        is_blocked,
+        is_active: !is_blocked,
+        account_status: is_blocked ? 'SUSPENDED_PERM' : 'ACTIVE',
+        blocked_reason: reason
+      });
+      return res.data;
     }
   },
 

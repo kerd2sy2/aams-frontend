@@ -45,13 +45,30 @@ export function useOdometerAudit() {
   // Track per-session quick-approve spinner
   const [approvingId, setApprovingId] = useState<string | null>(null);
 
-  // Fetch ALL completed sessions for selected period so tab counts never vanish or truncate
+  // 1) Fetch ALL pending (unreviewed) sessions across ALL dates (yesterday, today, tomorrow, older)
+  // so no unapproved shift is ever hidden behind a single-day filter.
+  const {
+    data: pendingAllData,
+    isLoading: isPendingLoading,
+    refetch: refetchPending
+  } = useQuery({
+    queryKey: ['odometer-audits', 'pending-all-days'],
+    queryFn: async () => {
+      const res = await reportApi.getReports({
+        is_reviewed: false,
+        limit: 5000
+      });
+      return res?.data || [];
+    }
+  });
+
+  // 2) Fetch completed sessions for selected period (used for 'reviewed' & 'all' tabs)
   const {
     data: reportsData,
-    isLoading,
-    refetch
+    isLoading: isPeriodLoading,
+    refetch: refetchPeriod
   } = useQuery({
-    queryKey: ['odometer-audits', dateFilter],
+    queryKey: ['odometer-audits', 'period', dateFilter],
     queryFn: async () => {
       let startDate: string | undefined;
       let endDate: string | undefined;
@@ -86,13 +103,36 @@ export function useOdometerAudit() {
     }
   });
 
-  const sessions: WorkSessionDetail[] = useMemo(() => {
+  const isLoading =
+    statusFilter === 'pending' ? isPendingLoading : isPeriodLoading || isPendingLoading;
+  const refetch = async () => {
+    await Promise.all([refetchPending(), refetchPeriod()]);
+  };
+
+  const isCompletedSession = (s: WorkSessionDetail) =>
+    s.status === 'COMPLETED' || (Boolean(s.end_time) && s.status !== 'ACTIVE');
+
+  const pendingAllSessions: WorkSessionDetail[] = useMemo(() => {
+    const raw = Array.isArray(pendingAllData) ? pendingAllData : [];
+    return raw.filter((s) => isCompletedSession(s) && !s.is_reviewed);
+  }, [pendingAllData]);
+
+  const periodSessions: WorkSessionDetail[] = useMemo(() => {
     const raw = Array.isArray(reportsData) ? reportsData : [];
-    // Only display completed sessions that have ended and have final readings
-    return raw.filter(
-      (s) => s.status === 'COMPLETED' || (Boolean(s.end_time) && s.status !== 'ACTIVE')
-    );
+    return raw.filter(isCompletedSession);
   }, [reportsData]);
+
+  // Active dataset: 'pending' ALWAYS uses all-days pending sessions;
+  // 'all' merges all-days pending + selected period reviewed sessions without duplicates.
+  const sessions: WorkSessionDetail[] = useMemo(() => {
+    if (statusFilter === 'pending') {
+      return pendingAllSessions;
+    }
+    const map = new Map<string, WorkSessionDetail>();
+    for (const s of pendingAllSessions) map.set(s.id, s);
+    for (const s of periodSessions) map.set(s.id, s);
+    return Array.from(map.values());
+  }, [statusFilter, pendingAllSessions, periodSessions]);
 
   // Review & Edit mutation
   const reviewMutation = useMutation({
@@ -147,15 +187,19 @@ export function useOdometerAudit() {
     }
   });
 
-  // Calculate statistics
+  // Calculate statistics: pending always reflects ALL unreviewed completed shifts across ALL days
   const stats = useMemo<AuditStats>(() => {
-    const total = sessions.length;
-    const reviewed = sessions.filter((s) => s.is_reviewed).length;
-    const pending = total - reviewed;
+    const pending = pendingAllSessions.length;
+    const reviewed = periodSessions.filter((s) => s.is_reviewed).length;
+    const mergedMap = new Map<string, WorkSessionDetail>();
+    for (const s of pendingAllSessions) mergedMap.set(s.id, s);
+    for (const s of periodSessions) mergedMap.set(s.id, s);
+    const merged = Array.from(mergedMap.values());
+    const total = merged.length;
     const edited = sessions.filter((s) => s.is_edited_by_supervisor).length;
 
     return { total, reviewed, pending, edited };
-  }, [sessions]);
+  }, [pendingAllSessions, periodSessions, sessions]);
 
   // Filtered sessions
   const filteredSessions = useMemo(() => {

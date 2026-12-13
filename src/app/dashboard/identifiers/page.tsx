@@ -5,7 +5,6 @@ import PageContainer from '@/components/layout/page-container';
 import { usePageSearch } from '@/components/layout/dashboard-search-context';
 import { smartMatch } from '@/lib/aams/smart-search';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { targetWebApi } from '@/lib/aams/target-api';
 import { employeeApi } from '@/lib/aams/services';
@@ -17,28 +16,58 @@ import type { IdentifierPerformance } from '@/types/target';
 import type { Employee } from '@/types/aams';
 import {
   type AppCategory,
+  type IdentifierViewMode,
   type StatusFilter,
   computeIdentifierCounts,
   filterIdentifiers,
   getAppMeta,
-  hydrateIdentifiers
+  getLinkedEmployees,
+  hydrateIdentifiers,
+  resolveAppCategory
 } from '@/components/aams/identifiers/identifier-types';
 import { IdentifierCard } from '@/components/aams/identifiers/identifier-card';
+import { IdentifierList } from '@/components/aams/identifiers/identifier-list';
 import { IdentifierEditorSheet } from '@/components/aams/identifiers/identifier-editor-sheet';
 import { LinkDelegateSheet } from '@/components/aams/identifiers/link-delegate-sheet';
-import { Plus, RefreshCw } from 'lucide-react';
+import { LayoutGrid, List, Plus, RefreshCw } from 'lucide-react';
+
+const VIEW_MODE_STORAGE_KEY = 'aams_identifiers_view_mode';
 
 export default function IdentifiersPage() {
   const { dir } = useLocale();
-  const [searchQuery] = usePageSearch('ابحث بالاسم، الكود، الجوال، المندوب، أو التطبيق...');
+  const [searchQuery, setSearchQuery] = usePageSearch(
+    'ابحث في جميع التطبيقات بالاسم، الكود، الجوال، أو المندوب...'
+  );
 
   const [identifiers, setIdentifiers] = useState<IdentifierPerformance[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const [appFilter, setAppFilter] = useState<AppCategory>('ALL');
+  // Default to NINJA first (no 'ALL' tab), ACTIVE status, and remembered viewMode (cards | list)
+  const [appFilter, setAppFilter] = useState<AppCategory>('NINJA');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ACTIVE');
+  const [viewMode, setViewMode] = useState<IdentifierViewMode>('cards');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+      if (saved === 'cards' || saved === 'list') {
+        setViewMode(saved);
+      }
+    } catch {
+      // ignore storage access issues
+    }
+  }, []);
+
+  const handleSetViewMode = (mode: IdentifierViewMode) => {
+    setViewMode(mode);
+    try {
+      localStorage.setItem(VIEW_MODE_STORAGE_KEY, mode);
+    } catch {
+      // ignore storage access issues
+    }
+  };
 
   // Add / Edit Dialog state
   const [editorOpen, setEditorOpen] = useState(false);
@@ -87,7 +116,12 @@ export default function IdentifiersPage() {
     void loadData();
   }, [loadData]);
 
-  const counts = useMemo(() => computeIdentifierCounts(identifiers), [identifiers]);
+  const counts = useMemo(
+    () => computeIdentifierCounts(identifiers, appFilter),
+    [identifiers, appFilter]
+  );
+
+  const isSearching = searchQuery.trim().length > 0;
 
   const filteredIdentifiers = useMemo(
     () => filterIdentifiers(identifiers, appFilter, statusFilter, searchQuery),
@@ -96,9 +130,7 @@ export default function IdentifiersPage() {
 
   const driversList = useMemo(() => {
     const alreadyLinkedIds = new Set(
-      (linkTarget?.linked_employees || (linkTarget?.employee ? [linkTarget.employee] : [])).map(
-        (e) => e.id
-      )
+      (linkTarget ? getLinkedEmployees(linkTarget) : []).map((e) => e.id)
     );
     const drivers = employees.filter(
       (e) =>
@@ -117,7 +149,7 @@ export default function IdentifiersPage() {
     setEditingItem(null);
     setFormName('');
     setFormCode('');
-    setFormAppPreset(appFilter !== 'ALL' && appFilter !== 'OTHER' ? appFilter : 'KEETA');
+    setFormAppPreset(appFilter !== 'OTHER' ? appFilter : 'NINJA');
     setFormCustomApp('');
     setFormImageUrl('');
     setFormBlocked(false);
@@ -189,6 +221,8 @@ export default function IdentifiersPage() {
         toast.success('تم تحديث المعرّف بنجاح');
       } else {
         await targetWebApi.createIdentifier(payload);
+        setAppFilter(resolveAppCategory(finalApp));
+        setStatusFilter(formBlocked ? 'BLOCKED' : 'AVAILABLE');
         toast.success('تمت إضافة المعرّف بنجاح');
       }
       setEditorOpen(false);
@@ -207,7 +241,8 @@ export default function IdentifiersPage() {
       await targetWebApi.toggleBlockIdentifier(
         item.id,
         nextBlocked,
-        nextBlocked ? 'تم الحظر بواسطة الإدارة' : ''
+        nextBlocked ? 'تم الحظر بواسطة الإدارة' : '',
+        item
       );
       setIdentifiers((prev) =>
         prev.map((i) =>
@@ -216,14 +251,16 @@ export default function IdentifiersPage() {
                 ...i,
                 is_blocked: nextBlocked,
                 is_active: !nextBlocked,
+                account_status: nextBlocked ? 'SUSPENDED_PERM' : 'ACTIVE',
                 blocked_reason: nextBlocked ? 'محظور' : ''
               }
             : i
         )
       );
-      toast.success(nextBlocked ? 'تم حظر المعرّف' : 'تم تفعيل المعرّف بنجاح');
-    } catch {
-      toast.error('تعذر تحديث حالة المعرّف');
+      toast.success(nextBlocked ? 'تم حظر المعرّف' : 'تم فك الحظر وتفعيل المعرّف');
+    } catch (err: unknown) {
+      const errObj = err as { response?: { data?: { error?: string } }; message?: string };
+      toast.error(errObj.response?.data?.error || 'تعذر تحديث حالة المعرّف');
     }
   };
 
@@ -240,12 +277,7 @@ export default function IdentifiersPage() {
       setIdentifiers((prev) =>
         prev.map((item) => {
           if (item.id !== identifier.id) return item;
-          const currentLinked =
-            item.linked_employees && item.linked_employees.length > 0
-              ? [...item.linked_employees]
-              : item.employee
-                ? [item.employee]
-                : [];
+          const currentLinked = [...getLinkedEmployees(item)];
           let nextLinked = currentLinked;
           if (mode === 'remove' && targetEmpId) {
             nextLinked = currentLinked.filter((x) => x.id !== targetEmpId);
@@ -275,7 +307,7 @@ export default function IdentifiersPage() {
         mode === 'remove'
           ? 'تم فك ربط المندوب عن المعرّف'
           : emp
-            ? `تم إضافة ${emp.name} إلى المعرّف`
+            ? `تم ربط ${emp.name} بالمعرّف`
             : 'تم التحديث'
       );
       setLinkTarget(null);
@@ -287,26 +319,40 @@ export default function IdentifiersPage() {
     }
   };
 
+  const appTabs: Array<{ key: AppCategory; label: string; count: number; logo: string }> = [
+    { key: 'NINJA', label: 'نينجا', count: counts.ninja, logo: '/ninja.png' },
+    { key: 'KEETA', label: 'كيتا', count: counts.keeta, logo: '/keeta.png' },
+    { key: 'HUNGER', label: 'هنقرستيشن', count: counts.hunger, logo: '/hungerstation.png' },
+    ...(counts.toyouTotal > 0
+      ? [{ key: 'TOYOU' as const, label: 'تو يو', count: counts.toyou, logo: '/toyou.png' }]
+      : []),
+    ...(counts.otherTotal > 0
+      ? [{ key: 'OTHER' as const, label: 'أخرى', count: counts.other, logo: '' }]
+      : [])
+  ];
+
+  const statusTabs: Array<{
+    key: StatusFilter;
+    label: string;
+    count: number;
+    dotClass: string;
+  }> = [
+    { key: 'ACTIVE', label: 'نشط', count: counts.appActive, dotClass: 'bg-emerald-500' },
+    { key: 'AVAILABLE', label: 'متبقي', count: counts.appAvailable, dotClass: 'bg-sky-500' },
+    { key: 'BLOCKED', label: 'محظور', count: counts.appBlocked, dotClass: 'bg-red-500' }
+  ];
+
   return (
     <PageContainer>
       <div className='flex flex-col gap-4' dir={dir}>
-        {/* Header & Primary Action */}
+        {/* Clean Header */}
         <div className='flex flex-wrap items-center justify-between gap-3'>
-          <div className='flex items-center gap-2.5'>
+          <div className='flex flex-wrap items-center gap-2.5'>
             <h1 className='text-xl font-black tracking-tight text-foreground'>معرفات التطبيقات</h1>
-            <Badge variant='secondary' className='rounded-full font-mono text-xs font-bold'>
-              {statusFilter === 'BLOCKED'
-                ? `${filteredIdentifiers.length} محظور`
-                : `${filteredIdentifiers.length} / ${counts.active} نشط`}
-            </Badge>
-            {counts.blocked > 0 && statusFilter !== 'BLOCKED' && (
-              <button
-                type='button'
-                onClick={() => setStatusFilter('BLOCKED')}
-                className='cursor-pointer rounded-full border border-red-500/35 bg-red-500/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-red-700 transition-colors hover:bg-red-500/20 dark:text-red-300'
-              >
-                إجمالي المحظورين: {counts.blocked}
-              </button>
+            {isSearching && (
+              <span className='rounded-full border border-[#e15200]/30 bg-[#e15200]/10 px-3 py-0.5 text-xs font-extrabold text-[#e15200] dark:text-[#ff8d4c]'>
+                بحث في جميع التطبيقات ({filteredIdentifiers.length})
+              </span>
             )}
           </div>
 
@@ -317,7 +363,7 @@ export default function IdentifiersPage() {
               size='icon'
               onClick={() => void loadData(true)}
               disabled={refreshing}
-              className='size-10 rounded-xl'
+              className='size-10 cursor-pointer rounded-xl'
               aria-label='تحديث'
             >
               <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} />
@@ -326,7 +372,7 @@ export default function IdentifiersPage() {
             <Button
               type='button'
               onClick={openCreateModal}
-              className='h-10 gap-1.5 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-4 font-extrabold text-white hover:opacity-95'
+              className='h-10 cursor-pointer gap-1.5 rounded-xl bg-gradient-to-l from-[#e15200] to-[#ff8d4c] px-4 font-extrabold text-white hover:opacity-95'
             >
               <Plus className='size-4' />
               <span>إضافة معرّف</span>
@@ -334,43 +380,24 @@ export default function IdentifiersPage() {
           </div>
         </div>
 
-        {/* Clean Single-Row App Filter Pills + Status Select */}
+        {/* Single-Row Unified Toolbar: App Tabs (Ninja First) + 3-State Segmented Filter + View Switcher */}
         <div className='flex flex-wrap items-center justify-between gap-2.5'>
+          {/* App Pills (Ninja First, No 'All' Tab) */}
           <div className='flex flex-wrap items-center gap-2'>
-            {(
-              [
-                { key: 'ALL', label: `الكل (${counts.total})`, logo: '' },
-                { key: 'KEETA', label: `كيتا (${counts.keeta})`, logo: '/keeta.png' },
-                { key: 'NINJA', label: `نينجا (${counts.ninja})`, logo: '/ninja.png' },
-                {
-                  key: 'HUNGER',
-                  label: `هنقرستيشن (${counts.hunger})`,
-                  logo: '/hungerstation.png'
-                },
-                ...(counts.toyou > 0
-                  ? [
-                      {
-                        key: 'TOYOU' as const,
-                        label: `تو يو (${counts.toyou})`,
-                        logo: '/toyou.png'
-                      }
-                    ]
-                  : []),
-                ...(counts.other > 0
-                  ? [{ key: 'OTHER' as const, label: `أخرى (${counts.other})`, logo: '' }]
-                  : [])
-              ] as Array<{ key: AppCategory; label: string; logo: string }>
-            ).map((tab) => {
-              const active = appFilter === tab.key;
+            {appTabs.map((tab) => {
+              const active = !isSearching && appFilter === tab.key;
               return (
                 <button
                   key={tab.key}
                   type='button'
-                  onClick={() => setAppFilter(tab.key)}
+                  onClick={() => {
+                    if (isSearching) setSearchQuery('');
+                    setAppFilter(tab.key);
+                  }}
                   className={cn(
-                    'flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all active:scale-[0.98]',
+                    'flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all touch-manipulation active:scale-[0.98]',
                     active
-                      ? 'border-[#e15200] bg-[#e15200] text-white'
+                      ? 'border-[#e15200] bg-[#e15200] text-white shadow-xs'
                       : 'border-border bg-card text-foreground hover:bg-muted/60'
                   )}
                 >
@@ -382,25 +409,87 @@ export default function IdentifiersPage() {
                     />
                   )}
                   <span>{tab.label}</span>
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.2 font-mono text-[11px]',
+                      active ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground'
+                    )}
+                  >
+                    {tab.count}
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          <select
-            aria-label='الحالة'
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            className='h-10 rounded-xl border border-input bg-card px-3 text-base font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-ring md:text-xs'
-          >
-            <option value='ACTIVE'>النشطة ({counts.active})</option>
-            <option value='LINKED'>مرتبط بمندوب ({counts.linked})</option>
-            <option value='UNLINKED'>فاضي / غير مرتبط ({counts.unlinked})</option>
-            <option value='BLOCKED'>إجمالي المحظورين ({counts.blocked})</option>
-          </select>
+          {/* Right Controls: Scoped 3-State Status Pills (نشط | متبقي | محظور) + Cards/List Toggle */}
+          <div className='flex flex-wrap items-center gap-2'>
+            {!isSearching && (
+              <div className='inline-flex items-center gap-0.5 rounded-full border border-border/80 bg-muted/60 p-1'>
+                {statusTabs.map((st) => {
+                  const active = statusFilter === st.key;
+                  return (
+                    <button
+                      key={st.key}
+                      type='button'
+                      onClick={() => setStatusFilter(st.key)}
+                      className={cn(
+                        'inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold transition-all touch-manipulation',
+                        active
+                          ? 'bg-card text-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      <span className={cn('size-2 rounded-full', st.dotClass)} />
+                      <span>{st.label}</span>
+                      <span
+                        className={cn(
+                          'font-mono text-[11px]',
+                          active ? 'text-foreground' : 'text-muted-foreground'
+                        )}
+                      >
+                        ({st.count})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* View Switcher: Cards (كروت) vs List (قائمة) */}
+            <div className='inline-flex items-center gap-0.5 rounded-full border border-border/80 bg-muted/60 p-1'>
+              <button
+                type='button'
+                onClick={() => handleSetViewMode('cards')}
+                className={cn(
+                  'inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold transition-all touch-manipulation',
+                  viewMode === 'cards'
+                    ? 'bg-card text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <LayoutGrid className='size-3.5' />
+                <span>كروت</span>
+              </button>
+
+              <button
+                type='button'
+                onClick={() => handleSetViewMode('list')}
+                className={cn(
+                  'inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold transition-all touch-manipulation',
+                  viewMode === 'list'
+                    ? 'bg-card text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <List className='size-3.5' />
+                <span>قائمة</span>
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* Modern Cards Grid */}
+        {/* Content: Loading / Empty State / Cards Grid / List Table */}
         {loading ? (
           <div className='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
             {Array.from({ length: 6 }).map((_, i) => (
@@ -413,9 +502,27 @@ export default function IdentifiersPage() {
         ) : filteredIdentifiers.length === 0 ? (
           <div className='flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card py-14 text-center'>
             <p className='text-sm font-bold text-muted-foreground'>
-              لا توجد معرّفات مطابقة للفلتر أو البحث
+              {isSearching
+                ? 'لا توجد معرّفات مطابقة للبحث في أي تطبيق'
+                : statusFilter === 'AVAILABLE'
+                  ? 'لا توجد معرّفات متبقية (غير مرتبطة) حالياً في هذا التطبيق'
+                  : statusFilter === 'BLOCKED'
+                    ? 'لا توجد معرّفات محظورة في هذا التطبيق'
+                    : 'لا توجد معرّفات نشطة مرتبطة بمناديب في هذا التطبيق'}
             </p>
           </div>
+        ) : viewMode === 'list' ? (
+          <IdentifierList
+            items={filteredIdentifiers}
+            linkingId={linkingId}
+            onToggleBlock={(it) => void handleToggleBlock(it)}
+            onEdit={openEditModal}
+            onOpenLink={(it) => {
+              setDelegateSearch('');
+              setLinkTarget(it);
+            }}
+            onUnlink={(it, empId) => void handleLinkDelegate(it, null, 'remove', empId)}
+          />
         ) : (
           <div className='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
             {filteredIdentifiers.map((item) => (

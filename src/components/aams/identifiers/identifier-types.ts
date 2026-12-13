@@ -1,9 +1,11 @@
 import { smartMatch } from '@/lib/aams/smart-search';
+import { isAbscondedOrResigned } from '@/lib/aams/employee-status';
 import type { IdentifierPerformance } from '@/types/target';
 import type { Employee } from '@/types/aams';
 
 export type AppCategory = 'ALL' | 'NINJA' | 'KEETA' | 'HUNGER' | 'TOYOU' | 'OTHER';
-export type StatusFilter = 'ALL' | 'ACTIVE' | 'BLOCKED' | 'LINKED' | 'UNLINKED';
+export type StatusFilter = 'ACTIVE' | 'AVAILABLE' | 'BLOCKED';
+export type IdentifierViewMode = 'cards' | 'list';
 
 export const PRESET_APPS = [
   { key: 'NINJA', label: 'نينجا', logo: '/ninja.png', color: '#10b981' },
@@ -31,11 +33,42 @@ export function getAppMeta(rawApp?: string) {
   return { key: up, label: rawApp?.trim() || up, logo: '', color: '#6366f1' };
 }
 
+export function resolveAppCategory(rawApp?: string): AppCategory {
+  const metaKey = getAppMeta(rawApp).key;
+  if (metaKey === 'NINJA' || metaKey === 'KEETA' || metaKey === 'HUNGER' || metaKey === 'TOYOU') {
+    return metaKey;
+  }
+  return 'OTHER';
+}
+
+export function getLinkedEmployees(
+  item: IdentifierPerformance
+): Array<{ id: string; name: string; phone?: string; key_number?: string }> {
+  if (item.linked_employees && item.linked_employees.length > 0) {
+    return item.linked_employees;
+  }
+  return item.employee ? [item.employee] : [];
+}
+
+/**
+ * Clean 3-state operational lifecycle for every identifier:
+ * - BLOCKED   (محظور): Suspended / blocked account.
+ * - ACTIVE    (نشط):   Unblocked AND linked to >= 1 active courier.
+ * - AVAILABLE (متبقي): Unblocked AND unassigned (ready to assign to a courier).
+ */
+export function getIdentifierState(item: IdentifierPerformance): StatusFilter {
+  if (item.is_blocked) return 'BLOCKED';
+  return getLinkedEmployees(item).length > 0 ? 'ACTIVE' : 'AVAILABLE';
+}
+
 export function hydrateIdentifiers(
   rawIdents: IdentifierPerformance[],
   rawEmps: Employee[]
 ): IdentifierPerformance[] {
+  const activeEmpIds = new Set<string>();
+  const inactiveEmpIds = new Set<string>();
   const empsByIdentCode = new Map<string, Employee[]>();
+
   const addEmpForKey = (key: string, emp: Employee) => {
     const clean = key.trim().toLowerCase();
     if (!clean) return;
@@ -47,6 +80,11 @@ export function hydrateIdentifiers(
   };
 
   for (const emp of rawEmps) {
+    if (isAbscondedOrResigned(emp)) {
+      inactiveEmpIds.add(emp.id);
+      continue;
+    }
+    activeEmpIds.add(emp.id);
     if (emp.application_id) addEmpForKey(String(emp.application_id), emp);
 
     const rawAssigned = String(emp.assigned_apps || '').trim();
@@ -89,8 +127,13 @@ export function hydrateIdentifiers(
         key_number: e.key_number
       }));
 
-    // Keep any backend-supplied primary employee if not already in linked
-    if (ident.employee && !linked.some((x) => x.id === ident.employee!.id)) {
+    // Keep backend-supplied primary employee only if not resigned/absconded
+    if (
+      ident.employee &&
+      !inactiveEmpIds.has(ident.employee.id) &&
+      (rawEmps.length === 0 || activeEmpIds.has(ident.employee.id)) &&
+      !linked.some((x) => x.id === ident.employee!.id)
+    ) {
       linked.unshift({
         id: ident.employee.id,
         name: ident.employee.name,
@@ -109,46 +152,81 @@ export function hydrateIdentifiers(
   });
 }
 
-export function computeIdentifierCounts(identifiers: IdentifierPerformance[]) {
+export interface IdentifierCountsSummary {
+  /** Usable (non-blocked = active + available) counts per app tab */
+  ninja: number;
+  keeta: number;
+  hunger: number;
+  toyou: number;
+  other: number;
+  /** Total counts (including blocked) per app to determine optional tab visibility */
+  toyouTotal: number;
+  otherTotal: number;
+  /** Status counts strictly scoped to the currently selected App tab */
+  appActive: number;
+  appAvailable: number;
+  appBlocked: number;
+  appTotal: number;
+}
+
+export function computeIdentifierCounts(
+  identifiers: IdentifierPerformance[],
+  selectedApp: AppCategory
+): IdentifierCountsSummary {
   let ninja = 0;
   let keeta = 0;
   let hunger = 0;
   let toyou = 0;
   let other = 0;
-  let blocked = 0;
-  let linkedActive = 0;
-  let unlinkedActive = 0;
+  let toyouTotal = 0;
+  let otherTotal = 0;
 
-  identifiers.forEach((item) => {
-    if (item.is_blocked) {
-      blocked++;
-      return;
+  let appActive = 0;
+  let appAvailable = 0;
+  let appBlocked = 0;
+
+  for (const item of identifiers) {
+    const cat = resolveAppCategory(item.app_name);
+    const state = getIdentifierState(item);
+
+    if (cat === 'TOYOU') toyouTotal++;
+    else if (cat === 'OTHER') otherTotal++;
+
+    if (state !== 'BLOCKED') {
+      if (cat === 'NINJA') ninja++;
+      else if (cat === 'KEETA') keeta++;
+      else if (cat === 'HUNGER') hunger++;
+      else if (cat === 'TOYOU') toyou++;
+      else other++;
     }
-    const m = getAppMeta(item.app_name);
-    if (m.key === 'NINJA') ninja++;
-    else if (m.key === 'KEETA') keeta++;
-    else if (m.key === 'HUNGER') hunger++;
-    else if (m.key === 'TOYOU') toyou++;
-    else other++;
 
-    if (item.employee_id) linkedActive++;
-    else unlinkedActive++;
-  });
+    if (selectedApp === 'ALL' || cat === selectedApp) {
+      if (state === 'ACTIVE') appActive++;
+      else if (state === 'AVAILABLE') appAvailable++;
+      else appBlocked++;
+    }
+  }
 
-  const active = linkedActive + unlinkedActive;
   return {
-    total: active,
     ninja,
     keeta,
     hunger,
     toyou,
     other,
-    blocked,
-    active,
-    linked: linkedActive,
-    unlinked: unlinkedActive
+    toyouTotal,
+    otherTotal,
+    appActive,
+    appAvailable,
+    appBlocked,
+    appTotal: appActive + appAvailable + appBlocked
   };
 }
+
+const STATE_RANK: Record<StatusFilter, number> = {
+  ACTIVE: 0,
+  AVAILABLE: 1,
+  BLOCKED: 2
+};
 
 export function filterIdentifiers(
   identifiers: IdentifierPerformance[],
@@ -157,19 +235,18 @@ export function filterIdentifiers(
   searchQuery: string
 ): IdentifierPerformance[] {
   const q = searchQuery.trim();
+
   return identifiers
     .filter((item) => {
       const meta = getAppMeta(item.app_name);
-      if (appFilter !== 'ALL') {
-        if (appFilter === 'OTHER') {
-          if (['NINJA', 'KEETA', 'HUNGER', 'TOYOU'].includes(meta.key)) return false;
-        } else if (meta.key !== appFilter) {
-          return false;
-        }
-      }
 
+      // Global Search across ALL apps & ALL statuses (نشط / متبقي / محظور)
       if (q) {
-        const linkedNames = (item.linked_employees || []).flatMap((e) => [e.name, e.key_number]);
+        const linkedNames = getLinkedEmployees(item).flatMap((e) => [
+          e.name,
+          e.key_number,
+          e.phone
+        ]);
         return smartMatch(q, [
           item.name,
           item.name_ar,
@@ -179,21 +256,19 @@ export function filterIdentifiers(
           item.mobile,
           item.app_name,
           meta.label,
-          item.employee?.name,
-          item.employee?.key_number,
           ...linkedNames
         ]);
       }
 
-      if (statusFilter === 'ACTIVE' && item.is_blocked) return false;
-      if (statusFilter === 'BLOCKED' && !item.is_blocked) return false;
-      if (statusFilter === 'LINKED' && (!item.employee_id || item.is_blocked)) return false;
-      if (statusFilter === 'UNLINKED' && (item.employee_id || item.is_blocked)) return false;
+      // Normal Browsing: filter by selected App tab + selected 3-state status
+      const cat = resolveAppCategory(item.app_name);
+      if (appFilter !== 'ALL' && cat !== appFilter) return false;
 
-      return true;
+      return getIdentifierState(item) === statusFilter;
     })
     .sort((a, b) => {
-      if (Boolean(a.is_blocked) !== Boolean(b.is_blocked)) return a.is_blocked ? 1 : -1;
-      return (a.name || '').localeCompare(b.name || '', 'ar');
+      const stateDiff = STATE_RANK[getIdentifierState(a)] - STATE_RANK[getIdentifierState(b)];
+      if (stateDiff !== 0) return stateDiff;
+      return (a.name_ar || a.name || '').localeCompare(b.name_ar || b.name || '', 'ar');
     });
 }
